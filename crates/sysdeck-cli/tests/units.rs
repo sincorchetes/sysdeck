@@ -24,7 +24,24 @@ const PLAIN: &[&str] = &[
     "sysdeck-ufw-run",
     "sysdeck-zfsd",
     "sysdeck-backupd",
+    "sysdeck-bar",
+    "sysdeck-lock",
+    "sysdeck-notifyd",
+    "sysdeck-polkit",
+    "sysdeck-greeter",
+    "sysdeck-printingd",
+    "sysdeck-printing-jobs",
+    "sysdeck-clipboard-search",
+    "sysdeck-keyring-login",
+    "sysdeck-keyring-prompt",
+    "sysdeck-keyring-search",
+    "sysdeck-finder-scan",
+    "sysdeck-backup-watch",
+    "sysdeck-clipboardd",
 ];
+
+/// The lines of units that start a program of `PLAIN` today: fewer means the reading broke.
+const UNITS_READ: usize = 15;
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -64,8 +81,8 @@ fn lines_that_start_programs() -> Vec<(String, String)> {
         };
         let is_nix = path.extension().is_some_and(|ext| ext == "nix");
         for line in text.lines() {
-            let starts =
-                line.trim_start().starts_with("Exec") || (is_nix && line.contains("ExecStart"));
+            let starts = line.trim_start().starts_with("Exec")
+                || (is_nix && line.contains("serviceConfig.ExecStart"));
             if starts {
                 lines.push((path.display().to_string(), line.to_owned()));
             }
@@ -87,11 +104,12 @@ fn no_unit_gives_an_argument_to_a_program_that_takes_none() {
             assert_eq!(arguments, "", "{path}: {line}");
         }
     }
-    // The test would pass on nothing: the units of the services are there to be read.
+    // The test would pass on nothing: the units of the services are there to be read. The bar, the
+    // lock screen and the like are started by the window manager, with no unit to read, so the
+    // floor is the units the first batch found.
     assert!(
-        seen >= PLAIN.len(),
-        "only {seen} lines found for {} programs",
-        PLAIN.len()
+        seen >= UNITS_READ,
+        "only {seen} lines found, {UNITS_READ} were there"
     );
 }
 

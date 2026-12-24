@@ -6,6 +6,7 @@ license.workspace = true
 description = "The service of the session that follows the system backups for the user: it asks the service of the system for a summary with no name in it, tells the programs of sysdeck, and tells the user when a backup fails or is late"
 
 [dependencies]
+sysdeck-cli.workspace = true
 futures-util.workspace = true
 rust-i18n.workspace = true
 rustix = { workspace = true, features = ["fs"] }

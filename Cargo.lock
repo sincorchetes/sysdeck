@@ -6574,6 +6574,7 @@ dependencies = [
  "rust-i18n",
  "rustix 1.1.6",
  "sys-locale",
+ "sysdeck-cli",
  "sysdeck-confine",
  "sysdeck-core",
  "sysdeck-owners",
@@ -6669,6 +6670,7 @@ dependencies = [
  "sys-locale",
  "sysdeck-bluetooth",
  "sysdeck-canvas",
+ "sysdeck-cli",
  "sysdeck-clipboardd",
  "sysdeck-core",
  "sysdeck-ethernet",
@@ -6768,6 +6770,7 @@ version = "0.1.0"
 dependencies = [
  "rust-i18n",
  "sys-locale",
+ "sysdeck-cli",
  "sysdeck-clipboardd",
  "sysdeck-core",
  "sysdeck-overlay",
@@ -6802,6 +6805,7 @@ dependencies = [
  "futures-util",
  "rustix 1.1.6",
  "smithay-client-toolkit",
+ "sysdeck-cli",
  "sysdeck-clipboard",
  "sysdeck-confine",
  "sysdeck-core",
@@ -7008,6 +7012,7 @@ dependencies = [
 name = "sysdeck-finder-scan"
 version = "0.1.0"
 dependencies = [
+ "sysdeck-cli",
  "sysdeck-confine",
  "sysdeck-finder-index",
  "sysdeck-testutil",
@@ -7068,6 +7073,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sys-locale",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-entry",
  "sysdeck-entry-worker",
@@ -7160,6 +7166,7 @@ dependencies = [
 name = "sysdeck-keyring-login"
 version = "0.1.0"
 dependencies = [
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-keyringd",
  "sysdeck-testutil",
@@ -7176,6 +7183,7 @@ dependencies = [
  "futures-util",
  "rust-i18n",
  "sys-locale",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-overlay",
  "sysdeck-strength",
@@ -7191,6 +7199,7 @@ version = "0.1.0"
 dependencies = [
  "rust-i18n",
  "sys-locale",
+ "sysdeck-cli",
  "sysdeck-clipboard",
  "sysdeck-core",
  "sysdeck-keyringd",
@@ -7258,6 +7267,7 @@ dependencies = [
  "smithay-client-toolkit",
  "sys-locale",
  "sysdeck-canvas",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-look",
  "sysdeck-pam",
@@ -7423,6 +7433,7 @@ dependencies = [
  "futures-lite",
  "smithay-client-toolkit",
  "sysdeck-canvas",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-look",
  "sysdeck-mpris",
@@ -7530,6 +7541,7 @@ dependencies = [
  "rust-i18n",
  "sys-locale",
  "sysdeck-auth",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-overlay",
  "sysdeck-testutil",
@@ -7608,6 +7620,7 @@ dependencies = [
  "futures-util",
  "rust-i18n",
  "sys-locale",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-overlay",
  "sysdeck-printingd",
@@ -7623,6 +7636,7 @@ dependencies = [
  "futures-util",
  "rust-i18n",
  "sys-locale",
+ "sysdeck-cli",
  "sysdeck-confine",
  "sysdeck-core",
  "sysdeck-ipp",

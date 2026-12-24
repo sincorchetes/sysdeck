@@ -26,6 +26,10 @@ use crate::window::{Act, Event, Window};
 rust_i18n::i18n!("locales", fallback = "en-US");
 
 fn main() -> ExitCode {
+    sysdeck_cli::plain_or_exit(
+        "sysdeck-printing-jobs",
+        "The window with the print jobs of the user.",
+    );
     // The memory is made private on the bus thread, after the service has told this program.
     rust_i18n::set_locale(resolve_locale(sys_locale::get_locale().as_deref()));
     match run() {

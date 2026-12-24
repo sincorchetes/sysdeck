@@ -12,6 +12,10 @@ use sysdeck_finder_scan::run::{now_seconds, pass, prepare_folder};
 const NAME: &str = "sysdeck-finder-scan";
 
 fn main() -> ExitCode {
+    sysdeck_cli::plain_or_exit(
+        "sysdeck-finder-scan",
+        "Scans the files of the user for the finder.",
+    );
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

@@ -6,6 +6,7 @@ license.workspace = true
 description = "The printing service of the session: what is going on in CUPS for the user, in memory only, readable only by the programs of sysdeck"
 
 [dependencies]
+sysdeck-cli.workspace = true
 futures-util.workspace = true
 rust-i18n.workspace = true
 sys-locale = "0.3.2"

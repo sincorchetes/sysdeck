@@ -111,4 +111,11 @@ the line of `sysdeck-wm --version` with `git log -1 --format=%h origin/main`.
    if one gives such a program an argument. Done in this batch, the services of the system bus
    that take none: `sysdeckd`, `powerd`, `gpud`, `priorityd`, `signalsd`, `sysctld`, `netd`,
    `logindd`, `selinuxd`, `repod`, `groupd`, `ufwd` (and `sysdeck-ufw-run`), `zfsd`, `backupd`.
+   Second batch, the programs of the session that take none: `bar`, `lock`, `notifyd`, `polkit`,
+   `greeter`, `printingd`, `printing-jobs`, `clipboard-search`, `keyring-login`, `keyring-prompt`,
+   `keyring-search`, `finder-scan`, `backup-watch`, `clipboardd`. The window manager starts the bar,
+   the lock screen, the notifier and the password window with no arguments (`SYSDECK_WM_*` only
+   change the program), and `session-exec` runs `keyring-login` with none, so nothing changes for
+   them. Those with arguments of their own (`entryd`, `fand`, `sessiond`, `keyringd`, `portal`,
+   `entry-worker`, `session-exec`) are the third batch.
 4. The tools of tests and backups (`probe`, `run`, `maintain`...), with a minimal help.

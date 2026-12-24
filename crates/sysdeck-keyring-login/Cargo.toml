@@ -6,6 +6,7 @@ license.workspace = true
 description = "Hands the password of the login to the keyring of the user, once, when the session starts"
 
 [dependencies]
+sysdeck-cli.workspace = true
 sysdeck-core.workspace = true
 tokio = { workspace = true, features = ["rt", "time", "macros"] }
 zbus.workspace = true

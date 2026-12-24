@@ -21,6 +21,10 @@ use crate::ask::{Asking, Question};
 rust_i18n::i18n!("locales", fallback = "en-US");
 
 fn main() -> ExitCode {
+    sysdeck_cli::plain_or_exit(
+        "sysdeck-keyring-prompt",
+        "The window of the keyring that asks for a password.",
+    );
     keep_memory_private("sysdeck-keyring-prompt");
     rust_i18n::set_locale(resolve_locale(sys_locale::get_locale().as_deref()));
     match run() {

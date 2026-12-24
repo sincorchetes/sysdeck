@@ -6,6 +6,7 @@ license.workspace = true
 description = "Notifications and on-screen notices of sysdeck-wm"
 
 [dependencies]
+sysdeck-cli.workspace = true
 # The client side of `layer-shell`: MIT, already in the build through winit.
 smithay-client-toolkit = "0.19.2"
 # Waits for D-Bus on a thread of its own: MIT or Apache-2.0.

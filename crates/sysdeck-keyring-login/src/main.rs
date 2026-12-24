@@ -26,6 +26,10 @@ fn variable(name: &str) -> Option<PathBuf> {
 }
 
 fn main() -> ExitCode {
+    sysdeck_cli::plain_or_exit(
+        "sysdeck-keyring-login",
+        "Gives the keyring the password of the login, read from the input.",
+    );
     // The password is on the input, written by the login manager: never typed here.
     if io::stdin().is_terminal() {
         eprintln!("sysdeck-keyring-login: the password comes on the input, not from a terminal");

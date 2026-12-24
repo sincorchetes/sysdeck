@@ -26,6 +26,10 @@ use zbus::Connection;
 /// back the thread that asks and the ones it makes afterwards, not those that already run. There
 /// is no place left to write: the history is nowhere but in memory.
 fn main() -> Result<(), Box<dyn Error>> {
+    sysdeck_cli::plain_or_exit(
+        "sysdeck-clipboardd",
+        "The clipboard history of the session, in memory only.",
+    );
     keep_memory_private("sysdeck-clipboardd");
     // Before Landlock: the probe is outside the domain, which is what lets it read `/proc/<pid>/exe`.
     let probe = start_probe();

@@ -6,6 +6,7 @@ license.workspace = true
 description = "The bar of sysdeck-wm: workspaces, what is playing, clock and battery"
 
 [dependencies]
+sysdeck-cli.workspace = true
 # The client side of `layer-shell`: MIT, already in the build through winit.
 smithay-client-toolkit = "0.19.2"
 # The client side of `ext-workspace`: MIT.
