@@ -1,7 +1,9 @@
 //! What the window was opened as: the dashboard, a terminal, the launcher or one panel.
 
+mod cli;
 mod panel;
 
+pub use cli::{from_env, read};
 pub use panel::Panel;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,18 +21,6 @@ pub enum Mode {
 }
 
 impl Mode {
-    pub fn from_arguments(arguments: &[String]) -> Option<Self> {
-        match arguments {
-            [] => Some(Self::Dashboard),
-            [only] if only == "--terminal" => Some(Self::Terminal),
-            [only] if only == "--apps" => Some(Self::Apps),
-            [only] if only == "--power" => Some(Self::Power),
-            [only] if only == "--greeter" => Some(Self::Greeter),
-            [flag, key] if flag == "--panel" => Panel::from_key(key).map(Self::Panel),
-            _ => None,
-        }
-    }
-
     /// The program that runs in the window, found beside this one.
     pub fn program(self) -> &'static str {
         match self {
@@ -87,31 +77,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_the_terminal_flag_is_taken() {
-        let given = |a: &[&str]| {
-            Mode::from_arguments(&a.iter().map(ToString::to_string).collect::<Vec<_>>())
-        };
-        assert_eq!(given(&[]), Some(Mode::Dashboard));
-        assert_eq!(given(&["--terminal"]), Some(Mode::Terminal));
-        assert_eq!(given(&["--apps"]), Some(Mode::Apps));
-        assert_eq!(given(&["--power"]), Some(Mode::Power));
-        assert_eq!(given(&["--greeter"]), Some(Mode::Greeter));
-        assert_eq!(given(&["--other"]), None);
-        assert_eq!(given(&["--terminal", "x"]), None);
-    }
-
-    #[test]
-    fn a_panel_is_taken_by_its_key_and_started_with_the_same_flag() {
-        let given = |a: &[&str]| {
-            Mode::from_arguments(&a.iter().map(ToString::to_string).collect::<Vec<_>>())
-        };
-        assert_eq!(given(&["--panel", "wifi"]), Some(Mode::Panel(Panel::Wifi)));
-        assert_eq!(given(&["--panel", "terminal"]), None);
-        assert_eq!(given(&["--panel"]), None);
-        assert_eq!(given(&["--panel", "wifi", "x"]), None);
+    fn each_panel_runs_sysdeck_and_opens_in_the_big_window() {
         for panel in Panel::ALL {
             let mode = Mode::Panel(panel);
-            assert_eq!(Mode::from_arguments(&mode.arguments()), Some(mode));
             assert_eq!(mode.program(), "sysdeck");
             assert_eq!(mode.size(), (1100, 720));
         }

@@ -32,7 +32,8 @@ privileges should not grow their tree for a flag), no `unsafe`, no catalogs.
   title of the terminal.
 - **Words:** the texts around the table (`Usage`, `Options`, the reasons of the errors) are a
   `Words` the program gives. `Words::EN` is the one of the services, which have no catalog; a
-  program with a catalog (`sysdeck`, `sysdeck-window`) builds its own from `rust-i18n`, and the
+  program with a catalog (`sysdeck`; `sysdeck-window` has none, it only draws the program that runs
+  in it) builds its own from `rust-i18n`, and the
   descriptions of its options with it, so `-h` follows the language like the rest of the interface.
   The crate itself loads nothing, so a service in a restricted unit starts nothing it does not need.
 
@@ -85,6 +86,10 @@ the line of `sysdeck-wm --version` with `git log -1 --format=%h origin/main`.
    program is an error with code 2 (it was taken for a program), a mode (`--gpu-report`,
    `--hdr-status`, `--check`) takes no program and only one mode is given, and a file after
    `--check` that starts with a dash is given after `--`.
+   Done: **`sysdeck-window`** (`crates/sysdeck-window/src/mode/cli.rs`, English words): nothing or
+   one option, as before; a wrong argument ends with 2 and the `Try` line (it was 1, with a usage
+   that left out `--power` and `--panel`). A test reads each mode back from the flags it starts
+   `sysdeck` with.
 3. The services (`sysdeckd`, `powerd`, `fand`, `gpud`, `entryd`, `sessiond`...). The help only
    informs: how systemd starts them does not change.
 4. The tools of tests and backups (`probe`, `run`, `maintain`...), with a minimal help.
