@@ -21,9 +21,13 @@ TimeoutStartSec=30min
 # It reads the home and writes in one folder, and it confines itself to that with Landlock before it
 # reads a name (sysdeck-confine). It talks to nobody: no bus name and no network.
 #
-# There is no ProtectSystem, ProtectHome, PrivateTmp, PrivateDevices, ProtectKernel* or
-# ProtectControlGroups on purpose, for the reason of sysdeck-clipboardd.service: in a user service
-# systemd gives them a user namespace of its own, and Landlock is what holds the writes back here.
+# The file system and the kernel are closed too (ProtectSystem=strict, ProtectHome=read-only, PrivateTmp,
+# PrivateDevices, PrivateNetwork, ProtectKernel*, ProtectControlGroups, ProtectClock, ProtectHostname),
+# and the folder it writes in is the StateDirectory=, the only place that stays writable. For a user
+# service systemd gives these a user namespace of its own, which only matters to the services that tell
+# their callers by /proc/<pid>/exe (sysdeck-clipboardd.service); this one talks to nobody. Landlock is
+# still what holds the reads and writes back inside that folder. Tried on a virtual machine
+# (nix/tests/user-units-namespaces.nix).
 # No CapabilityBoundingSet= or AmbientCapabilities= either: the user manager is not root and has no
 # CAP_SETPCAP, so systemd cannot apply them and the unit would fail with 218/CAPABILITIES
 # (docs/design/packaging.md).
@@ -39,3 +43,18 @@ MemoryDenyWriteExecute=true
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @mount @debug @obsolete @raw-io @reboot @swap @cpu-emulation @clock @module
 SystemCallArchitectures=native
+ProtectSystem=strict
+ProtectHome=read-only
+StateDirectory=sysdeck/finder
+StateDirectoryMode=0700
+PrivateTmp=true
+PrivateDevices=true
+PrivateNetwork=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid

@@ -10,12 +10,16 @@ RestartSec=5
 
 # It talks to the compositor (Wayland), to logind and UPower (the system bus) and to the session bus
 # (the notices), all over Unix sockets, reads the backlights in /sys and sets the brightness through
-# logind: it writes no file and starts no program.
+# logind. It starts no program, and writes one file: the request to dim, in the folder of the compositor.
 #
-# There is no ProtectSystem, ProtectHome, PrivateTmp, PrivateDevices, ProtectKernel* or
-# ProtectControlGroups here yet: for a user service systemd gives them a user namespace of its own,
-# and the services of sysdeck that tell their callers by /proc/<pid>/exe (docs/design/keyring.md)
-# cannot be told that this one does not call them until that is tried on a virtual machine.
+# The file system and the kernel are closed (ProtectSystem=strict, ProtectHome=read-only, PrivateTmp,
+# PrivateDevices, ProtectKernel*, ProtectControlGroups, ProtectClock, ProtectHostname, only the
+# processes of the user in /proc): for a user service systemd gives these a user namespace of its own,
+# from which /proc/<pid>/exe of the other programs of the user cannot be read, which is what the
+# keyring and the clipboard do to tell their callers (docs/design/keyring.md). This service reads no
+# such thing: it is the one that is looked at, from outside its namespace, which works. Tried on a
+# virtual machine (nix/tests/user-units-namespaces.nix). There is no PrivateNetwork: it would add
+# nothing to AF_UNIX only, and it would cut it from a bus that is an abstract socket.
 # No CapabilityBoundingSet= or AmbientCapabilities= here, on purpose: the user manager is not root and
 # has no CAP_SETPCAP, so systemd 262 cannot apply either line and the unit fails with 218/CAPABILITIES.
 # They add nothing to a process of an unprivileged user under NoNewPrivileges= (it has no effective
@@ -36,3 +40,19 @@ MemoryDenyWriteExecute=true
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @mount @debug @obsolete @raw-io @reboot @swap @cpu-emulation @clock @module
 SystemCallArchitectures=native
+ProtectSystem=strict
+# The one place it writes: the folder of the compositor in the runtime folder, where it leaves the
+# request to dim the screens that have no backlight (the leading dash: not there yet is no reason not
+# to start).
+ReadWritePaths=-%t/sysdeck-wm
+ProtectHome=read-only
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid
