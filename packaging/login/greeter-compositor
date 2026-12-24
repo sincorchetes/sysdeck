@@ -27,4 +27,6 @@ if [ -d /sys/bus/virtio/drivers/virtio_gpu ]; then
     export WLR_RENDERER="${WLR_RENDERER:-pixman}"
 fi
 
-exec /usr/bin/cage -s -- @LIBEXEC@/sysdeck-window --greeter
+# `-m last` shows the greeter on one output, the last one connected. The default of cage, `-m extend`,
+# makes one window across all the outputs, so with two screens each showed a part of the login.
+exec /usr/bin/cage -s -m last -- @LIBEXEC@/sysdeck-window --greeter
