@@ -10,12 +10,16 @@
 use std::path::Path;
 
 use landlock::{
-    ABI, AccessFs, BitFlags, PathBeneath, PathFd, Ruleset, RulesetAttr, RulesetCreatedAttr,
-    RulesetStatus,
+    ABI, Access, AccessFs, AccessNet, BitFlags, PathBeneath, PathFd, Ruleset, RulesetAttr,
+    RulesetCreatedAttr, RulesetStatus, Scope,
 };
 
 /// The newest version of Landlock whose rights are asked for; an older kernel gives what it has.
 const ABI_ASKED: ABI = ABI::V5;
+
+/// The version of Landlock that has what `isolate_places` asks for on top: TCP (4) and the scopes
+/// of the abstract sockets and the signals (6). An older kernel gives what it has.
+const ABI_ISOLATED: ABI = ABI::V6;
 
 /// Why it could not be done: the folder, or the kernel.
 pub type Failed = Box<dyn std::error::Error>;
@@ -69,9 +73,35 @@ pub fn confine(folder: Option<&Path>) -> Result<Confined, Failed> {
 /// The same for several places. One that is not there is an error and nothing is confined: the
 /// caller leaves out the devices that its machine does not have.
 pub fn confine_places(places: &[Place<'_>]) -> Result<Confined, Failed> {
-    let mut ruleset = Ruleset::default()
-        .handle_access(AccessFs::from_write(ABI_ASKED))?
-        .create()?;
+    confine_with(places, false)
+}
+
+/// The same, and also cut off from what is outside it, for a program that is not trusted with it:
+///
+/// - no TCP socket can be bound or connected (there is no port it may use);
+/// - it cannot connect to a socket of the abstract namespace that a process outside it made
+///   (sockets made inside are free, and so is being connected to);
+/// - it cannot send a signal to a process outside it (or be one that kills the programs of the
+///   user): its own children are inside.
+///
+/// **What it does not hold back:** sockets by path, such as the bus of the session
+/// (`/run/user/<uid>/bus`). Landlock can only do that from its version 9
+/// (`LANDLOCK_ACCESS_FS_RESOLVE_UNIX`, Linux 7), which a kernel 6.18 does not have. The step that
+/// follows, once there is a kernel to try it on, is to ask for that right and name the sockets
+/// that the program needs (the one of the compositor, the ones of its own folder, `/dev/log` and
+/// the socket of `nscd`: what the trace of `xwayland-confine.md` found), here, in `confine_with`.
+pub fn isolate_places(places: &[Place<'_>]) -> Result<Confined, Failed> {
+    confine_with(places, true)
+}
+
+fn confine_with(places: &[Place<'_>], isolated: bool) -> Result<Confined, Failed> {
+    let mut asked = Ruleset::default().handle_access(AccessFs::from_write(ABI_ASKED))?;
+    if isolated {
+        asked = asked
+            .handle_access(AccessNet::from_all(ABI_ISOLATED))?
+            .scope(Scope::from_all(ABI_ISOLATED))?;
+    }
+    let mut ruleset = asked.create()?;
     for place in places {
         let path = PathFd::new(place.path())?;
         ruleset = ruleset.add_rule(PathBeneath::new(path, place.rights()))?;
@@ -110,3 +140,6 @@ mod tests;
 
 #[cfg(test)]
 mod places_tests;
+
+#[cfg(test)]
+mod isolation_tests;
