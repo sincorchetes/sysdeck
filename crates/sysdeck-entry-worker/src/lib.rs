@@ -9,6 +9,7 @@
 
 mod account;
 mod audit;
+pub mod cli;
 mod dialogue;
 mod environment;
 mod greeter;

@@ -11,15 +11,19 @@ use std::{io, process::ExitCode};
 
 use sysdeck_session_exec::{
     Error, Request,
+    cli::{self, Invocation},
     input::{Unbuffered, read_to_end, read_until_terminator},
     os::Os,
     run,
 };
 
-const KEEP_INPUT: &str = "--keep-input";
-
 fn main() -> ExitCode {
-    let error = match request() {
+    // Before a byte of the input: `-h`, `--version` and a wrong option end here.
+    let invocation = match cli::from_env() {
+        Ok(invocation) => invocation,
+        Err(code) => return ExitCode::from(code),
+    };
+    let error = match request(invocation) {
         Ok(request) => run(&mut Os, &request),
         Err(error) => error,
     };
@@ -27,9 +31,11 @@ fn main() -> ExitCode {
     ExitCode::FAILURE
 }
 
-fn request() -> Result<Request, Error> {
-    let mut arguments = std::env::args_os().skip(1).peekable();
-    let keep_input = arguments.next_if(|first| first == KEEP_INPUT).is_some();
+fn request(invocation: Invocation) -> Result<Request, Error> {
+    let Invocation {
+        keep_input,
+        arguments,
+    } = invocation;
     let environment = if keep_input {
         read_until_terminator(Unbuffered::stdin())?
     } else {

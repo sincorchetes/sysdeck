@@ -20,6 +20,7 @@
 //! root, and is for the virtual machine). [`os::Os`] is the real one.
 #![forbid(unsafe_code)]
 
+pub mod cli;
 pub mod error;
 pub mod input;
 pub mod os;

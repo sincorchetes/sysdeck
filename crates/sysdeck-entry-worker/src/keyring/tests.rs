@@ -149,6 +149,20 @@ fn the_helper_is_started_as_the_user_with_the_flag_and_nothing_secret_in_the_arg
     assert!(!args.contains("hunter2"));
 }
 
+/// What the worker gives `sysdeck-session-exec` is what the table of that program takes: the flag,
+/// then the user and the helper, as the request.
+#[test]
+fn the_arguments_the_worker_gives_are_the_ones_the_table_of_session_exec_reads() {
+    let given: Vec<std::ffi::OsString> = ["--keep-input", "ana", "/libexec/sysdeck-keyring-login"]
+        .iter()
+        .map(std::ffi::OsString::from)
+        .collect();
+    let invocation =
+        sysdeck_session_exec::cli::read(&given, &mut Vec::new(), &mut Vec::new()).unwrap();
+    assert!(invocation.keep_input);
+    assert_eq!(invocation.arguments, given[1..].to_vec());
+}
+
 #[test]
 fn the_input_is_the_environment_its_terminator_and_the_password() {
     let scratch = Scratch::new();
