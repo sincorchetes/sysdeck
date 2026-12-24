@@ -62,7 +62,7 @@ Nothing here was run on a real machine. The module was **evaluated** (`nixos` ev
 | Program or service | Used by | Module today | Missing |
 | --- | --- | --- | --- |
 | `ffmpeg`, `ffprobe` | `sysdeck-record`, thumbnails | in `record-package.nix` | none |
-| `xwayland-satellite` | `sysdeck-wm` | yes (`wm.xwayland`) | none |
+| `xwayland-satellite` | `sysdeck-wm` | yes (`wm.xwayland`); confined with Landlock if `wm.xwayland.confine.enable` (off by default, `sysdeck-xwayland-confine`, `docs/design/xwayland-confine.md`) | none |
 | `pipewire`, `pw-link`, `pw-dump` | audio, noise cancelling | yes (noise cancel needs the user's PipeWire) | none |
 | NetworkManager | Wi-Fi, Ethernet, VPN, Mobile, Virtual | no, left to the user | documented, not forced |
 | ModemManager, UDisks2, PackageKit, fwupd, bluez, UPower, firewalld, systemd-networkd, resolved, logind | their panels | upower only (session) | documented, not forced: a panel without its service shows that it is missing |

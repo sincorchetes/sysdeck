@@ -1,0 +1,13 @@
+[package]
+name = "sysdeck-xwayland-confine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Runs xwayland-satellite (and the Xwayland it starts) confined with Landlock: it writes only in a folder of its own, the cache of Mesa and the devices of the card"
+
+[dependencies]
+sysdeck-cli.workspace = true
+sysdeck-confine.workspace = true
+
+[lints]
+workspace = true

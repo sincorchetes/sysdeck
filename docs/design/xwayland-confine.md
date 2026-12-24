@@ -1,8 +1,9 @@
 # Confining `xwayland-satellite` and `Xwayland`
 
 Working document, started 2026-12-24 after the audit of the integration of `xwayland-satellite`
-(`compositor.md`, "On demand"). **Nothing is confined yet.** This file says what was found, how to
-measure what the two programs need, and what is decided and what is not.
+(`compositor.md`, "On demand"). **The confinement of what is written is built and off by default**
+(`programs.sysdeck.wm.xwayland.confine.enable`, below); reading is not held back yet. This file says
+what was found, how to measure what the two programs need, what is built, and what is not decided.
 
 ## Why
 
@@ -69,13 +70,68 @@ read it before sharing it.
   Vulkan loader and its ICD files, and, the one to watch, **the cache of shaders of Mesa in
   `$HOME`** (`~/.cache/mesa_shader_cache`), which would be a write in the home.
 
+## What a real card measured (2026-12-24, laptop with Intel Xe, Mesa 26, `glxgears` at 60 FPS)
+
+The satellite was run by hand under the tracer, not nested in `sysdeck-wm`, so the sockets of the
+display were bound by it and not lent. Read from its summary (the 35 accesses that are relative to a
+descriptor are not told by `strace`, so the list can be short):
+
+- **Writes:** `~/.cache/mesa_shader_cache/<xx>/<hash>.tmp` made and renamed, and its `index`;
+  `/run/user/<uid>/xwls-2`, its lock and `server-1.xkm` (made and removed); `/dev/dri/renderD128`
+  opened to write; `/dev/tty`. **The cache of shaders was the only write in `$HOME`.**
+- **Reads:** `/dev/dri/{card0,renderD128}`, `/sys/dev/char/226:*`, `/sys/devices/pci…/{vendor,device,…}`,
+  `/sys/devices/system/cpu/cpu*/cpu_capacity`, `/proc/meminfo`, `/proc/self/maps`,
+  `/proc/sys/dev/xe/observation_paranoid` (the driver `xe`), `/run/opengl-driver/…` (links into the
+  store), 53 packages of the store. `/proc/<pid>/{cmdline,environ}` were read, and which process
+  read them of which is **not known yet**.
+- **Sockets:** the compositor, `xwls-2`, `/var/run/nscd/socket`; none of the network.
+- **Programs:** `xkbcomp` twice, through `sh`.
+- Of the home, only the path to the folder it was run from was walked (taken to be the working
+  directory; not checked).
+
+## What is built
+
+`sysdeck-xwayland-confine [--folder PATH]… [--device PATH]… PROGRAM [ARGUMENTS]…` (crate
+`sysdeck-xwayland-confine`; the table of `sysdeck-cli`, so `-h` and `--version` work). With
+`programs.sysdeck.wm.xwayland.confine.enable` the module gives the compositor, as `SYSDECK_WM_XWAYLAND`,
+a script that runs it in front of the satellite (the compositor starts one program with the display
+and the sockets as arguments, so the real one is added by the script). It:
+
+1. Makes `$XDG_RUNTIME_DIR/sysdeck-xwayland` (`0700`, the user's, never a link: `private.rs` looks at it
+   with `lstat`) and gives that to the program as its `XDG_RUNTIME_DIR`. Its sockets (`xwls-N`) and
+   the keymaps of `xkbcomp` go there, not among the sockets of the session (Wayland, D-Bus, PipeWire,
+   the keyring), which it can then no longer make or remove. `WAYLAND_DISPLAY` is given as the whole
+   path to the socket of the compositor: `wayland-client` 0.31 takes a whole path as it is
+   (`conn.rs:73`, read, not assumed). A name with `/` or `..` is no plan.
+2. Confines itself with `sysdeck-confine::confine_places`: it may write in that folder, in the two
+   folders of the cache of Mesa (`mesa_shader_cache`, `mesa_shader_cache_db`) in the place Mesa uses
+   (`MESA_SHADER_CACHE_DIR`, `XDG_CACHE_HOME` or `~/.cache`), and, as devices (`write` and `ioctl`,
+   which Landlock holds back from every device not named), `/dev/dri`, `/dev/udmabuf`, `/dev/null`
+   and the nodes of `/dev` called `nvidia*` (at most 64). Nothing else in `$HOME`, `/tmp` or the
+   runtime directory of the session. What `--folder` and `--device` add must exist: a mistake is told
+   and nothing runs.
+3. Takes the place of the process (`exec`); Landlock is inherited by `Xwayland` and `xkbcomp`.
+
+**It does not run if it cannot confine** (a path that is wrong, a refusal): that was asked for. A
+kernel with no Landlock says so in the journal and runs the program unconfined, like the other
+programs that confine themselves.
+
+**`/dev/null` was a finding of the tests:** Landlock does not let a program open it for writing
+unless it is named, so a confined program could not even redirect to it.
+
+`/dev/tty` is **not** left: the trace opened it, but a terminal is the user's and X is not known to
+need it (to be confirmed on real hardware: if X does not start, the journal of the compositor says why).
+
 ## Not decided yet
 
-- The paths of the profile: after the run on real hardware. The store of Nix is read as a whole
-  (the paths change with every update of Mesa), so the profile is wide in what it reads and its value
-  is in what it denies: the home, `/etc` beyond what is needed, and writing anywhere but the few places
-  above.
+- **Reading.** Only what is written is held back. The home can still be read by X. The trace says
+  almost nothing of it is needed, but a profile that reads only the store, `/sys`, `/proc`, `/dev`
+  and a few of `/etc` waits for more measures (Vulkan, Steam, Electron, a card of NVIDIA, the
+  35 accesses that were not told).
+- Which process reads `/proc/<pid>/environ`, before `/proc` is opened or not.
+- The caches of other drivers: `~/.nv`, `~/.cache/nvidia`, `~/.cache/radv_builtin_shaders`. They go
+  in `extraFolders` until they are measured.
 - Whether a filter of system calls goes with it (the satellite and Xwayland need the calls of a
   graphics client, and the list is long): measured the same way, later.
-- Whether the cache of shaders gets a folder of its own to write in, or the shader cache of Xwayland is
-  turned off.
+- `-auth` with a cookie for each session and `-nolisten`: the display already refuses other users
+  (`xwayland-sockets.nix`), so the cookie would be a second lock.

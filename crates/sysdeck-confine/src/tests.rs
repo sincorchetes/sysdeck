@@ -2,11 +2,11 @@ use std::{fs, io::ErrorKind, path::PathBuf, process::Command};
 
 use super::*;
 
-const CHILD: &str = "SYSDECK_CONFINE_TEST_FOLDER";
+pub(super) const CHILD: &str = "SYSDECK_CONFINE_TEST_FOLDER";
 const THIS: &str = "tests::a_confined_process_writes_only_where_it_was_left_a_place";
 const NOWHERE: &str = "tests::a_process_with_no_place_writes_nowhere";
 
-fn refused(error: std::io::Error) -> bool {
+pub(super) fn refused(error: std::io::Error) -> bool {
     error.kind() == ErrorKind::PermissionDenied
 }
 
@@ -43,7 +43,7 @@ fn child_with_no_place(root: PathBuf) {
 }
 
 /// Confining changes the process for good, so the test runs itself again as the child.
-fn in_a_child(test: &str, root_label: &str) -> String {
+pub(super) fn in_a_child(test: &str, root_label: &str) -> String {
     let root = std::env::temp_dir().join(format!(
         "sysdeck-confine-{root_label}-{}",
         std::process::id()
@@ -51,6 +51,7 @@ fn in_a_child(test: &str, root_label: &str) -> String {
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(root.join("a")).unwrap();
     fs::create_dir_all(root.join("b")).unwrap();
+    fs::create_dir_all(root.join("c")).unwrap();
     fs::write(root.join("b/keep"), b"kept").unwrap();
     let out = Command::new(std::env::current_exe().unwrap())
         .args([test, "--exact", "--nocapture", "--test-threads=1"])
@@ -68,7 +69,7 @@ fn in_a_child(test: &str, root_label: &str) -> String {
 }
 
 /// A kernel that has Landlock must have confined it; one that has none may skip.
-fn expected() -> &'static str {
+pub(super) fn expected() -> &'static str {
     let has =
         fs::read_to_string("/sys/kernel/security/lsm").is_ok_and(|list| list.contains("landlock"));
     if has { "CONFINED" } else { "SKIPPED" }

@@ -60,6 +60,7 @@ sysdeck-calc = { path = "crates/sysdeck-calc" }
 sysdeck-finder-index = { path = "crates/sysdeck-finder-index" }
 sysdeck-finder = { path = "crates/sysdeck-finder" }
 sysdeck-finder-scan = { path = "crates/sysdeck-finder-scan" }
+sysdeck-xwayland-confine = { path = "crates/sysdeck-xwayland-confine" }
 sysdeck-strength = { path = "crates/sysdeck-strength" }
 sysdeck-mimeapps = { path = "crates/sysdeck-mimeapps" }
 sysdeck-export = { path = "crates/sysdeck-export" }

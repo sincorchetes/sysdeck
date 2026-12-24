@@ -6,6 +6,19 @@ let
   cfg = config.programs.sysdeck.wm;
   keyboard = config.services.xserver.xkb;
 
+  # The program that gives X to the session: the satellite, or the satellite behind the program
+  # that confines it (docs/design/xwayland-confine.md). The compositor starts one program with the
+  # display and the sockets as arguments, so the confined one is a script that adds the real one.
+  confine = cfg.xwayland.confine;
+  satellite = lib.getExe cfg.xwayland.package;
+  confined = pkgs.writeShellScript "sysdeck-xwayland-satellite-confined" ''
+    exec ${config.programs.sysdeck.package}/bin/sysdeck-xwayland-confine \
+      ${lib.concatMapStrings (path: "--folder ${lib.escapeShellArg path} ") confine.extraFolders}${lib.concatMapStrings (path: "--device ${lib.escapeShellArg path} ") confine.extraDevices}${satellite} "$@"
+  '';
+  xwaylandProgram = lib.optionalString cfg.xwayland.enable (
+    if confine.enable then "${confined}" else satellite
+  );
+
   # The keyboard of the configuration, our lock screen and our bar, unless the user says
   # another.
   wrapped = pkgs.symlinkJoin {
@@ -22,9 +35,7 @@ let
         --set-default SYSDECK_WM_PORTAL ${lib.getExe cfg.portalPackage} \
         --set-default SYSDECK_WM_RECORD ${lib.getExe cfg.recordPackage} \
         --set-default SYSDECK_CLIPBOARD ${lib.getExe cfg.clipboardPackage} \
-        --set-default SYSDECK_WM_XWAYLAND "${
-          lib.optionalString cfg.xwayland.enable (lib.getExe cfg.xwayland.package)
-        }" \
+        --set-default SYSDECK_WM_XWAYLAND "${xwaylandProgram}" \
         ${lib.optionalString cfg.hdr.enable "--set-default SYSDECK_WM_HDR 1 "}${lib.optionalString (cfg.inputMethod != null) "--set-default SYSDECK_WM_INPUT_METHOD ${lib.getExe cfg.inputMethod} "}--set-default XCURSOR_THEME ${lib.escapeShellArg cfg.cursor.theme} \
         --set-default XCURSOR_SIZE ${toString cfg.cursor.size} \
         --suffix XCURSOR_PATH : ${cfg.cursor.package}/share/icons \
@@ -154,6 +165,35 @@ in
         description = "X11 programs, games and Steam among them, through xwayland-satellite.";
       };
       package = lib.mkPackageOption pkgs "xwayland-satellite" { };
+
+      confine = {
+        enable = lib.mkEnableOption ''
+          the satellite and the X server it starts confined with Landlock (EXPERIMENTAL, off by
+          default): they can write only in a runtime folder of their own, the cache of Mesa and
+          the devices of the graphics card, and not in the home nor among the sockets of the
+          session. Reading is not held back yet. A kernel with no Landlock says so in the
+          journal and runs them unconfined. See `docs/design/xwayland-confine.md`
+        '';
+        extraFolders = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          example = [ "/home/me/.cache/nvidia" ];
+          description = ''
+            More folders they may write, for the cache of a driver or a game. Each must exist
+            when X starts, or X does not start.
+          '';
+        };
+        extraDevices = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          example = [ "/dev/nvidia-modeset" ];
+          description = ''
+            More device files, or folders of them, that they may write and give `ioctl`. The
+            nodes of `/dev/dri`, `/dev/udmabuf`, `/dev/null` and those named `nvidia*` are
+            already there. Each must exist when X starts.
+          '';
+        };
+      };
     };
 
     hdr.enable = lib.mkEnableOption ''

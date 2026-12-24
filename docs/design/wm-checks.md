@@ -41,6 +41,7 @@ Each of these is also done from the Display panel of sysdeck.
 - **A game in a window:** start with `SYSDECK_WM_TIMINGS=1 SYSDECK_WM_SECONDS=60`, play 60 seconds with the keyboard on the window, and read the end of the journal (`compositor.md`, "Measuring a game in a window": `commits`, `handed` and the word per frame). Bring those lines. On the Intel laptop the game ran at 20 to 30 FPS in a window and 60 or more in full screen.
 - **Tearing:** `SYSDECK_WM_TEARING="steam_app_*"` (or the name of the game), full screen: look in the journal for `the screen refused a page flip that may tear`. If it is not there, ask whether it tears in a test pattern.
 - **X11 text:** at 125% or 150% scale, open an X11 program (it starts `xwayland-satellite`): is the text blurry? Bring a photo and the scale. Then the same at 100%: if it is sharp there, it is the scale.
+- **X11 confined:** set `programs.sysdeck.wm.xwayland.confine.enable = true;`, log in again, open an X11 program that draws with the card (`glxgears`, then a game or Steam): does it open and run as before? In the journal (`journalctl -t sysdeck-wm -b`) look for `sysdeck-xwayland-confine: it can write only in its own folder…` and for any `Permission denied` of Xwayland. Bring the lines. If a driver needs another folder (`~/.nv`, `~/.cache/nvidia`) or device, the error names it: add it to `extraFolders` or `extraDevices`, and bring the path too.
 
 ## 6. Touch, touchpad and tablet
 

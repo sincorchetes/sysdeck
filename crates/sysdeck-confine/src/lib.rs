@@ -10,7 +10,8 @@
 use std::path::Path;
 
 use landlock::{
-    ABI, AccessFs, PathBeneath, PathFd, Ruleset, RulesetAttr, RulesetCreatedAttr, RulesetStatus,
+    ABI, AccessFs, BitFlags, PathBeneath, PathFd, Ruleset, RulesetAttr, RulesetCreatedAttr,
+    RulesetStatus,
 };
 
 /// The newest version of Landlock whose rights are asked for; an older kernel gives what it has.
@@ -30,15 +31,51 @@ pub enum Confined {
     Not,
 }
 
+/// A place that a confined process may still write.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Place<'a> {
+    /// A folder: files in it and under it can be made, written and removed.
+    Folder(&'a Path),
+    /// A device file, or the folder of some (`/dev/dri`): they can be written and be given
+    /// `ioctl`, which Landlock holds back from every device that is not named. Nothing can be
+    /// made or removed there.
+    Device(&'a Path),
+}
+
+impl Place<'_> {
+    fn path(&self) -> &Path {
+        match self {
+            Place::Folder(path) | Place::Device(path) => path,
+        }
+    }
+
+    fn rights(&self) -> BitFlags<AccessFs> {
+        match self {
+            Place::Folder(_) => AccessFs::from_write(ABI_ASKED),
+            Place::Device(_) => AccessFs::WriteFile | AccessFs::IoctlDev,
+        }
+    }
+}
+
 /// From now on this process and its threads can change no file but those under `folder`, or none
 /// at all if there is no folder. Reading, the sockets and the pipes that are open are not touched.
 pub fn confine(folder: Option<&Path>) -> Result<Confined, Failed> {
-    let writes = AccessFs::from_write(ABI_ASKED);
-    let ruleset = Ruleset::default().handle_access(writes)?.create()?;
-    let ruleset = match folder {
-        Some(folder) => ruleset.add_rule(PathBeneath::new(PathFd::new(folder)?, writes))?,
-        None => ruleset,
-    };
+    match folder {
+        Some(folder) => confine_places(&[Place::Folder(folder)]),
+        None => confine_places(&[]),
+    }
+}
+
+/// The same for several places. One that is not there is an error and nothing is confined: the
+/// caller leaves out the devices that its machine does not have.
+pub fn confine_places(places: &[Place<'_>]) -> Result<Confined, Failed> {
+    let mut ruleset = Ruleset::default()
+        .handle_access(AccessFs::from_write(ABI_ASKED))?
+        .create()?;
+    for place in places {
+        let path = PathFd::new(place.path())?;
+        ruleset = ruleset.add_rule(PathBeneath::new(path, place.rights()))?;
+    }
     Ok(match ruleset.restrict_self()?.ruleset {
         RulesetStatus::FullyEnforced => Confined::Fully,
         RulesetStatus::PartiallyEnforced => Confined::Partly,
@@ -53,6 +90,11 @@ pub fn say(result: &Result<Confined, Failed>, folder: bool) -> String {
     } else {
         "it can write nowhere"
     };
+    say_allowed(result, allowed)
+}
+
+/// The same line with `allowed` as the words for what is left writable.
+pub fn say_allowed(result: &Result<Confined, Failed>, allowed: &str) -> String {
     match result {
         Ok(Confined::Fully) => allowed.into(),
         Ok(Confined::Partly) => format!("{allowed}, as far as this kernel's Landlock goes"),
@@ -65,3 +107,6 @@ pub fn say(result: &Result<Confined, Failed>, folder: bool) -> String {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod places_tests;
