@@ -159,7 +159,14 @@ fn run(args: &[String]) -> Result<(), String> {
 
 fn main() -> ExitCode {
     listen();
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args = match sysdeck_cli::minimal(
+        "sysdeck-backup-repo-probe",
+        "A probe for the VM test of the capture class: the library as the class will run it, one command at a time. It is not the service.",
+        "init REPO PASSWORD-FILE | backup REPO PASSWORD-FILE SOURCE [PATH] | snapshots REPO PASSWORD-FILE | check REPO PASSWORD-FILE [PERCENT]",
+    ) {
+        Ok(args) => args,
+        Err(code) => return ExitCode::from(code),
+    };
     match run(&args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(why) => {

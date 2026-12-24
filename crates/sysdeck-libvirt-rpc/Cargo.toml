@@ -10,6 +10,7 @@ description = "Our own client of the RPC socket of libvirtd: bounded packet fram
 # uses, is only here to read who owns the other end of the socket (SO_PEERCRED) without unsafe.
 # The two sysdeck crates are the trait it implements and the kind of connection it reports.
 [dependencies]
+sysdeck-cli.workspace = true
 rustix = { workspace = true, features = ["net"] }
 sysdeck-libvirt.workspace = true
 sysdeck-machine-spec.workspace = true

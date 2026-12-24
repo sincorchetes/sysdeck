@@ -5,6 +5,7 @@
 pub mod commit;
 mod help;
 pub mod lock;
+mod minimal;
 mod owned;
 mod parse;
 mod plain;
@@ -15,6 +16,7 @@ mod spec;
 mod version;
 
 pub use help::{fault, help};
+pub use minimal::{minimal, minimal_in};
 pub use owned::{KEYS as WORD_KEYS, OwnedWords};
 pub use parse::{Fault, LONGEST_ARGUMENT, MOST_ARGUMENTS, Outcome, Parsed, parse};
 pub use plain::{plain, plain_in, plain_or_exit};

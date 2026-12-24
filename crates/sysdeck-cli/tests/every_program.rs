@@ -19,11 +19,6 @@ const EXEMPT: &[&str] = &[
     "crates/sysdeck-backup-cycle/src/main.rs",
     "crates/sysdeck-backup-guest-run/src/main.rs",
     "crates/sysdeck-backup-schedule/src/main.rs",
-    // The probes of the tests, started by hand or by a test of a virtual machine.
-    "crates/sysdeck-backup-lvm/src/bin/probe.rs",
-    "crates/sysdeck-backup-repo/src/bin/probe.rs",
-    "crates/sysdeck-libvirt-rpc/src/bin/probe.rs",
-    "crates/sysdeck-owners/src/bin/sysdeck-owners-probe.rs",
 ];
 
 fn root() -> PathBuf {

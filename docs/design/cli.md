@@ -144,4 +144,14 @@ the line of `sysdeck-wm --version` with `git log -1 --format=%h origin/main`.
    DIR] [--mount-root DIR] [--volumes FILE]`, each program with its own name and classes), and
    `sysdeck-zfs-run` takes one `CLASS`. What changes: the class may come among the options and not
    only first; `-h` and `--version` answer; a missing or wrong class of `sysdeck-zfs-run` ends with
-   2, not with 1. The 11 left on the list are the other tools of the backups and the probes.
+   2, not with 1. The 7 left on the list are the other
+   tools of the backups.
+   Second batch, the probes of the VM tests (`sysdeck-backup-lvm-probe`, `sysdeck-backup-repo-probe`,
+   `sysdeck-libvirt-rpc-probe`): `sysdeck_cli::minimal` reads nothing of theirs, only `-h` and
+   `--version`, and gives back everything from the command word on, untouched, as text (a word that
+   is not text ends with 2, where `env::args` would have panicked). An option *before* the command
+   word is now refused; every test of `nix/tests` puts the command first. `sysdeck-owners-probe`
+   has a table of its own (`[--client NAME] UID [NAME...]`) and still leaves what is a user and a
+   name to `args::parse`; started wrong it ends with 2, not with 1, and `--client` may now be
+   anywhere before the names. `sysdeck-libvirt-rpc-probe` was over the limit of lines already
+   (318) and is now 6 lines longer.
