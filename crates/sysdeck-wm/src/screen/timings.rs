@@ -1,19 +1,20 @@
 //! How long composing each frame takes, to be measured and not felt. It is the time of the
 //! processor to prepare a frame, not the time the card then takes to draw it.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use smithay::backend::renderer::element::{
     RenderElementPresentationState, RenderElementState, RenderingReason,
 };
 
-/// How many of the last frames are remembered.
-const KEPT: usize = 4096;
+#[cfg(test)]
+use super::samples::KEPT;
+use super::samples::Samples;
 
 #[derive(Default)]
 pub struct Timings {
-    last: VecDeque<Duration>,
+    last: Samples,
     composed: u64,
     scanned_out: u64,
     overlays: u64,
@@ -119,25 +120,14 @@ impl Timings {
     }
 
     pub fn add(&mut self, took: Duration) {
-        if self.last.len() >= KEPT {
-            self.last.pop_front();
-        }
-        self.last.push_back(took);
+        self.last.add(took);
     }
 
     pub fn summary(&self) -> String {
-        let mut sorted: Vec<Duration> = self.last.iter().copied().collect();
-        sorted.sort_unstable();
-        let at = |percent: usize| {
-            let index = sorted.len().saturating_sub(1).saturating_mul(percent) / 100;
-            sorted.get(index).copied().unwrap_or_default().as_micros()
-        };
+        let spread = self.last.spread();
         format!(
             "frames {} median_us {} p99_us {} max_us {}",
-            sorted.len(),
-            at(50),
-            at(99),
-            at(100)
+            spread.count, spread.median_us, spread.p99_us, spread.max_us
         )
     }
 }

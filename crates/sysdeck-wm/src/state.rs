@@ -36,6 +36,7 @@ use crate::lock::Lock;
 use crate::pointer::Extensions;
 use crate::ruling::Ruling;
 use crate::sandbox::Sandbox;
+use crate::screen::Latency;
 use crate::shot::Shot;
 use crate::sync::ExplicitSync;
 use crate::tearing::Tearing;
@@ -66,6 +67,8 @@ pub struct State {
     pub sync: ExplicitSync,
     pub lock: Lock,
     pub idle: Idle,
+    /// How long a frame takes to leave after an input and to be shown after it left.
+    pub latency: Latency,
     pub layer_shell: WlrLayerShellState,
     pub workspaces: Workspaces,
     pub tearing: Tearing,
@@ -171,6 +174,7 @@ impl State {
             toplevel_drag: ToplevelDrag::new(display),
             sandbox: Sandbox::new(display, events.clone()),
             idle: Idle::new(display, events),
+            latency: Latency::new(),
             layer_shell: layer_shell(display),
             workspaces: Workspaces::new(display),
             tearing: Tearing::new(display),

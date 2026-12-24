@@ -36,14 +36,21 @@ impl State {
         self.needs_redraw |= was_on && !self.tile_resize.mode;
     }
 
+    /// The user did something: they are not idle, the veil goes, and the wait for the frame that
+    /// shows it begins.
+    pub(crate) fn user_acted(&mut self) {
+        self.idle.activity();
+        self.lift_veil();
+        self.latency.input();
+    }
+
     pub fn input<B: InputBackend>(&mut self, event: InputEvent<B>) {
         // A device that comes or goes is nobody at the keyboard.
         if !matches!(
             event,
             InputEvent::DeviceAdded { .. } | InputEvent::DeviceRemoved { .. }
         ) {
-            self.idle.activity();
-            self.lift_veil();
+            self.user_acted();
         }
         match event {
             InputEvent::DeviceAdded { device } => {
