@@ -62,3 +62,30 @@ nix_modal:
   copied: " Copied to the clipboard · Esc/#: close"
   none: "This module has no NixOS configuration to show here: it needs a NixOS machine and something to set."
 nested_refusal: "sysdeck --terminal does not start inside the terminal of another sysdeck: they would open each other without end."
+cli:
+  about: "A control panel for the desktop, in the terminal. With no option it starts the dashboard."
+  opt_terminal: start with the Terminal panel on the whole screen
+  opt_apps: start as the launcher of applications
+  opt_power: start as the menu of the session
+  opt_panel: start with one panel on the whole screen
+  opt_brightness: one step of a light, for the keys of the keyboard, with no screen
+  opt_volume: one step of the sound, for the keys of the keyboard, with no screen
+  opt_media: a media key, for whatever is playing, with no screen
+  opt_touchpad: say that the touchpad was turned on or off (the window manager turns it)
+  opt_open: start the mail or web program that the user chose
+  opt_radio: a key of the radios, and what it left, shown
+  opt_check_config: check a config.toml with the reader of the program and say what it would not keep
+  only_one: only one option can be given
+  unknown_panel: unknown panel
+  usage: Usage
+  options: Options
+  help: print this help
+  version: print the version
+  unknown_option: unknown option
+  missing_value: needs a value
+  takes_no_value: takes no value
+  unexpected: unexpected argument
+  not_text: is not text
+  too_many: too many arguments
+  too_long: an argument is too long
+  try_help: Try

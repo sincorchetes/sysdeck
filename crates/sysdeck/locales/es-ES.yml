@@ -62,3 +62,30 @@ nix_modal:
   copied: " Copiado al portapapeles · Esc/#: cerrar"
   none: "Este módulo no tiene configuración de NixOS que mostrar aquí: hace falta una máquina NixOS y algo que fijar."
 nested_refusal: "sysdeck --terminal no arranca dentro del terminal de otro sysdeck: se abrirían uno dentro de otro sin fin."
+cli:
+  about: "Un panel de control del escritorio, en el terminal. Sin opción arranca el panel de inicio."
+  opt_terminal: arranca con el panel Terminal en toda la pantalla
+  opt_apps: arranca como lanzador de aplicaciones
+  opt_power: arranca como menú de la sesión
+  opt_panel: arranca con un panel en toda la pantalla
+  opt_brightness: un paso de una luz, para las teclas del teclado, sin pantalla
+  opt_volume: un paso del sonido, para las teclas del teclado, sin pantalla
+  opt_media: una tecla multimedia, para lo que esté sonando, sin pantalla
+  opt_touchpad: avisa de que el panel táctil se encendió o se apagó (lo hace el gestor de ventanas)
+  opt_open: arranca el programa de correo o de web que eligió la persona
+  opt_radio: una tecla de las radios, y lo que dejó, mostrado
+  opt_check_config: comprueba un config.toml con el lector del programa y dice lo que no guardaría
+  only_one: solo se puede dar una opción
+  unknown_panel: panel desconocido
+  usage: Uso
+  options: Opciones
+  help: muestra esta ayuda
+  version: muestra la versión
+  unknown_option: opción desconocida
+  missing_value: necesita un valor
+  takes_no_value: no lleva valor
+  unexpected: argumento inesperado
+  not_text: no es texto
+  too_many: demasiados argumentos
+  too_long: un argumento es demasiado largo
+  try_help: Prueba

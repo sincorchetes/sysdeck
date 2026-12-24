@@ -75,6 +75,10 @@ the line of `sysdeck-wm --version` with `git log -1 --format=%h origin/main`.
 2. The programs of daily use take the table: `sysdeck`, `sysdeck-wm`, `sysdeck-window`,
    `sysdeck-shot`, `sysdeck-record`, `sysdeck-clipboard`. Their flags are inventoried from the code,
    and each one gets tests that what it accepted before it still accepts (`--`, order, `-x=v`).
+   Done: **`sysdeck`** (`crates/sysdeck/src/cli.rs`, in the language of the user, `cli.*` in its
+   catalogs). It takes nothing or one option, as before; what changed is that a wrong argument
+   ends with 2 and the `Try` line (it was 1), `--version` and `-h` are met anywhere, and
+   `--check-config` with no file says it needs a value. One PR per program.
 3. The services (`sysdeckd`, `powerd`, `fand`, `gpud`, `entryd`, `sessiond`...). The help only
    informs: how systemd starts them does not change.
 4. The tools of tests and backups (`probe`, `run`, `maintain`...), with a minimal help.

@@ -4,6 +4,7 @@ pub mod app;
 mod calendar;
 mod calendar_draw;
 pub mod check_config;
+pub mod cli;
 pub mod clipboard;
 pub mod clock;
 pub mod desktop_keys;
