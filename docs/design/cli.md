@@ -116,6 +116,13 @@ the line of `sysdeck-wm --version` with `git log -1 --format=%h origin/main`.
    `keyring-search`, `finder-scan`, `backup-watch`, `clipboardd`. The window manager starts the bar,
    the lock screen, the notifier and the password window with no arguments (`SYSDECK_WM_*` only
    change the program), and `session-exec` runs `keyring-login` with none, so nothing changes for
-   them. Those with arguments of their own (`entryd`, `fand`, `sessiond`, `keyringd`, `portal`,
-   `entry-worker`, `session-exec`) are the third batch.
+   them. Third batch, the ones with arguments of their own, each with a table in a `cli.rs` and no
+   change to what the units run (`tests/arguments.rs` of `sysdeck-cli` reads the units and fixes
+   the arguments they give): `sysdeck-fand` (`--restore`, which the unit runs in `ExecStopPost`),
+   `sysdeck-sessiond` (`--power-button`, run by the window manager), `sysdeck-keyringd` (`lock`),
+   `sysdeck-entryd` (the number of the terminal, `1` in the unit) and the portal (`--try-capture
+   FILE`). What changes: a word they did not know was ignored before (`fand` took `--restore`
+   anywhere, `sessiond` and `keyringd` looked only at the first argument) or failed with 1 (`entryd`
+   on a VT that is not a number), and now ends with 2 and the `Try` line; the file of
+   `--try-capture` must be text. `entry-worker` and `session-exec`, which run as root, come next.
 4. The tools of tests and backups (`probe`, `run`, `maintain`...), with a minimal help.

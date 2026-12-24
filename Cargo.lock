@@ -6932,6 +6932,7 @@ version = "0.1.0"
 dependencies = [
  "nix 0.31.4",
  "rustix 1.1.6",
+ "sysdeck-cli",
 ]
 
 [[package]]
@@ -6965,6 +6966,7 @@ version = "0.1.0"
 dependencies = [
  "sysdeck-audit",
  "sysdeck-authz",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-testutil",
  "tokio",
@@ -7220,6 +7222,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.3",
+ "sysdeck-cli",
  "sysdeck-confine",
  "sysdeck-core",
  "sysdeck-owners",
@@ -7561,6 +7564,7 @@ dependencies = [
  "sys-locale",
  "sysdeck-canvas",
  "sysdeck-capture",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-look",
  "sysdeck-testutil",
@@ -7788,6 +7792,7 @@ dependencies = [
  "futures-util",
  "rust-i18n",
  "sys-locale",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-monitors",
  "sysdeck-testutil",

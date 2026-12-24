@@ -10,6 +10,7 @@ name = "xdg-desktop-portal-sysdeck"
 path = "src/main.rs"
 
 [dependencies]
+sysdeck-cli.workspace = true
 # Waits for D-Bus on the thread that makes the calls: MIT or Apache-2.0.
 futures-lite = "2.6"
 # The streams of pictures that programs read: MIT. Needs libpipewire and, to build, libclang.

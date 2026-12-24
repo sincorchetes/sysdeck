@@ -6,6 +6,7 @@
 
 pub mod access;
 pub mod agent;
+pub mod cli;
 pub mod config;
 pub use sysdeck_core::keyring::pipe;
 pub mod failure;

@@ -21,7 +21,7 @@ const LOOK: Duration = Duration::from_secs(5);
 async fn main() -> zbus::Result<()> {
     // `--restore` is what the unit runs when the service ends, however it ended: every fan that
     // was taken goes back to what the chip was doing, then it exits.
-    if std::env::args().any(|a| a == "--restore") {
+    if sysdeck_fand::cli::from_env() == sysdeck_fand::cli::Command::Restore {
         restore();
         return Ok(());
     }

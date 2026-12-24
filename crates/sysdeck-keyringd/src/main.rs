@@ -4,6 +4,7 @@ use sysdeck_confine::{confine, say};
 use sysdeck_core::hardening::keep_memory_private;
 use sysdeck_keyringd::{
     agent::{self, Agent},
+    cli,
     config::{idle_limit, secret_service_enabled, vault_folder},
     owners, peer,
     prompt::OnTheBus,
@@ -29,7 +30,7 @@ fn runtime() -> std::io::Result<tokio::runtime::Runtime> {
 /// The runtime starts after the service has confined itself (`sysdeck-confine`): Landlock holds back the
 /// thread that asks and the ones it makes afterwards, not those that already run.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    if std::env::args().nth(1).as_deref() == Some("lock") {
+    if cli::from_env() == cli::Command::Lock {
         return runtime()?
             .block_on(async { Ok(ask_to_lock(&Connection::session().await?).await?) });
     }

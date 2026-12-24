@@ -24,7 +24,11 @@ const CONVERSATIONS: usize = 10;
 const LOOK_EVERY: Duration = Duration::from_secs(5);
 
 fn main() -> ExitCode {
-    match run() {
+    let vt = match sysdeck_entryd::cli::from_env() {
+        Ok(vt) => vt,
+        Err(code) => return ExitCode::from(code),
+    };
+    match run(vt) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("sysdeck-entryd: {error}");
@@ -33,8 +37,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn run() -> Result<(), Box<dyn Error>> {
-    let vt = std::env::args().nth(1).map_or(Ok(1), |vt| vt.parse())?;
+fn run(vt: u32) -> Result<(), Box<dyn Error>> {
     let greeter = User::from_name(GREETER_USER)?
         .ok_or("the user sysdeck-greeter does not exist")?
         .uid

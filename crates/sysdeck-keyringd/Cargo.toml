@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+sysdeck-cli.workspace = true
 futures-util.workspace = true
 sysdeck-core.workspace = true
 rustix = { workspace = true, features = ["process"] }
