@@ -56,10 +56,10 @@ let
   user = {
     "sysdeck-backup-watch" = 58;
     "sysdeck-clipboardd" = 58;
-    "sysdeck-finder-scan" = 58;
+    "sysdeck-finder-scan" = 29;
     "sysdeck-keyringd" = 58;
     "sysdeck-printingd" = 58;
-    "sysdeck-wm-sessiond" = 58;
+    "sysdeck-wm-sessiond" = 33;
   };
 
   # Documented exceptions (`docs/design/login.md`, "Why entryd is not sandboxed"): the session of the

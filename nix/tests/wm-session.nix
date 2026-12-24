@@ -326,7 +326,7 @@ pkgs.testers.runNixOSTest {
         "'XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user cat " + sessiond + "'"
     )
     assert "/nix/store/" in unit and "/bin/sysdeck-sessiond" in unit and "@BINDIR@" not in unit, unit
-    for line in ("NoNewPrivileges=true", "RestrictAddressFamilies=AF_UNIX", "MemoryDenyWriteExecute=true", "SystemCallFilter=@system-service"):
+    for line in ("NoNewPrivileges=true", "RestrictAddressFamilies=AF_UNIX", "MemoryDenyWriteExecute=true", "SystemCallFilter=@system-service", "ProtectSystem=strict", "ProtectHome=read-only", "PrivateTmp=true"):
         assert line in unit, (line, unit)
     environment = machine.succeed(user + "show -p Environment --value " + sessiond)
     assert "SYSDECK_SESSIOND_LOCK_MINUTES=10" in environment, environment
@@ -338,6 +338,9 @@ pkgs.testers.runNixOSTest {
     assert fields["NoNewPrivs"].strip() == "1", fields
     assert int(fields["CapEff"].strip(), 16) == 0, fields
     assert fields["Seccomp"].strip() == "2", fields
+    # It runs in a mount namespace of its own (the closed file system), not in the one of the machine,
+    # and still locks, answers logind and sets what it must, as the rest of this test shows.
+    assert machine.succeed(f"readlink /proc/{pid}/ns/mnt") != machine.succeed("readlink /proc/1/ns/mnt")
     restarts = machine.succeed(user + "show -p NRestarts --value " + sessiond).strip()
     assert restarts == "0", f"sysdeck-sessiond was restarted {restarts} times"
     session = machine.succeed(
@@ -367,6 +370,11 @@ pkgs.testers.runNixOSTest {
 
     # Asking logind, being told and locking by idleness went through its filter of system calls.
     machine.succeed(user + "show -p NRestarts --value " + sessiond + " | grep -qx 0")
+    # Nor did the closed file system of its unit refuse what it writes (it asks the compositor to dim
+    # by a file in the runtime folder of the compositor: found by the line "the compositor was not
+    # asked to dim: Read-only file system" in this test, which passed all the same).
+    machine.fail("journalctl -t sysdeck-sessiond --no-pager | grep -i 'read-only file system'")
+    machine.fail("journalctl --no-pager | grep -i 'not asked to dim'")
 
     machine.send_key("meta_l-shift-e")
     machine.wait_until_succeeds(greeter)
