@@ -50,6 +50,10 @@ const GIVEN: &[(&str, &[&str], bool)] = &[
     ("sysdeck-backup-maintain", &[""], true),
     ("sysdeck-backup-restorer", &[""], true),
     ("sysdeck-backup-schedule", &[""], true),
+    // The driver of a run: it serves with the socket of the class that copies, or none (a trial),
+    // and sweeps when it stops. The guest unit serves and sweeps.
+    ("sysdeck-backup-cycle", &["@CAPTURE@", "sweep"], true),
+    ("sysdeck-backup-guest-run", &["serve", "sweep"], true),
     // One unit for each class of ZFS.
     (
         "sysdeck-zfs-run",

@@ -1,3 +1,4 @@
+#![cfg_attr(test, allow(clippy::unwrap_used))]
 //! `sysdeck-backup-custody setup|seal|status [options]`, run by root at a terminal.
 //!
 //!   setup    makes the key, seals it, makes and pins the repository, and confirms the recovery key
@@ -5,14 +6,17 @@
 //!   status   says where things stand; ends 0 only if all is well
 //!
 //! Options: `--repository F`, `--pin F`, `--recovery F`, `--credential F`, `--sealing F`,
-//! `--from F` (the plain key of `seal`), `--owner UID:GID`, `--systemd-creds PATH`.
+//! `--from F` (the plain key of `seal`), `--owner UID:GID`, `--systemd-creds PATH`. The verb and the
+//! options are read in `cli` (`sysdeck-cli`); what a value means is said here.
 
+use std::ffi::OsString;
 use std::io::{BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sysdeck_backup_capture::{Owner, Paths};
+use sysdeck_backup_custody::cli::{self, Verb};
 use sysdeck_backup_custody::{Confirmed, Console, Layout, migrate, setup, status};
 use sysdeck_backup_key::{Sealer, SystemdCreds, Urandom};
 
@@ -45,7 +49,7 @@ struct Options {
     program: Option<PathBuf>,
 }
 
-fn options(args: &[String]) -> Result<Options, &'static str> {
+fn options(given: &[(String, String)]) -> Result<Options, &'static str> {
     let mut paths = Paths::system(Path::new("/nonexistent"));
     let mut layout = Layout {
         paths: paths.clone(),
@@ -55,18 +59,16 @@ fn options(args: &[String]) -> Result<Options, &'static str> {
         legacy_key: "/etc/sysdeck/backup-repository-key".into(),
     };
     let mut program = None;
-    let mut args = args.iter();
-    while let Some(arg) = args.next() {
-        let value = args.next().ok_or("an option needs a value")?;
-        match arg.as_str() {
-            "--repository" => paths.repository = value.into(),
-            "--pin" => paths.pin = value.into(),
-            "--recovery" => paths.recovery = value.into(),
-            "--credential" => layout.credential = value.into(),
-            "--sealing" => layout.sealing = value.into(),
-            "--from" => layout.legacy_key = value.into(),
-            "--owner" => layout.owner = Some(Owner::parse(value).ok_or("an owner is uid:gid")?),
-            "--systemd-creds" => program = Some(value.into()),
+    for (name, value) in given {
+        match name.as_str() {
+            "repository" => paths.repository = value.into(),
+            "pin" => paths.pin = value.into(),
+            "recovery" => paths.recovery = value.into(),
+            "credential" => layout.credential = value.into(),
+            "sealing" => layout.sealing = value.into(),
+            "from" => layout.legacy_key = value.into(),
+            "owner" => layout.owner = Some(Owner::parse(value).ok_or("an owner is uid:gid")?),
+            "systemd-creds" => program = Some(value.into()),
             _ => return Err("an option of this program"),
         }
     }
@@ -122,24 +124,24 @@ fn say_status(layout: &Layout) -> ExitCode {
 }
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let Some((verb, rest)) = args.split_first() else {
-        eprintln!("sysdeck-backup-custody: setup, seal or status");
-        return ExitCode::from(2);
+    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let request = match cli::read(
+        &args,
+        &mut std::io::stdout().lock(),
+        &mut std::io::stderr().lock(),
+    ) {
+        Ok(request) => request,
+        Err(code) => return ExitCode::from(code),
     };
-    let options = match options(rest) {
+    let options = match options(&request.given) {
         Ok(options) => options,
         Err(why) => {
             eprintln!("sysdeck-backup-custody: {why}");
             return ExitCode::from(2);
         }
     };
-    if verb == "status" {
+    if request.verb == Verb::Status {
         return say_status(&options.layout);
-    }
-    if !matches!(verb.as_str(), "setup" | "seal") {
-        eprintln!("sysdeck-backup-custody: setup, seal or status");
-        return ExitCode::from(2);
     }
     // The recovery key is shown once and typed back: there must be somebody at a terminal.
     if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
@@ -158,7 +160,7 @@ fn main() -> ExitCode {
             "the key of this host (no TPM2)"
         }
     );
-    let done = if verb == "setup" {
+    let done = if request.verb == Verb::Setup {
         setup(
             &options.layout,
             &mut sealer,
@@ -185,6 +187,68 @@ fn main() -> ExitCode {
         Err(why) => {
             eprintln!("sysdeck-backup-custody: {why}");
             ExitCode::from(1)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn given(list: &[(&str, &str)]) -> Vec<(String, String)> {
+        list.iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect()
+    }
+
+    #[test]
+    fn nothing_given_leaves_the_places_of_the_system() {
+        let options = options(&[]).unwrap();
+        assert_eq!(
+            options.layout.credential,
+            PathBuf::from("/etc/sysdeck/backup-repository-key.cred")
+        );
+        assert_eq!(
+            options.layout.legacy_key,
+            PathBuf::from("/etc/sysdeck/backup-repository-key")
+        );
+        assert!(options.layout.owner.is_none() && options.program.is_none());
+    }
+
+    #[test]
+    fn each_option_changes_its_own_place() {
+        let options = options(&given(&[
+            ("repository", "/r"),
+            ("pin", "/p"),
+            ("recovery", "/y"),
+            ("credential", "/c"),
+            ("sealing", "/s"),
+            ("from", "/f"),
+            ("owner", "7:8"),
+            ("systemd-creds", "/bin/sc"),
+        ]))
+        .unwrap();
+        let layout = &options.layout;
+        assert_eq!(layout.paths.repository, PathBuf::from("/r"));
+        assert_eq!(layout.paths.pin, PathBuf::from("/p"));
+        assert_eq!(layout.paths.recovery, PathBuf::from("/y"));
+        assert_eq!(layout.credential, PathBuf::from("/c"));
+        assert_eq!(layout.sealing, PathBuf::from("/s"));
+        assert_eq!(layout.legacy_key, PathBuf::from("/f"));
+        assert!(layout.owner.is_some());
+        assert_eq!(options.program, Some(PathBuf::from("/bin/sc")));
+    }
+
+    #[test]
+    fn the_last_value_of_an_option_wins() {
+        let options = options(&given(&[("sealing", "/a"), ("sealing", "/b")])).unwrap();
+        assert_eq!(options.layout.sealing, PathBuf::from("/b"));
+    }
+
+    #[test]
+    fn an_owner_that_is_not_uid_and_gid_is_refused() {
+        for owner in ["7", "a:b", "7:", ":8", "7:8:9", ""] {
+            assert!(options(&given(&[("owner", owner)])).is_err(), "{owner:?}");
         }
     }
 }

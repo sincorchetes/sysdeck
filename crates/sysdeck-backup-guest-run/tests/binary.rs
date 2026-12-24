@@ -21,7 +21,6 @@ fn no_arguments_or_the_wrong_ones_are_the_usage_and_code_two() {
         vec!["serve", "now"],
         vec!["pin"],
         vec!["pin", "not-a-uuid"],
-        vec!["--help"],
     ] {
         let output = program().args(&args).stdin(Stdio::null()).output().unwrap();
         assert_eq!(output.status.code(), Some(2), "{args:?}");

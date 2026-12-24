@@ -6,6 +6,7 @@ license.workspace = true
 description = "The unit that freezes the guests of libvirt before a snapshot of a volume: where each disk of a machine is (by the device it is on, never by the text of a path), and, in later steps, the journal, the freezer and the socket. Unprivileged: no capability, no unsafe"
 
 [dependencies]
+sysdeck-cli.workspace = true
 rustix = { workspace = true, features = ["fs", "net", "event", "stdio"] }
 sysdeck-backup-guest.workspace = true
 sysdeck-backup-snap.workspace = true
