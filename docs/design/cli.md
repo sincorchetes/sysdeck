@@ -95,6 +95,11 @@ the line of `sysdeck-wm --version` with `git log -1 --format=%h origin/main`.
    file may also come after the option. The command line is read before the file is touched (it
    takes the picture away as soon as it reads it), so `-h` or a wrong argument leave it where it
    was. `OwnedWords` in `sysdeck-cli` holds the words of a program with a catalog (keys `cli.*`).
+   Done: **`sysdeck-record`** (`crates/sysdeck-record/src/cli.rs`, `args.rs`): the options of the
+   window manager (`--sound`, `--quality`, `--folder`, `--output`, `--window`, and `--area` with its
+   four numbers after). A wrong command line ends with 2 and, since nobody looks when the window
+   manager starts it, also says so in a notification, as before. A folder that is not text is now
+   refused. `sysdeck-wm` builds these arguments in another workspace, with no test across.
 3. The services (`sysdeckd`, `powerd`, `fand`, `gpud`, `entryd`, `sessiond`...). The help only
    informs: how systemd starts them does not change.
 4. The tools of tests and backups (`probe`, `run`, `maintain`...), with a minimal help.
