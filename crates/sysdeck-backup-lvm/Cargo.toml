@@ -16,6 +16,7 @@ path = "src/bin/run.rs"
 [dependencies]
 sysdeck-backup-snap.workspace = true
 sysdeck-backup-wire.workspace = true
+sysdeck-cli.workspace = true
 # Safe flags for the open of our files (`NOFOLLOW`); already in the workspace.
 rustix = { workspace = true, features = ["fs"] }
 

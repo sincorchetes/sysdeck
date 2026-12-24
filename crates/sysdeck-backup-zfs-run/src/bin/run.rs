@@ -1,53 +1,37 @@
-//! `sysdeck-backup-run-zfs <class> [--bin-dir D] [--mount-root D] [--volumes F]`: one class of the
+//! `sysdeck-backup-run-zfs CLASS [--bin-dir DIR] [--mount-root DIR] [--volumes FILE]`: one class of the
 //! ZFS backups, serving the one connection that systemd gives it as its standard input and output
-//! (`Accept=yes`), and then ending. `class` is `zfs-snapshot` or `zfs-mount`; each serves only the
+//! (`Accept=yes`), and then ending. `CLASS` is `zfs-snapshot` or `zfs-mount`; each serves only the
 //! verbs of its job, so the unit of one cannot be made to do the other's work. It holds no
-//! capability of its own: the unit gives `CAP_SYS_ADMIN` and the device `/dev/zfs`.
+//! capability of its own: the unit gives `CAP_SYS_ADMIN` and the device `/dev/zfs`. The line is read
+//! with `sysdeck-cli` (`run_line` of `sysdeck-backup-wire`).
 
+use std::ffi::OsString;
+use std::io::{stderr, stdout};
 use std::os::fd::AsFd;
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 
+use sysdeck_backup_wire::run_line::{self, RunLine};
 use sysdeck_backup_wire::{Class, Served, serve_zfs};
 use sysdeck_backup_zfs::CommandRunner;
 use sysdeck_backup_zfs_run::{Allowed, Deadlines, RealExec, Rooted, load_datasets};
+use sysdeck_cli::{Rest, Spec, Version, Words};
 
 /// A client that does not finish its request in this time is let go.
 const REQUEST_WAIT: Duration = Duration::from_secs(30);
 
-struct Options {
-    class: Class,
-    bin_dir: PathBuf,
-    mount_root: PathBuf,
-    volumes: Option<PathBuf>,
-}
+const SPEC: Spec<'static> = Spec {
+    name: "sysdeck-backup-run-zfs",
+    about: "Serves one class of the ZFS backups on the connection that systemd gives it as its input and output (Accept=yes), and ends. CLASS is zfs-snapshot or zfs-mount; each serves only the verbs of its job. It holds no capability of its own: the unit gives CAP_SYS_ADMIN and the device /dev/zfs.",
+    usage: run_line::SYNOPSIS,
+    options: run_line::OPTIONS,
+    rest: Rest::Collect,
+    words: Words::EN,
+    version: Version::HERE,
+};
 
-fn options(args: Vec<String>) -> Result<Options, &'static str> {
-    let mut args = args.into_iter();
-    let class = args
-        .next()
-        .and_then(|name| Class::parse(&name))
-        .filter(|class| matches!(class, Class::ZfsSnapshot | Class::ZfsMount))
-        .ok_or("the class is zfs-snapshot or zfs-mount")?;
-    let mut options = Options {
-        class,
-        bin_dir: PathBuf::from("/run/current-system/sw/bin"),
-        mount_root: PathBuf::from("/run/sysdeck-backup-mnt"),
-        volumes: None,
-    };
-    while let Some(arg) = args.next() {
-        let value = args.next().ok_or("an option needs a value")?;
-        match arg.as_str() {
-            "--bin-dir" => options.bin_dir = value.into(),
-            "--mount-root" => options.mount_root = value.into(),
-            "--volumes" => options.volumes = Some(value.into()),
-            _ => return Err("an option of this program"),
-        }
-    }
-    Ok(options)
-}
+const CLASSES: &[Class] = &[Class::ZfsSnapshot, Class::ZfsMount];
 
 /// The connection, from the descriptor that systemd gave as standard input.
 fn connection() -> std::io::Result<UnixStream> {
@@ -59,7 +43,7 @@ fn connection() -> std::io::Result<UnixStream> {
 
 /// The class, with the list of datasets held to if it makes snapshots. A class that cannot have
 /// what it needs serves nothing: the client sees the connection close.
-fn class_serving(options: &Options, stream: &UnixStream) -> Result<Served, &'static str> {
+fn class_serving(options: &RunLine, stream: &UnixStream) -> Result<Served, &'static str> {
     let runner = CommandRunner::new(RealExec::new(&options.bin_dir, Deadlines::STANDARD));
     let served = match options.class {
         Class::ZfsMount => serve_zfs(
@@ -87,12 +71,16 @@ fn class_serving(options: &Options, stream: &UnixStream) -> Result<Served, &'sta
 }
 
 fn main() -> ExitCode {
-    let options = match options(std::env::args().skip(1).collect()) {
+    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let options = match RunLine::read(
+        &SPEC,
+        CLASSES,
+        &args,
+        &mut stdout().lock(),
+        &mut stderr().lock(),
+    ) {
         Ok(options) => options,
-        Err(why) => {
-            eprintln!("sysdeck-backup-run-zfs: {why}");
-            return ExitCode::from(2);
-        }
+        Err(code) => return ExitCode::from(code),
     };
     let stream = match connection() {
         Ok(stream) => stream,
@@ -123,16 +111,19 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
 
-    fn args(list: &[&str]) -> Vec<String> {
-        list.iter().map(|a| (*a).to_owned()).collect()
+    fn read(list: &[&str]) -> Result<RunLine, u8> {
+        let args: Vec<OsString> = list.iter().map(OsString::from).collect();
+        RunLine::read(&SPEC, CLASSES, &args, &mut Vec::new(), &mut Vec::new())
     }
 
     #[test]
     fn this_program_serves_the_two_classes_of_zfs_and_not_the_ones_of_lvm() {
-        assert!(options(args(&["zfs-snapshot"])).is_ok());
-        assert!(options(args(&["zfs-mount"])).is_ok());
+        assert!(read(&["zfs-snapshot"]).is_ok());
+        assert!(read(&["zfs-mount"]).is_ok());
         for other in [
             "snapshot",
             "mount",
@@ -142,26 +133,23 @@ mod tests {
             "",
             "zfs",
         ] {
-            assert!(options(args(&[other])).is_err(), "{other:?}");
+            assert_eq!(read(&[other]), Err(2), "{other:?}");
         }
-        assert!(options(Vec::new()).is_err());
+        assert_eq!(read(&[]), Err(2));
+    }
+
+    #[test]
+    fn the_lines_of_the_units_are_read() {
+        let snapshot = read(&["zfs-snapshot", "--bin-dir", "/b", "--volumes", "/v"]).unwrap();
+        assert_eq!(snapshot.bin_dir, PathBuf::from("/b"));
+        assert_eq!(snapshot.volumes, Some(PathBuf::from("/v")));
+        let mount = read(&["zfs-mount", "--bin-dir", "/b", "--mount-root", "/m"]).unwrap();
+        assert_eq!(mount.mount_root, PathBuf::from("/m"));
     }
 
     #[test]
     fn an_option_needs_a_value_and_must_be_one_of_ours() {
-        assert!(options(args(&["zfs-mount", "--bin-dir"])).is_err());
-        assert!(options(args(&["zfs-mount", "--nope", "/x"])).is_err());
-        let ok = options(args(&[
-            "zfs-snapshot",
-            "--bin-dir",
-            "/b",
-            "--volumes",
-            "/v",
-        ]))
-        .unwrap();
-        assert_eq!(ok.bin_dir, PathBuf::from("/b"));
-        let root = options(args(&["zfs-mount", "--mount-root", "/m"])).unwrap();
-        assert_eq!(root.mount_root, PathBuf::from("/m"));
-        assert_eq!(ok.volumes, Some(PathBuf::from("/v")));
+        assert_eq!(read(&["zfs-mount", "--bin-dir"]), Err(2));
+        assert_eq!(read(&["zfs-mount", "--nope", "/x"]), Err(2));
     }
 }

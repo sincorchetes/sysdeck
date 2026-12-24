@@ -135,5 +135,13 @@ the line of `sysdeck-wm --version` with `git log -1 --format=%h origin/main`.
    feed the arguments it gives `session-exec` to the table of that program.
 4. The tools of tests and backups (`probe`, `run`, `maintain`...), with a minimal help. Step 3 is
    closed by `crates/sysdeck-cli/tests/every_program.rs`: every `main.rs` and `src/bin` file of
-   `crates/` calls `sysdeck_cli`, or is on its `EXEMPT` list, which is this step (15 programs) and
+   `crates/` calls `sysdeck_cli`, or is on its `EXEMPT` list, which is this step (15 programs at first) and
    can only shrink: the test fails when a program on it already reads its line with the table.
+   First batch, the programs that serve one class on a connection of systemd (they handle the
+   snapshots, so the line they take is the exact one of their units, fixed in
+   `crates/sysdeck-cli/tests/arguments.rs`): `sysdeck-backup-run`, `-run-zfs` and `-run-btrfs` share
+   the options and the reading of them in `run_line` of `sysdeck-backup-wire` (`CLASS [--bin-dir
+   DIR] [--mount-root DIR] [--volumes FILE]`, each program with its own name and classes), and
+   `sysdeck-zfs-run` takes one `CLASS`. What changes: the class may come among the options and not
+   only first; `-h` and `--version` answer; a missing or wrong class of `sysdeck-zfs-run` ends with
+   2, not with 1. The 11 left on the list are the other tools of the backups and the probes.
