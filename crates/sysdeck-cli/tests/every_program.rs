@@ -7,15 +7,11 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The programs that do not read their command line with `sysdeck-cli` yet: the tools of the tests
-/// and of the backups (step 4). Each is the path of its `main.rs` or `src/bin` file.
-const EXEMPT: &[&str] = &[
-    // The backup tools, run by the units of the backups with subcommands and `--bin-dir`,
-    // `--mount-root`, `--volumes` that a test of the units has to fix first.
-    "crates/sysdeck-backup-custody/src/main.rs",
-    "crates/sysdeck-backup-cycle/src/main.rs",
-    "crates/sysdeck-backup-guest-run/src/main.rs",
-];
+/// The programs that do not read their command line with `sysdeck-cli`. None is left: step 4 of
+/// `docs/design/cli.md` took the last ones off. A program is put here only with the reason said
+/// next to it, and the second test fails when it starts reading its line with the table. Each is
+/// the path of its `main.rs` or `src/bin` file.
+const EXEMPT: &[&str] = &[];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")

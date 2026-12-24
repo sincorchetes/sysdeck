@@ -1,18 +1,16 @@
 //! `sysdeck-backup-cycle [options]` serves one run on the connection that systemd gives it as its
 //! standard input and output (`Accept=yes`); `sysdeck-backup-cycle sweep [options]` sweeps and
-//! ends, which is what `ExecStopPost=` of the unit does. Options, for a trial on a machine of its
-//! own: `--state-dir`, `--mount-root`, `--snapshot-socket`, `--mount-socket`, `--zfs-snapshot-socket`,
-//! `--zfs-mount-socket`, `--btrfs-snapshot-socket`, `--btrfs-mount-socket`, `--history`, `--volumes`,
-//! `--guests`, `--guest-socket`.
+//! ends, which is what `ExecStopPost=` of the unit does. The command line is read in `cli`.
 
+use std::ffi::OsString;
 use std::os::fd::AsFd;
 use std::os::unix::net::UnixStream;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sysdeck_backup_cycle::{
-    Paths, Trial, btrfs_summary, fresh_run, run_cycle, succeeded, summary, sweep, sweep_btrfs,
+    Paths, Trial, btrfs_summary, cli, fresh_run, run_cycle, succeeded, summary, sweep, sweep_btrfs,
     sweep_zfs, zfs_summary,
 };
 use sysdeck_backup_wire::{
@@ -25,32 +23,6 @@ const REQUEST_WAIT: Duration = Duration::from_secs(30);
 const COPY_TURN: Duration = Duration::from_secs(1);
 /// The copy is given up after this; the unit of the copy ends it a little before.
 const COPY_LIMIT: Duration = Duration::from_secs(12 * 3600 + 1800);
-
-/// The paths, and the socket of the class that copies: without it a run is a trial.
-fn options(args: &[String], mut paths: Paths) -> Result<(Paths, Option<PathBuf>), &'static str> {
-    let mut capture = None;
-    let mut args = args.iter();
-    while let Some(arg) = args.next() {
-        let value = args.next().ok_or("an option needs a value")?;
-        match arg.as_str() {
-            "--state-dir" => paths.state_dir = value.into(),
-            "--mount-root" => paths.mount_root = value.into(),
-            "--snapshot-socket" => paths.snapshot_socket = value.into(),
-            "--mount-socket" => paths.mount_socket = value.into(),
-            "--zfs-snapshot-socket" => paths.zfs_snapshot_socket = value.into(),
-            "--zfs-mount-socket" => paths.zfs_mount_socket = value.into(),
-            "--btrfs-snapshot-socket" => paths.btrfs_snapshot_socket = value.into(),
-            "--btrfs-mount-socket" => paths.btrfs_mount_socket = value.into(),
-            "--history" => paths.history = value.into(),
-            "--volumes" => paths.volumes = value.into(),
-            "--guests" => paths.guests = value.into(),
-            "--guest-socket" => paths.guest_socket = value.into(),
-            "--capture" => capture = Some(PathBuf::from(value)),
-            _ => return Err("an option of this program"),
-        }
-    }
-    Ok((paths, capture))
-}
 
 fn now() -> u64 {
     SystemTime::now()
@@ -155,21 +127,19 @@ fn sweeping(paths: &Paths) -> ExitCode {
 }
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let (sweeping_it, rest) = match args.first().map(String::as_str) {
-        Some("sweep") => (true, &args[1..]),
-        _ => (false, &args[..]),
+    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let line = match cli::read(
+        &args,
+        &mut std::io::stdout().lock(),
+        &mut std::io::stderr().lock(),
+        Paths::system(),
+    ) {
+        Ok(line) => line,
+        Err(code) => return ExitCode::from(code),
     };
-    let (paths, capture) = match options(rest, Paths::system()) {
-        Ok(chosen) => chosen,
-        Err(why) => {
-            eprintln!("sysdeck-backup-cycle: {why}");
-            return ExitCode::from(2);
-        }
-    };
-    if sweeping_it {
-        sweeping(&paths)
+    if line.sweeping {
+        sweeping(&line.paths)
     } else {
-        serve(&paths, capture.as_deref())
+        serve(&line.paths, line.capture.as_deref())
     }
 }

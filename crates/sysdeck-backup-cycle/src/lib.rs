@@ -14,6 +14,7 @@
 )]
 
 mod btrfs_run;
+pub mod cli;
 mod driver;
 mod history;
 mod id;

@@ -10,6 +10,7 @@ name = "sysdeck-backup-custody"
 path = "src/main.rs"
 
 [dependencies]
+sysdeck-cli.workspace = true
 sysdeck-backup-capture.workspace = true
 sysdeck-backup-key.workspace = true
 sysdeck-backup-repo.workspace = true

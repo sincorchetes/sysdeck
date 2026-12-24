@@ -6448,6 +6448,7 @@ dependencies = [
  "sysdeck-backup-capture",
  "sysdeck-backup-key",
  "sysdeck-backup-repo",
+ "sysdeck-cli",
  "sysdeck-testutil",
 ]
 
@@ -6464,6 +6465,7 @@ dependencies = [
  "sysdeck-backup-state",
  "sysdeck-backup-wire",
  "sysdeck-backup-zfs",
+ "sysdeck-cli",
  "sysdeck-libvirt",
  "sysdeck-machine-spec",
  "sysdeck-machine-xml",
@@ -6488,6 +6490,7 @@ dependencies = [
  "rustix 1.1.6",
  "sysdeck-backup-guest",
  "sysdeck-backup-snap",
+ "sysdeck-cli",
  "sysdeck-libvirt",
  "sysdeck-libvirt-rpc",
  "sysdeck-machine-spec",

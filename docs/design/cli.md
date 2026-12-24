@@ -161,3 +161,12 @@ the line of `sysdeck-wm --version` with `git log -1 --format=%h origin/main`.
    none (`tests/arguments.rs`); the options are for a trial on a machine of its own. An argument that
    is not text ends with 2, where `env::args` panicked. The 3 left on the list are the ones with a
    word of command: `cycle`, `custody` and `guest-run`.
+   Fourth batch, the three with a word of command, which closes step 4: `sysdeck-backup-cycle`
+   (`[sweep] [OPTIONS]`, `Rest::Collect`: nothing or the word `sweep`, which may now come among the
+   options) and `sysdeck-backup-custody` (`setup|seal|status [OPTIONS]`: one verb, none or a second
+   one ends with 2) have their table in a `cli` module of their library; `sysdeck-backup-guest-run`
+   puts `sysdeck-cli` in front (`-h`, `--version`, an option refused with 2) and leaves `serve`,
+   `sweep` and `pin UUID` to `args.rs`, which stays the only authority on what they mean. The units
+   are fixed in `tests/arguments.rs` (`@CAPTURE@` and `sweep` for `cycle`, `serve` and `sweep` for
+   `guest-run`). `EXEMPT` of `every_program.rs` is empty: from now on a new program has to read its
+   line with `sysdeck-cli`.
