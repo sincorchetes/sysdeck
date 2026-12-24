@@ -1,3 +1,22 @@
 _version: 1
 record.saved: "Grabación guardada"
 record.failed: "La grabación ha fallado"
+cli.about: "Graba la pantalla de sysdeck-wm en un vídeo; la misma tecla que lo empieza lo para. Lo arranca el gestor de ventanas, que le da una conexión que puede ver la pantalla."
+cli.opt_sound: "graba también sonido: lo que oye el micrófono, lo que reproduce la máquina, o las dos cosas"
+cli.opt_quality: cuánto de cada imagen conserva el codificador (medio si no se dice)
+cli.opt_folder: dónde se guarda el vídeo, una ruta completa sin `..` (la carpeta Vídeos si no se dice)
+cli.opt_output: la pantalla que se graba, por nombre (la primera si no se dice o no está)
+cli.opt_area: "graba solo esta parte de la pantalla, en los píxeles de su imagen (cuatro números X Y W H tras las opciones)"
+cli.opt_window: graba la ventana con este identificador en lugar de una pantalla, sola, sin pantalla ni área
+cli.usage: Uso
+cli.options: Opciones
+cli.help: muestra esta ayuda
+cli.version: muestra la versión
+cli.unknown_option: opción desconocida
+cli.missing_value: necesita un valor
+cli.takes_no_value: no lleva valor
+cli.unexpected: argumento inesperado
+cli.not_text: no es texto
+cli.too_many: demasiados argumentos
+cli.too_long: un argumento es demasiado largo
+cli.try_help: Prueba

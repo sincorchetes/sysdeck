@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 mod args;
+mod cli;
 mod feed;
 mod ffmpeg;
 mod frames;
@@ -36,7 +37,11 @@ const ENCODER: &str = "SYSDECK_RECORD_FFMPEG";
 
 fn main() -> ExitCode {
     rust_i18n::set_locale(resolve_locale(sys_locale::get_locale().as_deref()));
-    match run() {
+    let args = match read_arguments() {
+        Ok(args) => args,
+        Err(code) => return ExitCode::from(code),
+    };
+    match run(&args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("sysdeck-record: {error}");
@@ -46,8 +51,31 @@ fn main() -> ExitCode {
     }
 }
 
-fn run() -> Result<(), Box<dyn Error>> {
-    let args = args::parse(env::args_os().skip(1))?;
+/// The help and the version go to the output; a wrong command line is said on the error output and,
+/// as the window manager started this program with nobody looking, in a notification too.
+fn read_arguments() -> Result<args::Args, u8> {
+    let arguments: Vec<OsString> = env::args_os().skip(1).collect();
+    let mut said = Vec::new();
+    let result = cli::read(
+        &arguments,
+        &rust_i18n::locale(),
+        &mut std::io::stdout().lock(),
+        &mut said,
+    );
+    if let Err(code) = &result {
+        let said = String::from_utf8_lossy(&said);
+        eprint!("{said}");
+        if *code != sysdeck_cli::OK {
+            notify::tell(
+                &t!("record.failed"),
+                said.lines().next().unwrap_or_default(),
+            );
+        }
+    }
+    result
+}
+
+fn run(args: &args::Args) -> Result<(), Box<dyn Error>> {
     // The connection the compositor gave this program, and where it says that recording stops.
     let connection = Connection::connect_to_env()?;
     let folders = env::var_os("SYSDECK_WM_DISPLAY")

@@ -1,7 +1,9 @@
-//! What `sysdeck-wm` tells the recorder when it starts it.
+//! What `sysdeck-wm` tells the recorder when it starts it, taken from what `cli` has read.
 
 use std::ffi::OsString;
 use std::path::PathBuf;
+
+use sysdeck_cli::Parsed;
 
 use crate::frames::Crop;
 use crate::quality::Quality;
@@ -56,67 +58,62 @@ fn is_identifier(word: &str) -> bool {
     (1..=LONGEST).contains(&word.len()) && word.bytes().all(|byte| byte.is_ascii_graphic())
 }
 
+/// The four numbers that follow `--area`: a part of the screen that is something.
+fn area(numbers: &[OsString]) -> Result<Crop, &'static str> {
+    const FOUR: &str = "--area needs four numbers";
+    let [x, y, width, height] = numbers else {
+        return Err(FOUR);
+    };
+    let number = |word: &OsString| -> Result<u32, &'static str> {
+        word.to_str().and_then(|word| word.parse().ok()).ok_or(FOUR)
+    };
+    let (x, y, width, height) = (number(x)?, number(y)?, number(width)?, number(height)?);
+    if width == 0 || height == 0 {
+        return Err("the area is nothing");
+    }
+    Ok(Crop {
+        x,
+        y,
+        width,
+        height,
+    })
+}
+
 /// `[--sound mic|desktop|both] [--quality low|medium|high] [--folder PATH] [--output NAME]
-/// [--area X Y WIDTH HEIGHT]`, or `--window ID` in place of the last two. Anything else is an
-/// error: nobody else starts this program.
-pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Args, String> {
+/// [--area X Y WIDTH HEIGHT]`, or `--window ID` in place of the last two, as the table of `cli`
+/// has read them. Anything else is an error: nobody else starts this program.
+pub fn from_parsed(parsed: &Parsed<'_>) -> Result<Args, String> {
     let mut args = Args::default();
-    let mut arguments = arguments.into_iter();
-    while let Some(argument) = arguments.next() {
-        match argument.to_str() {
-            Some("--sound") => {
-                let word = arguments
-                    .next()
-                    .ok_or("--sound needs mic, desktop or both")?;
-                let sound = word.to_str().and_then(Sound::parse);
-                args.sound = sound.ok_or("--sound needs mic, desktop or both")?;
+    for (name, value) in &parsed.given {
+        let word = value.as_deref().unwrap_or_default();
+        match *name {
+            "sound" => {
+                args.sound = Sound::parse(word).ok_or("--sound needs mic, desktop or both")?;
             }
-            Some("--output") => {
-                let name = arguments
-                    .next()
-                    .ok_or("--output needs the name of a screen")?;
-                let name = name.to_str().ok_or("the name of the screen is not text")?;
-                args.output = Some(name.chars().take(LONGEST).collect());
-            }
-            Some("--area") => {
-                let mut number = || -> Result<u32, String> {
-                    let word = arguments.next().ok_or("--area needs four numbers")?;
-                    word.to_str()
-                        .and_then(|word| word.parse().ok())
-                        .ok_or_else(|| "--area needs four numbers".to_owned())
-                };
-                let (x, y, width, height) = (number()?, number()?, number()?, number()?);
-                if width == 0 || height == 0 {
-                    return Err("the area is nothing".to_owned());
-                }
-                args.area = Some(Crop {
-                    x,
-                    y,
-                    width,
-                    height,
-                });
-            }
-            Some("--window") => {
-                let word = arguments.next().ok_or("--window needs an identifier")?;
-                let word = word.to_str().filter(|word| is_identifier(word));
+            "output" => args.output = Some(word.chars().take(LONGEST).collect()),
+            "area" => args.area = Some(area(&parsed.rest)?),
+            "window" => {
+                let word = Some(word).filter(|word| is_identifier(word));
                 args.window = Some(word.ok_or("--window needs an identifier")?.to_owned());
             }
-            Some("--quality") => {
-                let word = arguments
-                    .next()
-                    .ok_or("--quality needs low, medium or high")?;
-                let quality = word.to_str().and_then(Quality::parse);
-                args.quality = quality.ok_or("--quality needs low, medium or high")?;
+            "quality" => {
+                args.quality = Quality::parse(word).ok_or("--quality needs low, medium or high")?;
             }
-            Some("--folder") => {
-                let path = PathBuf::from(arguments.next().ok_or("--folder needs a folder")?);
+            "folder" => {
+                let path = PathBuf::from(word);
                 if !is_folder(&path) {
                     return Err("--folder needs a complete path with no `..`".to_owned());
                 }
                 args.folder = Some(path);
             }
-            _ => return Err(format!("unknown argument {}", argument.to_string_lossy())),
+            _ => return Err(format!("unknown argument --{name}")),
         }
+    }
+    // The numbers are the ones of `--area`, and of nothing else.
+    if args.area.is_none()
+        && let Some(stray) = parsed.rest.first()
+    {
+        return Err(format!("unknown argument {}", stray.to_string_lossy()));
     }
     // An area is a part of a screen, and a window is not one.
     if args.window.is_some() && (args.area.is_some() || args.output.is_some()) {

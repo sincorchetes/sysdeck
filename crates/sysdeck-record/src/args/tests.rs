@@ -3,8 +3,12 @@ use crate::quality::Quality;
 use crate::sound::Sound;
 use std::path::PathBuf;
 
+/// What the table of `cli` and `from_parsed` make of the words: the arguments, or what was said.
 fn parsed(words: &[&str]) -> Result<Args, String> {
-    parse(words.iter().map(OsString::from))
+    let words: Vec<OsString> = words.iter().map(OsString::from).collect();
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    crate::cli::read(&words, "en-US", &mut out, &mut err)
+        .map_err(|_| String::from_utf8(err).unwrap())
 }
 
 #[test]

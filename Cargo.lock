@@ -7646,6 +7646,7 @@ dependencies = [
  "rust-i18n",
  "sys-locale",
  "sysdeck-capture",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-monitors",
  "sysdeck-testutil",
