@@ -236,6 +236,12 @@ What is left out is counted, not hidden: `without_input` (frames no input asked 
 
 **Limits.** Of several inputs before a frame the first counts (the longest wait). An input is stamped when the compositor takes it, not with the time libinput gives it, so the wait of the loop to take it is not in the figures. With several monitors the first one drawn takes the input. It ends at the vblank, not at the light of the panel. Read it on the Intel laptop: on the machine with the NVIDIA card (a virtual machine) it only shows that the marks are coherent. Like the other lines it is printed when the compositor ends by itself (`SYSDECK_WM_SECONDS`), not when `systemctl stop` kills it.
 
+### The time of the card (2026-12-25)
+
+First reading on the Intel laptop (internal panel, 1920 by 1200 at 60 Hz, `mpv` playing): `commit_to_vblank` median 17.1 ms, `input_to_vblank` median 31 ms, frames prepared in 112 µs. A frame committed right after a vblank waits a whole refresh, so the figure is the refresh itself. Drawing later, closer to the vblank, would cut it, but the budget for that is the time the card needs, and that was not known: the line `frames` is the processor's.
+
+`SYSDECK_WM_TIMINGS=1` now adds `gpu: frames N median_us … p99_us … max_us`: from the frame handed to the card until the card says it drew it (the fence of the render). **It changes what it measures:** the thread waits for the fence at every frame while this is on, so the commit is held back by what the card takes, which the kernel would wait for anyway; numbers with it on are for reading, not for comparing against a run with it off. Only frames the compositor composed count (not those a plane showed with no drawing). The time includes whatever the card had queued before our frame.
+
 ## Build profile (2026-12-14)
 
 `sysdeck-wm` is a workspace of its own and had no `[profile.release]`, so it was built with the defaults. Now `lto = "thin"` and `codegen-units = 1`: the binary goes from 22.7 MB to 17.5 MB (measured on the desktop, `cargo build --release`) and the build takes 101 s instead of 53 s. Whether it is faster is **not measured**: a compositor waits for the card and for input more than it computes, so no gain is claimed. Unwinding is kept on purpose (`crash.rs` reports a panic of the main thread, which then unwinds).

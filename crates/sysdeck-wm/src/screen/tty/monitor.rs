@@ -127,13 +127,22 @@ impl Monitor {
         if frame.is_empty {
             return Ok(None);
         }
-        // Some drivers cannot be told to wait for the drawing: then we do.
-        if frame.needs_sync()
+        // Some drivers cannot be told to wait for the drawing: then we do. We also do while the
+        // time of the card is measured (`SYSDECK_WM_TIMINGS`): that holds the flip back by what
+        // the card takes, which the kernel would wait for all the same.
+        let needs_sync = frame.needs_sync();
+        if (needs_sync || painter.timings.measures_gpu())
             && let PrimaryPlaneElement::Swapchain(drawn) = &frame.primary_element
         {
             let waiting = Instant::now();
             drawn.sync.wait()?;
-            painter.timings.waited(waiting.elapsed());
+            let waited = waiting.elapsed();
+            if needs_sync {
+                painter.timings.waited(waited);
+            }
+            if painter.timings.measures_gpu() {
+                painter.timings.drawn_by_card(waited);
+            }
         }
         painter.took(started);
         let scanned_out = matches!(frame.primary_element, PrimaryPlaneElement::Element(_));

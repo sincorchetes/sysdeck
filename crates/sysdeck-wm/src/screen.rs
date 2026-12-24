@@ -164,7 +164,7 @@ impl Painter {
         Self {
             titles: Titles::new(),
             solids: HashMap::new(),
-            timings: Timings::default(),
+            timings: Timings::default().measuring_gpu(env::var_os("SYSDECK_WM_TIMINGS").is_some()),
         }
     }
 
