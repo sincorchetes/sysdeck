@@ -1,5 +1,6 @@
-//! How long composing each frame takes, to be measured and not felt. It is the time of the
-//! processor to prepare a frame, not the time the card then takes to draw it.
+//! How long composing each frame takes, to be measured and not felt. `frames` is the time of the
+//! processor to prepare a frame; `gpu` is the time the card then takes to draw it, which is only
+//! measured when asked for, since it makes the thread wait for the card at each frame.
 
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -15,6 +16,9 @@ use super::samples::Samples;
 #[derive(Default)]
 pub struct Timings {
     last: Samples,
+    /// From the frame handed to the card until the card says it has drawn it.
+    gpu: Samples,
+    measure_gpu: bool,
     composed: u64,
     scanned_out: u64,
     overlays: u64,
@@ -45,6 +49,30 @@ fn word_for(state: Option<RenderElementState>) -> &'static str {
 }
 
 impl Timings {
+    /// Whether the time of the card is to be measured: it is not free, so only if asked.
+    pub fn measuring_gpu(mut self, measure: bool) -> Self {
+        self.measure_gpu = measure;
+        self
+    }
+
+    pub fn measures_gpu(&self) -> bool {
+        self.measure_gpu
+    }
+
+    /// The card took this long to draw a frame, counted from the moment it was handed to it.
+    pub fn drawn_by_card(&mut self, took: Duration) {
+        self.gpu.add(took);
+    }
+
+    /// The time of the card to draw a frame, in the words of `summary`.
+    pub fn gpu_summary(&self) -> String {
+        let spread = self.gpu.spread();
+        format!(
+            "gpu: frames {} median_us {} p99_us {} max_us {}",
+            spread.count, spread.median_us, spread.p99_us, spread.max_us
+        )
+    }
+
     /// A frame was handed to the kernel, and this is what became of the window that has the
     /// keyboard in it.
     pub fn handed(&mut self, window: Option<RenderElementState>) {
@@ -150,6 +178,26 @@ mod tests {
     }
 
     #[test]
+    fn the_time_of_the_card_is_only_measured_when_asked_and_is_told_apart_from_ours() {
+        let timings = Timings::default();
+        assert!(!timings.measures_gpu());
+        let mut timings = timings.measuring_gpu(true);
+        assert!(timings.measures_gpu());
+        assert_eq!(
+            timings.gpu_summary(),
+            "gpu: frames 0 median_us 0 p99_us 0 max_us 0"
+        );
+        for micros in [900, 1_000, 8_000] {
+            timings.drawn_by_card(Duration::from_micros(micros));
+        }
+        assert_eq!(
+            timings.gpu_summary(),
+            "gpu: frames 3 median_us 1000 p99_us 1000 max_us 8000"
+        );
+        assert_eq!(timings.summary(), "frames 0 median_us 0 p99_us 0 max_us 0");
+    }
+
+    #[test]
     fn frames_are_told_apart_by_how_they_reached_the_screen() {
         let mut timings = Timings::default();
         timings.plane(false, 0);
@@ -205,6 +253,15 @@ mod tests {
             summary.ends_with("focused window: not_in_the_frame 1, zero_copy 2"),
             "{summary}"
         );
+    }
+
+    #[test]
+    fn the_time_running_counts_from_the_first_frame_handed() {
+        let mut timings = Timings::default();
+        assert_eq!(timings.running_ms(), 0);
+        timings.handed(None);
+        std::thread::sleep(Duration::from_millis(5));
+        assert!(timings.running_ms() >= 5, "{}", timings.running_ms());
     }
 
     #[test]
