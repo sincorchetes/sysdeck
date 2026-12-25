@@ -138,6 +138,9 @@ impl DataControlDeviceHandler for Watch {
 
 delegate_data_control!(Watch);
 
+#[cfg(test)]
+mod tests;
+
 impl Dispatch<WlRegistry, GlobalListContents> for Watch {
     fn event(
         _: &mut Self,
