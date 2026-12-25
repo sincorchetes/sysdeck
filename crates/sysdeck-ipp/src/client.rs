@@ -3,19 +3,20 @@
 //! **Who is who.** cupsd decides what the caller may do from the credentials of the peer of the
 //! socket (the kernel's, not ours): the client sends no password and holds no group. The other
 //! direction is the socket's path: `/run/cups` belongs to root, so only root can put a socket
-//! there, and [`Client::local`] also checks that the socket is owned by root before it connects.
-//! The check and the `connect` are two steps on a path, which is safe only because no user can
-//! write to that folder; a client for another path does not check unless told to.
+//! there, and [`Client::local`] also checks that the socket is owned by root before it connects
+//! (`owner.rs`, which also says what is checked where a user namespace hides root). The check and
+//! the `connect` are two steps on a path, which is safe only because no user can write to that
+//! folder; a client for another path does not check unless told to.
 //!
 //! **Deadline.** One deadline covers the exchange, so a server that sends a byte at a time ends
 //! it. `connect` on a unix socket has no timeout in `std`: a listener that never accepts and has
 //! a full queue can block it (cupsd does not do this).
 
 use std::{
-    env, fs,
+    env,
     io::{self, Read, Write},
-    os::unix::{fs::FileTypeExt, fs::MetadataExt, net::UnixStream},
-    path::{Path, PathBuf},
+    os::unix::net::UnixStream,
+    path::PathBuf,
     sync::atomic::{AtomicU32, Ordering},
     time::{Duration, Instant},
 };
@@ -25,6 +26,7 @@ use crate::{
     error::{Error, WireError},
     http,
     limits::{DEFAULT_TIMEOUT, MAX_NAME_BYTES, TEXT_WIDTH},
+    owner::check_owner,
     sanitize::{SafeText, sanitize},
     wire::{self, Attribute, Group, GroupKind, Message, StringKind},
 };
@@ -146,15 +148,6 @@ impl Client {
             check_owner(&self.socket, uid)?;
         }
         Ok(UnixStream::connect(&self.socket)?)
-    }
-}
-
-fn check_owner(path: &Path, uid: u32) -> Result<(), Error> {
-    let meta = fs::symlink_metadata(path)?;
-    if meta.file_type().is_socket() && meta.uid() == uid {
-        Ok(())
-    } else {
-        Err(Error::UntrustedPeer)
     }
 }
 

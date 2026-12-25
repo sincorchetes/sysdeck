@@ -97,6 +97,18 @@ pkgs.testers.runNixOSTest {
             assert line in text, line
         wanted = alice("systemctl --user show -p WantedBy --value sysdeck-printingd.service")
         assert "graphical-session.target" in wanted, wanted
+        # It lives in a namespace of its own, so the probe that reads /proc is a unit of the user manager
+        # behind a socket that only the user can open, and it works for this service alone.
+        for line in ("ProtectSystem=strict", "ProtectHome=read-only", "PrivateTmp=true", "Requires=sysdeck-owners-printingd.socket"):
+            assert line in text, (line, text)
+        assert alice("systemctl --user is-active sysdeck-owners-printingd.socket").strip() == "active"
+        sock = "/run/user/1000/sysdeck-owners/printingd.sock"
+        assert machine.succeed(f"stat -c '%a %U' {sock}").strip() == "600 alice"
+        probe = alice("systemctl --user cat sysdeck-owners-printingd@.service")
+        assert "/nix/store/" in probe and "--client sysdeck-printingd 0 sysdeck sysdeck-window sysdeck-bar sysdeck-printing-jobs" in probe, probe
+        assert "@BINDIR@" not in probe, probe
+        closed = [l for l in probe.splitlines() if l.startswith(("Protect", "Private", "ReadWritePaths", "ReadOnlyPaths", "InaccessiblePaths"))]
+        assert not closed, f"the probe must see /proc as the user does: {closed}"
 
     def it_starts_confined_and_reads_cups():
         alice("systemctl --user start sysdeck-printingd.service")
