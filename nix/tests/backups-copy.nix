@@ -253,7 +253,7 @@ pkgs.testers.runNixOSTest {
         # The class does not start: the recovery key was confirmed for the repository that was pinned, and the
         # pin is another now. The run had its room and its mount; it is the class that said no.
         _, said = sh("journalctl -b -o cat --no-pager -u 'sysdeck-backup-cycle@*.service'")
-        assert "cause Some(Copy(Failed))" in said, said
+        assert 'cause Some("Copy(Failed)")' in said, said
         _, refused = sh("journalctl -b -o cat --no-pager -u 'sysdeck-backup-run-capture@*.service'")
         assert "not ready: Recovery" in refused, refused
         assert len(snapshots()) == before, "nothing was written to a repository that is not the pinned one"
