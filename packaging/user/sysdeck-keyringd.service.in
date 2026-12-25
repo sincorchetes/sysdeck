@@ -1,5 +1,7 @@
 [Unit]
 Description=sysdeck keyring (holds the key of the vault while it is unlocked)
+After=sysdeck-owners-keyringd.socket sysdeck-owners-keyringd-programs.socket
+Requires=sysdeck-owners-keyringd.socket sysdeck-owners-keyringd-programs.socket
 
 [Service]
 Type=dbus
@@ -15,17 +17,19 @@ Environment=SYSDECK_KEYRING_IDLE_MINUTES=15
 
 # It talks to the two buses and to nobody on a network.
 #
-# There is no ProtectSystem, ProtectHome, PrivateTmp, PrivateDevices, ProtectKernel* or
-# ProtectControlGroups on purpose: for a user service systemd gives them a user namespace of its
-# own, and from inside it /proc/<pid>/exe of the other programs of the user cannot be read, so the
-# service could not tell the programs of sysdeck from any other, which is what decides who may ask
-# for a secret (docs/design/keyring.md, "Who may ask"). What is left needs no namespace.
+# The file system and the kernel are closed (ProtectSystem=strict, ProtectHome=read-only, PrivateTmp,
+# PrivateDevices, ProtectKernel*, ProtectControlGroups, ProtectClock, ProtectHostname, only the
+# processes of the user in /proc), and the service also confines itself with Landlock so that it can
+# write nowhere but its own folder, which StateDirectory= keeps writable. For a user service systemd
+# gives the options a user namespace of its own, from which /proc/<pid>/exe of the other programs
+# cannot be read, which is what decides who may ask for a secret (docs/design/keyring.md, "Who may
+# ask"). That is why they are possible here: the two probes of sysdeck-owners, which read it, are
+# units of the user manager outside any namespace (sysdeck-owners-keyringd@.service for the owners,
+# sysdeck-owners-keyringd-programs@.service for the programs of the Secret Service, both
+# socket-activated) that this service connects to before it confines itself, and not children that
+# would be inside this one. A packaging with no such units has no sockets, and the probes are
+# children as before, which only work with the lines below left out.
 #
-# What does not need a namespace is closed as far as it goes: no setuid or
-# setgid file, private files, only local sockets, no kernel module, clock, debugger, mount, raw
-# I/O, reboot or swap in the system calls. What the namespace options gave (a read-only system
-# and home, a private /tmp) is given instead by the service itself with Landlock: it can write
-# nowhere but its own folder (docs/design/keyring.md, "Who may ask").
 # No CapabilityBoundingSet= or AmbientCapabilities= here, on purpose: the user manager is not root and
 # has no CAP_SETPCAP, so systemd 262 cannot apply either line and the unit fails with 218/CAPABILITIES.
 # They add nothing to a process of an unprivileged user under NoNewPrivileges= (it has no effective
@@ -43,3 +47,15 @@ MemoryDenyWriteExecute=true
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @mount @debug @obsolete @raw-io @reboot @swap @cpu-emulation @clock @module
 SystemCallArchitectures=native
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid

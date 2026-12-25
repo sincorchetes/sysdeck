@@ -31,9 +31,32 @@ fn only_the_whole_map_of_users_is_the_namespace_of_the_machine() {
 }
 
 #[test]
-fn the_probe_reads_the_map_of_this_very_process() {
-    let map = std::fs::read_to_string("/proc/self/uid_map").unwrap();
-    assert_eq!(can_tell_programs(), is_whole_map(&map));
+fn the_programs_are_told_with_the_whole_map_or_with_a_probe_behind_a_socket() {
+    let whole = "         0          0 4294967295\n";
+    let alone = "      1000       1000          1\n";
+    assert!(can_tell(whole, false));
+    assert!(can_tell(alone, true));
+    assert!(can_tell(whole, true));
+    assert!(!can_tell(alone, false));
+    assert!(!can_tell("", false));
+}
+
+#[test]
+fn this_process_reads_its_own_map() {
+    let map = own_map();
+    assert_eq!(map, std::fs::read_to_string("/proc/self/uid_map").unwrap());
+    assert!(map.split_whitespace().count() >= 3, "{map:?}");
+    assert!(
+        map.split_whitespace()
+            .all(|word| word.parse::<u64>().is_ok())
+    );
+}
+
+#[test]
+fn a_probe_behind_a_socket_is_one_that_tells_wherever_the_service_lives() {
+    // `Probe::over` with no process is the connection of a socket, as the unit of the probe has.
+    assert!(probe().is_through_socket());
+    assert!(!Probe::gone().is_through_socket());
 }
 
 #[tokio::test(flavor = "multi_thread")]

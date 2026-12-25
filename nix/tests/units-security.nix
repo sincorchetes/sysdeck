@@ -57,8 +57,10 @@ let
     "sysdeck-backup-watch" = 58;
     "sysdeck-clipboardd" = 33;
     "sysdeck-finder-scan" = 29;
-    "sysdeck-keyringd" = 58;
+    "sysdeck-keyringd" = 33;
     "sysdeck-owners-clipboardd@" = 58;
+    "sysdeck-owners-keyringd-programs@" = 58;
+    "sysdeck-owners-keyringd@" = 58;
     "sysdeck-owners-printingd@" = 58;
     "sysdeck-printingd" = 33;
     "sysdeck-wm-sessiond" = 33;

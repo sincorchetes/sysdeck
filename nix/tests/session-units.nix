@@ -131,10 +131,29 @@ pkgs.testers.runNixOSTest {
         started = journal.count("tells which program calls the clipboard (one connection)")
         assert started >= 2, f"the clipboard and the stranger each had a connection: {started}"
 
+    def keyring_probes_are_units_of_the_session():
+        # The keyring lives in a namespace of its own: the two probes that read /proc (the owners, and
+        # the programs of the Secret Service, which waits longer for it) are units of the user manager
+        # behind sockets that only the user can open, and each works for the keyring alone.
+        text = alice("systemctl --user cat sysdeck-keyringd.service")
+        for line in ("ProtectSystem=strict", "ProtectHome=read-only", "PrivateTmp=true", "StateDirectory=sysdeck/keyring"):
+            assert line in text, (line, text)
+        assert "Requires=sysdeck-owners-keyringd.socket sysdeck-owners-keyringd-programs.socket" in text, text
+        for name, names in (("keyringd", "sysdeck sysdeck-window sysdeck-keyring-login sysdeck-keyring-search"), ("keyringd-programs", "")):
+            assert alice(f"systemctl --user is-active sysdeck-owners-{name}.socket").strip() == "active"
+            sock = f"/run/user/1000/sysdeck-owners/{name}.sock"
+            assert machine.succeed(f"stat -c '%a %U' {sock}").strip() == "600 alice"
+            probe = alice(f"systemctl --user cat sysdeck-owners-{name}@.service")
+            assert "/nix/store/" in probe and f"--client sysdeck-keyringd 0 {names}".strip() in probe, probe
+            assert "@BINDIR@" not in probe, probe
+            closed = [l for l in probe.splitlines() if l.startswith(("Protect", "Private", "ReadWritePaths", "ReadOnlyPaths", "InaccessiblePaths"))]
+            assert not closed, f"the probe must see /proc as the user does: {closed}"
+
     attempt("the units are the ones of the packaging", units_are_the_packaging)
     attempt("the keyring is activated by the session bus and runs confined", keyring_runs_confined)
     attempt("the clipboard starts confined and ends by itself without a compositor", clipboard_runs_confined_or_ends_by_itself)
     attempt("the probe of the clipboard is a unit of the session that serves only the clipboard", clipboard_probe_is_a_unit_of_the_session)
+    attempt("the probes of the keyring are units of the session", keyring_probes_are_units_of_the_session)
 
     if failures:
         print(machine.succeed("journalctl _UID=1000 -u user@1000.service --no-pager | grep -i 'capabilit' || true"))
