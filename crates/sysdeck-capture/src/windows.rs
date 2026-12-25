@@ -1,14 +1,11 @@
 //! The windows of the compositor, as it lists them to the programs that may see the screen
-//! (`ext-foreign-toplevel-list`): what a capture of one is made from. What it says is untrusted:
-//! names are cut and the number of windows is bounded.
+//! (`ext-foreign-toplevel-list`, the protocol itself being `sysdeck_client_toolkit`'s): what a
+//! capture of one is made from. What it says is untrusted: names are cut and the number of
+//! windows is bounded.
 
-use sysdeck_client_toolkit::reexports::client::{Connection, Dispatch, QueueHandle, event_created_child};
-use sysdeck_client_toolkit::reexports::protocols::ext::foreign_toplevel_list::v1::client::ext_foreign_toplevel_handle_v1::{
-    self, ExtForeignToplevelHandleV1,
-};
-use sysdeck_client_toolkit::reexports::protocols::ext::foreign_toplevel_list::v1::client::ext_foreign_toplevel_list_v1::{
-    self, ExtForeignToplevelListV1,
-};
+use sysdeck_client_toolkit::delegate_foreign_toplevel_list;
+use sysdeck_client_toolkit::foreign_toplevel_list::ForeignToplevelListHandler;
+use sysdeck_client_toolkit::reexports::protocols::ext::foreign_toplevel_list::v1::client::ext_foreign_toplevel_handle_v1::ExtForeignToplevelHandleV1;
 
 use super::seen::Seen;
 
@@ -35,22 +32,21 @@ struct Details {
     closed: bool,
 }
 
+fn cut(text: String, most: usize) -> String {
+    text.chars().take(most).collect()
+}
+
 impl Details {
-    fn apply(&mut self, event: ext_foreign_toplevel_handle_v1::Event) {
-        let cut = |text: String, most: usize| text.chars().take(most).collect::<String>();
-        match event {
-            ext_foreign_toplevel_handle_v1::Event::Title { title } => {
-                self.window.title = cut(title, MOST_NAME);
-            }
-            ext_foreign_toplevel_handle_v1::Event::AppId { app_id } => {
-                self.window.app_id = cut(app_id, MOST_NAME);
-            }
-            ext_foreign_toplevel_handle_v1::Event::Identifier { identifier } => {
-                self.window.identifier = cut(identifier, MOST_IDENTIFIER);
-            }
-            ext_foreign_toplevel_handle_v1::Event::Closed => self.closed = true,
-            _ => {}
-        }
+    fn said_title(&mut self, title: String) {
+        self.window.title = cut(title, MOST_NAME);
+    }
+
+    fn said_app_id(&mut self, app_id: String) {
+        self.window.app_id = cut(app_id, MOST_NAME);
+    }
+
+    fn said_identifier(&mut self, identifier: String) {
+        self.window.identifier = cut(identifier, MOST_IDENTIFIER);
     }
 }
 
@@ -79,15 +75,33 @@ impl<K: PartialEq> Windows<K> {
         if self.list.len() < MOST_WINDOWS {
             self.list.push(Known {
                 proxy,
-                details: Details::default(),
+                details: Default::default(),
             });
         }
     }
 
-    fn apply(&mut self, proxy: &K, event: ext_foreign_toplevel_handle_v1::Event) {
+    /// Does `what` to the window of `proxy`, if it is in the list: what is said of one that is
+    /// not there is nothing.
+    fn with(&mut self, proxy: &K, what: impl FnOnce(&mut Details)) {
         if let Some(known) = self.list.iter_mut().find(|known| known.proxy == *proxy) {
-            known.details.apply(event);
+            what(&mut known.details);
         }
+    }
+
+    fn said_title(&mut self, proxy: &K, title: String) {
+        self.with(proxy, |details| details.said_title(title));
+    }
+
+    fn said_app_id(&mut self, proxy: &K, app_id: String) {
+        self.with(proxy, |details| details.said_app_id(app_id));
+    }
+
+    fn said_identifier(&mut self, proxy: &K, identifier: String) {
+        self.with(proxy, |details| details.said_identifier(identifier));
+    }
+
+    fn said_closed(&mut self, proxy: &K) {
+        self.with(proxy, |details| details.closed = true);
     }
 
     /// The windows that are open and have said what they are.
@@ -111,37 +125,29 @@ impl<K: PartialEq> Windows<K> {
     }
 }
 
-impl Dispatch<ExtForeignToplevelListV1, ()> for Seen {
-    fn event(
-        seen: &mut Self,
-        _: &ExtForeignToplevelListV1,
-        event: ext_foreign_toplevel_list_v1::Event,
-        _: &(),
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-        if let ext_foreign_toplevel_list_v1::Event::Toplevel { toplevel } = event {
-            seen.windows.add(toplevel);
-        }
+impl ForeignToplevelListHandler for Seen {
+    fn toplevel_added(&mut self, handle: ExtForeignToplevelHandleV1) {
+        self.windows.add(handle);
     }
 
-    event_created_child!(Seen, ExtForeignToplevelListV1, [
-        ext_foreign_toplevel_list_v1::EVT_TOPLEVEL_OPCODE => (ExtForeignToplevelHandleV1, ()),
-    ]);
-}
+    fn title(&mut self, handle: &ExtForeignToplevelHandleV1, title: String) {
+        self.windows.said_title(handle, title);
+    }
 
-impl Dispatch<ExtForeignToplevelHandleV1, ()> for Seen {
-    fn event(
-        seen: &mut Self,
-        proxy: &ExtForeignToplevelHandleV1,
-        event: ext_foreign_toplevel_handle_v1::Event,
-        _: &(),
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-        seen.windows.apply(proxy, event);
+    fn app_id(&mut self, handle: &ExtForeignToplevelHandleV1, app_id: String) {
+        self.windows.said_app_id(handle, app_id);
+    }
+
+    fn identifier(&mut self, handle: &ExtForeignToplevelHandleV1, identifier: String) {
+        self.windows.said_identifier(handle, identifier);
+    }
+
+    fn closed(&mut self, handle: &ExtForeignToplevelHandleV1) {
+        self.windows.said_closed(handle);
     }
 }
+
+delegate_foreign_toplevel_list!(Seen);
 
 #[cfg(test)]
 mod tests;
