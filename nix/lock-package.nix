@@ -15,7 +15,7 @@ rustPlatform.buildRustPackage {
       ../vendor
     ];
   };
-  cargoLock.lockFile = ../Cargo.lock;
+  cargoLock = import ./cargo-lock.nix;
   cargoBuildFlags = [ "--package" "sysdeck-lock" ];
   nativeBuildInputs = [ pkg-config ];
   buildInputs = [ libxkbcommon linux-pam ];

@@ -1,7 +1,7 @@
 //! Looking at whether the program took its request back, only while one is open: a timer that
 //! runs with nothing asked wakes the portal four times a second for nothing.
 
-use smithay_client_toolkit::reexports::calloop::timer::{TimeoutAction, Timer};
+use sysdeck_client_toolkit::reexports::calloop::timer::{TimeoutAction, Timer};
 
 use super::{LOOK_AGAIN, Window};
 

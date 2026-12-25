@@ -3,8 +3,8 @@
 
 use std::error::Error;
 
-use smithay_client_toolkit::reexports::calloop::generic::Generic;
-use smithay_client_toolkit::reexports::calloop::{Interest, LoopHandle, Mode, PostAction};
+use sysdeck_client_toolkit::reexports::calloop::generic::Generic;
+use sysdeck_client_toolkit::reexports::calloop::{Interest, LoopHandle, Mode, PostAction};
 use sysdeck_core::bar_tray::{DEFAULT_OVERLAY_PERCENT, TrayPosition};
 use sysdeck_core::config::Store;
 use sysdeck_look::Watch;

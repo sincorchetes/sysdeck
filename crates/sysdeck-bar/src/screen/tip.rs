@@ -5,15 +5,15 @@
 use std::error::Error;
 use std::time::Duration;
 
-use smithay_client_toolkit::compositor::Region;
-use smithay_client_toolkit::reexports::calloop::RegistrationToken;
-use smithay_client_toolkit::reexports::calloop::timer::{TimeoutAction, Timer};
-use smithay_client_toolkit::reexports::client::protocol::{wl_output, wl_shm, wl_surface};
-use smithay_client_toolkit::shell::WaylandSurface;
-use smithay_client_toolkit::shell::wlr_layer::{
+use sysdeck_canvas::Canvas;
+use sysdeck_client_toolkit::compositor::Region;
+use sysdeck_client_toolkit::reexports::calloop::RegistrationToken;
+use sysdeck_client_toolkit::reexports::calloop::timer::{TimeoutAction, Timer};
+use sysdeck_client_toolkit::reexports::client::protocol::{wl_output, wl_shm, wl_surface};
+use sysdeck_client_toolkit::shell::WaylandSurface;
+use sysdeck_client_toolkit::shell::wlr_layer::{
     Anchor, KeyboardInteractivity, Layer, LayerSurface,
 };
-use sysdeck_canvas::Canvas;
 
 use super::Bar;
 use crate::picture::{HEIGHT, SLOT, Tip as Said};

@@ -1,9 +1,9 @@
 //! The keys the bar takes: only while the menu of an app of the tray is open, which asks the
 //! compositor for the keyboard.
 
-use smithay_client_toolkit::reexports::client::protocol::{wl_keyboard, wl_surface};
-use smithay_client_toolkit::reexports::client::{Connection, QueueHandle};
-use smithay_client_toolkit::seat::keyboard::{KeyEvent, KeyboardHandler, Keysym, Modifiers};
+use sysdeck_client_toolkit::reexports::client::protocol::{wl_keyboard, wl_surface};
+use sysdeck_client_toolkit::reexports::client::{Connection, QueueHandle};
+use sysdeck_client_toolkit::seat::keyboard::{KeyEvent, KeyboardHandler, Keysym, Modifiers};
 
 use super::Bar;
 use crate::menu::Key;

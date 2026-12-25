@@ -5,8 +5,8 @@ use std::error::Error;
 
 use rust_i18n::t;
 
-use smithay_client_toolkit::reexports::calloop::generic::Generic;
-use smithay_client_toolkit::reexports::calloop::{Interest, LoopHandle, Mode, PostAction};
+use sysdeck_client_toolkit::reexports::calloop::generic::Generic;
+use sysdeck_client_toolkit::reexports::calloop::{Interest, LoopHandle, Mode, PostAction};
 use sysdeck_monitors::{Folders, Watch, capture};
 
 use crate::screen::Bar;

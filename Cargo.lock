@@ -5970,14 +5970,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3457dea1f0eb631b4034d61d4d8c32074caa6cd1ab2d59f2327bd8461e2c0016"
 dependencies = [
  "bitflags 2.13.2",
- "bytemuck",
  "calloop",
  "calloop-wayland-source",
  "cursor-icon",
  "libc",
  "log",
  "memmap2 0.9.12",
- "pkg-config",
  "rustix 0.38.44",
  "thiserror 1.0.69",
  "wayland-backend",
@@ -5987,7 +5985,6 @@ dependencies = [
  "wayland-protocols",
  "wayland-protocols-wlr",
  "wayland-scanner",
- "xkbcommon",
  "xkeysym",
 ]
 
@@ -6676,11 +6673,11 @@ dependencies = [
  "futures-lite",
  "jiff 1.1.0",
  "rust-i18n",
- "smithay-client-toolkit",
  "sys-locale",
  "sysdeck-bluetooth",
  "sysdeck-canvas",
  "sysdeck-cli",
+ "sysdeck-client-toolkit",
  "sysdeck-clipboardd",
  "sysdeck-core",
  "sysdeck-ethernet",
@@ -6767,6 +6764,33 @@ name = "sysdeck-cli"
 version = "0.1.0"
 
 [[package]]
+name = "sysdeck-client-toolkit"
+version = "0.1.0"
+source = "git+https://github.com/sincorchetes/sysdeck-client-toolkit?rev=e5f948b37b7687e190a89dcfab5ba0fa8c6346f9#e5f948b37b7687e190a89dcfab5ba0fa8c6346f9"
+dependencies = [
+ "bitflags 2.13.2",
+ "bytemuck",
+ "calloop",
+ "calloop-wayland-source",
+ "cursor-icon",
+ "libc",
+ "log",
+ "memmap2 0.9.12",
+ "pkg-config",
+ "rustix 0.38.44",
+ "thiserror 1.0.69",
+ "wayland-backend",
+ "wayland-client",
+ "wayland-csd-frame",
+ "wayland-cursor",
+ "wayland-protocols",
+ "wayland-protocols-wlr",
+ "wayland-scanner",
+ "xkbcommon",
+ "xkeysym",
+]
+
+[[package]]
 name = "sysdeck-clipboard"
 version = "0.1.0"
 dependencies = [
@@ -6814,8 +6838,8 @@ version = "0.1.0"
 dependencies = [
  "futures-util",
  "rustix 1.1.6",
- "smithay-client-toolkit",
  "sysdeck-cli",
+ "sysdeck-client-toolkit",
  "sysdeck-clipboard",
  "sysdeck-confine",
  "sysdeck-core",
@@ -7279,10 +7303,10 @@ version = "0.1.0"
 dependencies = [
  "nix 0.31.4",
  "rust-i18n",
- "smithay-client-toolkit",
  "sys-locale",
  "sysdeck-canvas",
  "sysdeck-cli",
+ "sysdeck-client-toolkit",
  "sysdeck-core",
  "sysdeck-look",
  "sysdeck-pam",
@@ -7446,9 +7470,9 @@ name = "sysdeck-notifyd"
 version = "0.1.0"
 dependencies = [
  "futures-lite",
- "smithay-client-toolkit",
  "sysdeck-canvas",
  "sysdeck-cli",
+ "sysdeck-client-toolkit",
  "sysdeck-core",
  "sysdeck-look",
  "sysdeck-mpris",
@@ -7461,8 +7485,8 @@ dependencies = [
 name = "sysdeck-overlay"
 version = "0.1.0"
 dependencies = [
- "smithay-client-toolkit",
  "sysdeck-canvas",
+ "sysdeck-client-toolkit",
  "sysdeck-look",
 ]
 
@@ -7573,11 +7597,11 @@ dependencies = [
  "pipewire",
  "png",
  "rust-i18n",
- "smithay-client-toolkit",
  "sys-locale",
  "sysdeck-canvas",
  "sysdeck-capture",
  "sysdeck-cli",
+ "sysdeck-client-toolkit",
  "sysdeck-core",
  "sysdeck-look",
  "sysdeck-testutil",
@@ -7839,10 +7863,10 @@ dependencies = [
  "jiff 1.1.0",
  "png",
  "rust-i18n",
- "smithay-client-toolkit",
  "sys-locale",
  "sysdeck-canvas",
  "sysdeck-cli",
+ "sysdeck-client-toolkit",
  "sysdeck-core",
  "sysdeck-look",
  "sysdeck-monitors",

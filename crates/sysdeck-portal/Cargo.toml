@@ -19,7 +19,7 @@ pipewire = { version = "0.9", features = ["v0_3_34"] }
 png = "0.18"
 rust-i18n.workspace = true
 # The client side of `layer-shell` and the keyboard: MIT, already in the build through winit.
-smithay-client-toolkit = "0.19.2"
+sysdeck-client-toolkit.workspace = true
 sys-locale = "0.3.2"
 sysdeck-canvas.workspace = true
 sysdeck-capture.workspace = true

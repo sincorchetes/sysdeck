@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use smithay_client_toolkit::reexports::calloop::channel::{self, Channel};
+use sysdeck_client_toolkit::reexports::calloop::channel::{self, Channel};
 use sysdeck_testutil::PrivateBus;
 use zbus::{OwnedVariant, Variant};
 

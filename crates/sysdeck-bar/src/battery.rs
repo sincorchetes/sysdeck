@@ -4,7 +4,7 @@ use std::thread;
 use std::time::Duration;
 
 use futures_lite::future::block_on;
-use smithay_client_toolkit::reexports::calloop::channel::Sender;
+use sysdeck_client_toolkit::reexports::calloop::channel::Sender;
 use zbus::proxy::CacheProperties;
 use zbus::{Connection, Proxy};
 

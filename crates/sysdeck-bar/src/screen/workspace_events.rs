@@ -1,6 +1,6 @@
 //! What the compositor says of the workspaces: one group for each screen, each with its own.
 
-use smithay_client_toolkit::reexports::client::{
+use sysdeck_client_toolkit::reexports::client::{
     Connection, Dispatch, QueueHandle, WEnum, event_created_child,
 };
 use wayland_protocols::ext::workspace::v1::client::ext_workspace_group_handle_v1::{

@@ -1,8 +1,8 @@
 //! What a press of the pointer on the bar does: shows a workspace, or asks an app of the tray.
 
-use smithay_client_toolkit::reexports::client::protocol::{wl_output, wl_surface};
-use smithay_client_toolkit::seat::pointer::{BTN_LEFT, BTN_MIDDLE, BTN_RIGHT};
-use smithay_client_toolkit::shell::WaylandSurface;
+use sysdeck_client_toolkit::reexports::client::protocol::{wl_output, wl_surface};
+use sysdeck_client_toolkit::seat::pointer::{BTN_LEFT, BTN_MIDDLE, BTN_RIGHT};
+use sysdeck_client_toolkit::shell::WaylandSurface;
 use sysdeck_indicators::State;
 use sysdeck_tray::Action;
 
