@@ -1,7 +1,7 @@
 { pkgs
   # Where the programs are: a folder with `sysdeck-keyringd` and `sysdeck-keyring-prompt`, shared
   # with the virtual machine. Built in the shell of the repository with
-  # `cargo build -p sysdeck-keyringd -p sysdeck-keyring-prompt` and copied there. The folder is
+  # `cargo build -p sysdeck-keyringd -p sysdeck-owners -p sysdeck-keyring-prompt` and copied there. The folder is
   # outside the store, so the test is run with its `driver` (not `nix build` of the test):
   #   nix build --impure -o /tmp/secrets-driver --expr \
   #     '(import ./nix/tests/keyring-secrets.nix { pkgs = import <nixpkgs> { }; }).driver'
@@ -17,9 +17,11 @@
 # (a copy at another path, or one whose bytes changed) is another program, and that no secret is
 # in the journal or in the file of the vault.
 let
-  bin = "/mnt/bin";
+  bin = "/opt/sysdeck";
+  probes = import ./keyring-probes.nix { inherit pkgs bin; };
   files = pkgs.runCommand "sysdeck-keyring-files" { } ''
     mkdir -p $out/lib/systemd/user $out/share/dbus-1/services
+    ${probes.install}
     sed 's|@BINDIR@|${bin}|g' ${../../packaging/user/sysdeck-keyringd.service.in} \
       > $out/lib/systemd/user/sysdeck-keyringd.service
     for f in org.sysdeck.Keyring1 org.sysdeck.KeyringPrompt1; do
@@ -37,6 +39,8 @@ pkgs.testers.runNixOSTest {
       password = "secret-of-alice";
     };
     systemd.packages = [ files ];
+    systemd.user.sockets = probes.sockets;
+    systemd.services.sysdeck-bin = probes.copy;
     services.dbus.packages = [ files ];
     security.polkit.enable = true;
     environment.systemPackages = [ pkgs.systemd pkgs.wtype pkgs.grim pkgs.dbus pkgs.libsecret ];
@@ -57,7 +61,7 @@ pkgs.testers.runNixOSTest {
       };
     };
     virtualisation.memorySize = 2048;
-    virtualisation.sharedDirectories.bin = { source = binDir; target = bin; };
+    virtualisation.sharedDirectories.bin = { source = binDir; target = "/mnt/bin"; };
   };
 
   testScript = ''
@@ -133,9 +137,10 @@ pkgs.testers.runNixOSTest {
     alice("systemctl --user restart sysdeck-keyringd.service")
     alice(f"{KEYRING} Status")
     kpid = alice("systemctl --user show -p MainPID --value sysdeck-keyringd.service").strip()
-    # The service is in the user namespace of the machine (the unit has no option that makes
-    # one), and what is left of the sandbox is there.
-    assert machine.succeed(f"cat /proc/{kpid}/uid_map").split() == ["0", "0", "4294967295"]
+    # The service lives in a user namespace of its own (the unit has the options that make one), where
+    # the user is the only id: it tells the programs of the user apart all the same, because the two
+    # probes that read /proc are units of the user manager, outside it.
+    assert machine.succeed(f"cat /proc/{kpid}/uid_map").split() == ["1000", "1000", "1"]
     assert "NoNewPrivs:\t1" in machine.succeed(f"grep NoNewPrivs /proc/{kpid}/status")
     # No capability at all, and it holds itself to writing only its own folder (Landlock).
     assert "CapEff:\t0000000000000000" in machine.succeed(f"grep CapEff /proc/{kpid}/status")

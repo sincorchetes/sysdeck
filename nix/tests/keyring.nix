@@ -1,6 +1,6 @@
 { pkgs
   # Where the programs are: a folder with `sysdeck-keyringd`, shared with the virtual machine.
-  # Built in the shell of the repository with `cargo build -p sysdeck-keyringd` and copied there.
+  # Built in the shell of the repository with `cargo build -p sysdeck-keyringd -p sysdeck-owners` and copied there.
   # The folder is outside the store, so the test is run with its `driver` (not `nix build` of
   # the test), outside the sandbox:
   #   nix build --impure -o /tmp/keyring-driver --expr \
@@ -14,9 +14,11 @@
 # with `busctl`: what the private bus of the unit tests could not say (the sandbox of the unit,
 # the real `Lock` signal of logind, the delay inhibitor, what a message carries).
 let
-  bin = "/mnt/bin";
+  bin = "/opt/sysdeck";
+  probes = import ./keyring-probes.nix { inherit pkgs bin; };
   files = pkgs.runCommand "sysdeck-keyringd-files" { } ''
     mkdir -p $out/lib/systemd/user $out/share/dbus-1/services
+    ${probes.install}
     sed 's|@BINDIR@|${bin}|g' ${../../packaging/user/sysdeck-keyringd.service.in} \
       > $out/lib/systemd/user/sysdeck-keyringd.service
     sed 's|@BINDIR@|${bin}|g' ${../../packaging/user/org.sysdeck.Keyring1.service.in} \
@@ -35,6 +37,8 @@ pkgs.testers.runNixOSTest {
     # What a desktop has: logind asks polkit before it gives an inhibitor to a service of the user.
     security.polkit.enable = true;
     systemd.packages = [ files ];
+    systemd.user.sockets = probes.sockets;
+    systemd.services.sysdeck-bin = probes.copy;
     services.dbus.packages = [ files ];
     # Locks after one minute unused, so the test can wait for it.
     systemd.user.services.sysdeck-keyringd = {
@@ -54,7 +58,7 @@ pkgs.testers.runNixOSTest {
       };
     };
     environment.systemPackages = [ pkgs.systemd ];
-    virtualisation.sharedDirectories.bin = { source = binDir; target = bin; };
+    virtualisation.sharedDirectories.bin = { source = binDir; target = "/mnt/bin"; };
   };
 
   testScript = ''

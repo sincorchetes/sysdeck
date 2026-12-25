@@ -88,12 +88,20 @@ async fn ask(
         })
 }
 
-/// Whether this process can tell the programs of its user apart. It cannot from a user namespace
-/// of its own (what systemd makes for a user service that has `ProtectSystem` and the like): the
-/// other processes of the user are out of reach there, `/proc/<pid>/exe` is refused, and every
-/// program would be denied. In the namespace of the machine the map of users is the whole range.
-pub fn can_tell_programs() -> bool {
-    std::fs::read_to_string("/proc/self/uid_map").is_ok_and(|map| is_whole_map(&map))
+/// The map of users of this process, as the kernel says it (empty if it cannot be read).
+pub fn own_map() -> String {
+    std::fs::read_to_string("/proc/self/uid_map").unwrap_or_default()
+}
+
+/// Whether a process whose map of users is `map` can tell the programs of its user apart, with a
+/// probe that is (`through_socket`) or is not a unit of the user manager behind a socket. It cannot
+/// from a user namespace of its own (what systemd makes for a user service that has `ProtectSystem`
+/// and the like) with a probe that is its child: the other processes of the user are out of reach
+/// there, `/proc/<pid>/exe` is refused, and every program would be denied. It can in the namespace
+/// of the machine, where the map of users is the whole range, and with a probe behind a socket,
+/// which is outside the namespace.
+pub fn can_tell(map: &str, through_socket: bool) -> bool {
+    is_whole_map(map) || through_socket
 }
 
 fn is_whole_map(map: &str) -> bool {

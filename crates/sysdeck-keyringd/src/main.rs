@@ -67,7 +67,7 @@ async fn serve(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let shared = Arc::new(Shared::new(state, limit));
     let session = Connection::session().await?;
-    if !peer::can_tell_programs() {
+    if !peer::can_tell(&peer::own_map(), probe.is_through_socket()) {
         eprintln!(
             "sysdeck-keyringd: this sandbox cannot tell the programs of the user apart: every \
              call that needs an owner will be refused (see packaging/user/sysdeck-keyringd.service.in)"
@@ -115,7 +115,7 @@ async fn serve(
 /// The Secret Service, if the user turned it on: served only if nobody else has the name, and
 /// said in one line either way.
 async fn serve_secret_service(shared: &Arc<Shared>, session: &Connection, programs: Arc<Probe>) {
-    if !peer::can_tell_programs() {
+    if !peer::can_tell(&peer::own_map(), programs.is_through_socket()) {
         eprintln!(
             "sysdeck-keyringd: the Secret Service is not served: this sandbox cannot tell the \
              programs of the user apart (use packaging/user/sysdeck-keyringd-secret-service.conf)"

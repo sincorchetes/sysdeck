@@ -1,0 +1,36 @@
+[Unit]
+Description=sysdeck: tells which program a caller of the Secret Service runs (one connection)
+
+[Service]
+# The probe of sysdeck-owners as a unit of the user manager instead of a child of the keyring,
+# so that the keyring can live in a namespace of its own (sysdeck-keyringd.service) while this reads
+# /proc/<pid>/exe of the other programs of the user, which a namespace cannot. It works for
+# sysdeck-keyringd alone (--client): it checks that the program at the other end of the socket is
+# that one, kept by root, before it answers anything. It has no names: it tells which program a
+# process runs (its file and what it holds) for the Secret Service, and refuses every question about
+# owners (sysdeck-keyringd/src/owners.rs; a test says it is so). A probe of its own because it hashes
+# whole files and may take a while: the service waits 12 s for it, and 2 s for the other one.
+ExecStart=@BINDIR@/sysdeck-owners-probe --client sysdeck-keyringd 0
+StandardInput=socket
+StandardOutput=null
+StandardError=journal
+MemoryMax=32M
+TasksMax=4
+
+# It must see /proc as the user does, so there are no ProtectSystem, ProtectHome, PrivateTmp,
+# PrivateDevices, ProtectKernel*, ProtectControlGroups or ProtectProc here: for a user service
+# systemd gives them a user namespace of its own, from which /proc/<pid>/exe of the others cannot be
+# read. It has nothing to write, no network (only the socket it is given) and a closed list of system
+# calls. No CapabilityBoundingSet= or AmbientCapabilities= either (docs/design/packaging.md).
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+UMask=0077
+LimitCORE=0
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @mount @debug @obsolete @raw-io @reboot @swap @cpu-emulation @clock @module
+SystemCallArchitectures=native

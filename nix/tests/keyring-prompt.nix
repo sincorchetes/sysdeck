@@ -1,7 +1,7 @@
 { pkgs
   # Where the programs are: a folder with `sysdeck-keyringd` and `sysdeck-keyring-prompt`, shared
   # with the virtual machine. Built in the shell of the repository with
-  # `cargo build -p sysdeck-keyringd -p sysdeck-keyring-prompt` and copied there. The folder is
+  # `cargo build -p sysdeck-keyringd -p sysdeck-owners -p sysdeck-keyring-prompt` and copied there. The folder is
   # outside the store, so the test is run with its `driver` (not `nix build` of the test):
   #   nix build --impure -o /tmp/prompt-driver --expr \
   #     '(import ./nix/tests/keyring-prompt.nix { pkgs = import <nixpkgs> { }; }).driver'
@@ -14,9 +14,11 @@
 # real bus: a new keyring, a wrong password and a right one, and closing the question. `wtype`
 # types on the keyboard of the compositor, as a person would. The pictures are in the outputs.
 let
-  bin = "/mnt/bin";
+  bin = "/opt/sysdeck";
+  probes = import ./keyring-probes.nix { inherit pkgs bin; };
   files = pkgs.runCommand "sysdeck-keyring-files" { } ''
     mkdir -p $out/lib/systemd/user $out/share/dbus-1/services
+    ${probes.install}
     for f in sysdeck-keyringd.service; do
       sed 's|@BINDIR@|${bin}|g' ${../../packaging/user}/$f.in > $out/lib/systemd/user/$f
     done
@@ -35,6 +37,8 @@ pkgs.testers.runNixOSTest {
       password = "secret-of-alice";
     };
     systemd.packages = [ files ];
+    systemd.user.sockets = probes.sockets;
+    systemd.services.sysdeck-bin = probes.copy;
     services.dbus.packages = [ files ];
     security.polkit.enable = true;
     environment.systemPackages = [ pkgs.systemd pkgs.wtype pkgs.grim pkgs.dbus ];
@@ -55,7 +59,7 @@ pkgs.testers.runNixOSTest {
       };
     };
     virtualisation.memorySize = 2048;
-    virtualisation.sharedDirectories.bin = { source = binDir; target = bin; };
+    virtualisation.sharedDirectories.bin = { source = binDir; target = "/mnt/bin"; };
   };
 
   testScript = ''

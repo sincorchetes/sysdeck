@@ -36,3 +36,74 @@ fn a_probe_that_cannot_start_is_one_that_is_gone() {
     .unwrap();
     assert_eq!(probe.identify(pid, pidfd.as_fd()), Err(Denied::Unknown));
 }
+
+const OWNERS_UNIT: &str =
+    include_str!("../../../../packaging/user/sysdeck-owners-keyringd@.service.in");
+const PROGRAMS_UNIT: &str =
+    include_str!("../../../../packaging/user/sysdeck-owners-keyringd-programs@.service.in");
+const OWNERS_SOCKET: &str =
+    include_str!("../../../../packaging/user/sysdeck-owners-keyringd.socket");
+const PROGRAMS_SOCKET: &str =
+    include_str!("../../../../packaging/user/sysdeck-owners-keyringd-programs.socket");
+const SERVICE: &str = include_str!("../../../../packaging/user/sysdeck-keyringd.service.in");
+
+fn exec_start(unit: &str) -> Vec<&str> {
+    let line = unit
+        .lines()
+        .find_map(|line| line.strip_prefix("ExecStart="))
+        .unwrap_or_default();
+    line.split_whitespace().collect()
+}
+
+#[test]
+fn the_unit_of_the_owners_works_for_this_service_and_names_its_owners() {
+    let words = exec_start(OWNERS_UNIT);
+    assert_eq!(
+        words.first().copied(),
+        Some("@BINDIR@/sysdeck-owners-probe")
+    );
+    assert_eq!(
+        words.get(1..4),
+        Some(&["--client", "sysdeck-keyringd", "0"][..])
+    );
+    assert_eq!(words.get(4..), Some(&OWNERS[..]));
+    assert_eq!(ROOT, 0);
+}
+
+#[test]
+fn the_unit_of_the_programs_has_no_owners_to_tell() {
+    let words = exec_start(PROGRAMS_UNIT);
+    assert_eq!(
+        words,
+        [
+            "@BINDIR@/sysdeck-owners-probe",
+            "--client",
+            "sysdeck-keyringd",
+            "0"
+        ]
+    );
+}
+
+#[test]
+fn each_socket_is_where_the_service_looks_for_it() {
+    for (socket, service) in [
+        (OWNERS_SOCKET, OWNERS_SERVICE),
+        (PROGRAMS_SOCKET, PROGRAMS_SERVICE),
+    ] {
+        let wanted = format!("ListenSequentialPacket=%t/sysdeck-owners/{service}.sock");
+        assert!(socket.lines().any(|line| line == wanted), "{socket}");
+        assert!(socket.lines().any(|line| line == "SocketMode=0600"));
+        assert!(socket.lines().any(|line| line == "Accept=yes"));
+    }
+}
+
+#[test]
+fn the_service_needs_the_sockets_that_its_units_start() {
+    let has = |wanted: &str| SERVICE.lines().any(|line| line == wanted);
+    assert!(has(
+        "Requires=sysdeck-owners-keyringd.socket sysdeck-owners-keyringd-programs.socket"
+    ));
+    assert!(has(
+        "After=sysdeck-owners-keyringd.socket sysdeck-owners-keyringd-programs.socket"
+    ));
+}
