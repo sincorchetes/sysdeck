@@ -9,15 +9,16 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use rustix::event::{PollFd, PollFlags, poll};
 use rustix::fs::Timespec;
-use wayland_client::Proxy;
-use wayland_client::backend::WaylandError;
-use wayland_client::protocol::wl_buffer::WlBuffer;
-use wayland_protocols::ext::image_capture_source::v1::client::ext_image_capture_source_v1::ExtImageCaptureSourceV1;
-use wayland_protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_manager_v1::Options;
-use wayland_protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_session_v1::ExtImageCopyCaptureSessionV1;
-use wayland_protocols::wp::linux_dmabuf::zv1::client::zwp_linux_buffer_params_v1::Flags;
+use sysdeck_client_toolkit::image_copy_capture::ImageCopyCaptureState;
+use sysdeck_client_toolkit::reexports::client::Proxy;
+use sysdeck_client_toolkit::reexports::client::backend::WaylandError;
+use sysdeck_client_toolkit::reexports::client::protocol::wl_buffer::WlBuffer;
+use sysdeck_client_toolkit::reexports::protocols::ext::image_capture_source::v1::client::ext_image_capture_source_v1::ExtImageCaptureSourceV1;
+use sysdeck_client_toolkit::reexports::protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_manager_v1::Options;
+use sysdeck_client_toolkit::reexports::protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_session_v1::ExtImageCopyCaptureSessionV1;
+use sysdeck_client_toolkit::reexports::protocols::wp::linux_dmabuf::zv1::client::zwp_linux_buffer_params_v1::Flags;
 
-use super::choose::{best, device_of};
+use super::choose::best;
 use super::gpu::{Buffer, Card};
 use super::pixels::PixelChannel;
 use super::seen::{Ended, Seen};
@@ -70,7 +71,7 @@ impl Capturer {
     ) -> Result<Feed<'_>, Box<dyn Error>> {
         let qh = self.queue.handle();
         let output = self.seen.output(screen).ok_or("there is no such screen")?;
-        let source = self.sources.create_source(output, &qh, ());
+        let source = self.capture.create_output_source(output, &qh);
         self.open_source(source, pointer, stop)
     }
 
@@ -88,11 +89,10 @@ impl Capturer {
             .windows
             .handle_of(identifier)
             .ok_or("there is no such window")?;
-        let manager = self
-            .window_sources
-            .as_ref()
+        let source = self
+            .capture
+            .create_window_source(handle, &qh)
             .ok_or("the compositor does not let this program see a window")?;
-        let source = manager.create_source(handle, &qh, ());
         self.open_source(source, pointer, stop)
     }
 
@@ -109,7 +109,7 @@ impl Capturer {
         } else {
             Options::empty()
         };
-        let session = self.copy.create_session(&source, options, &qh, ());
+        let session = self.capture.create_session(&source, options, &qh);
         self.seen.start_session();
         if !self.dispatch_until(Seen::constraints_done, stop)? {
             return Err("the capture was stopped".into());
@@ -119,7 +119,6 @@ impl Capturer {
         let device = self
             .seen
             .device()
-            .and_then(|bytes| device_of(&bytes))
             .ok_or("the compositor did not say which card draws")?;
         let buffer = Card::open(device)?.make_for(width, height, offer, self.pixels.is_some())?;
         let params = self.dmabuf.create_params(&qh, ());
@@ -230,7 +229,7 @@ impl Feed<'_> {
             i32::try_from(self.buffer.height)?,
         );
         self.capturer.seen.start_frame();
-        let frame = self.session.create_frame(&qh, ());
+        let frame = ImageCopyCaptureState::create_frame(&self.session, &qh);
         frame.attach_buffer(&self.wl_buffer);
         frame.damage_buffer(0, 0, width, height);
         frame.capture();

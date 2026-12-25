@@ -16,14 +16,12 @@ mod windows;
 use std::error::Error;
 use std::sync::atomic::AtomicBool;
 
-use wayland_client::globals::registry_queue_init;
-use wayland_client::protocol::wl_output::WlOutput;
-use wayland_client::{Connection, EventQueue};
-use wayland_protocols::ext::foreign_toplevel_list::v1::client::ext_foreign_toplevel_list_v1::ExtForeignToplevelListV1;
-use wayland_protocols::ext::image_capture_source::v1::client::ext_foreign_toplevel_image_capture_source_manager_v1::ExtForeignToplevelImageCaptureSourceManagerV1;
-use wayland_protocols::ext::image_capture_source::v1::client::ext_output_image_capture_source_manager_v1::ExtOutputImageCaptureSourceManagerV1;
-use wayland_protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_manager_v1::ExtImageCopyCaptureManagerV1;
-use wayland_protocols::wp::linux_dmabuf::zv1::client::zwp_linux_dmabuf_v1::ZwpLinuxDmabufV1;
+use sysdeck_client_toolkit::image_copy_capture::ImageCopyCaptureState;
+use sysdeck_client_toolkit::reexports::client::globals::registry_queue_init;
+use sysdeck_client_toolkit::reexports::client::protocol::wl_output::WlOutput;
+use sysdeck_client_toolkit::reexports::client::{Connection, EventQueue};
+use sysdeck_client_toolkit::reexports::protocols::ext::foreign_toplevel_list::v1::client::ext_foreign_toplevel_list_v1::ExtForeignToplevelListV1;
+use sysdeck_client_toolkit::reexports::protocols::wp::linux_dmabuf::zv1::client::zwp_linux_dmabuf_v1::ZwpLinuxDmabufV1;
 
 pub use choose::{ABGR8888, ARGB8888, XBGR8888, XRGB8888};
 
@@ -55,10 +53,9 @@ pub struct Screen {
 pub struct Capturer {
     queue: EventQueue<Seen>,
     seen: Seen,
-    copy: ExtImageCopyCaptureManagerV1,
-    sources: ExtOutputImageCaptureSourceManagerV1,
-    /// What makes a source of a window; none if the compositor does not offer windows.
-    window_sources: Option<ExtForeignToplevelImageCaptureSourceManagerV1>,
+    /// The manager of capture and what makes a source of a screen or, if the compositor offers
+    /// them, of a window.
+    capture: ImageCopyCaptureState,
     dmabuf: ZwpLinuxDmabufV1,
     /// Where the pixels come from for the buffers that cannot be read here, if the compositor
     /// gave a channel for them.
@@ -77,13 +74,10 @@ impl Capturer {
     pub fn connect(connection: &Connection) -> Result<Self, Box<dyn Error>> {
         let (globals, mut queue) = registry_queue_init::<Seen>(connection)?;
         let qh = queue.handle();
-        let copy = globals
-            .bind::<ExtImageCopyCaptureManagerV1, _, _>(&qh, 1..=1, ())
-            .map_err(|_| "the compositor does not let this program see the screen")?;
-        let sources = globals.bind(&qh, 1..=1, ())?;
-        let dmabuf = globals.bind(&qh, 3..=4, ())?;
         // The windows are a thing more: a compositor that does not list them still gives screens.
-        let window_sources = globals.bind(&qh, 1..=1, ()).ok();
+        let capture = ImageCopyCaptureState::bind(&globals, &qh)
+            .map_err(|_| "the compositor does not let this program see the screen")?;
+        let dmabuf = globals.bind(&qh, 3..=4, ())?;
         let _list: Option<ExtForeignToplevelListV1> = globals.bind(&qh, 1..=1, ()).ok();
         let mut seen = Seen::default();
         for (name, version) in seen::output_globals(&globals) {
@@ -100,9 +94,7 @@ impl Capturer {
         Ok(Self {
             queue,
             seen,
-            copy,
-            sources,
-            window_sources,
+            capture,
             dmabuf,
             pixels: None,
         })

@@ -6753,9 +6753,8 @@ version = "0.1.0"
 dependencies = [
  "gbm",
  "rustix 1.1.6",
+ "sysdeck-client-toolkit",
  "sysdeck-pixels",
- "wayland-client",
- "wayland-protocols",
 ]
 
 [[package]]
@@ -6765,7 +6764,7 @@ version = "0.1.0"
 [[package]]
 name = "sysdeck-client-toolkit"
 version = "0.1.0"
-source = "git+https://github.com/sincorchetes/sysdeck-client-toolkit?rev=663daf71054f1f025a13c17f988760c923cb6b72#663daf71054f1f025a13c17f988760c923cb6b72"
+source = "git+https://github.com/sincorchetes/sysdeck-client-toolkit?rev=fbaa2e0dce59dce06ed008cf262760a33a778bf4#fbaa2e0dce59dce06ed008cf262760a33a778bf4"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",

@@ -1,4 +1,4 @@
-{ lib, rustPlatform, pkg-config, patchelf, makeWrapper, libgbm, libGL, ffmpeg }:
+{ lib, rustPlatform, pkg-config, patchelf, makeWrapper, libgbm, libGL, ffmpeg, libxkbcommon }:
 
 # `sysdeck-record`, which records the screen of `sysdeck-wm` to a video
 # (docs/design/screencast.md). It takes the `ffmpeg` that encodes with it, with the encoder
@@ -20,7 +20,8 @@ rustPlatform.buildRustPackage {
   cargoLock = import ./cargo-lock.nix;
   cargoBuildFlags = [ "--package" "sysdeck-record" ];
   nativeBuildInputs = [ pkg-config makeWrapper ];
-  buildInputs = [ libgbm ];
+  # `libxkbcommon`: the toolkit that gives `sysdeck-capture` its Wayland crates links it.
+  buildInputs = [ libgbm libxkbcommon ];
   doCheck = false;
 
   # The driver of the card is the one of the running system, which `libgbm` looks for.

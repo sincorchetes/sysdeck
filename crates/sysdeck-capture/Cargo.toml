@@ -11,9 +11,9 @@ gbm = { version = "0.18", default-features = false }
 sysdeck-pixels = { path = "../sysdeck-pixels" }
 # Waits for the compositor with a limit: MIT or Apache-2.0, already in the build.
 rustix = { workspace = true, features = ["event", "fs"] }
-# The client side of `ext-image-copy-capture` and `linux-dmabuf`: MIT, already in the build.
-wayland-client = "0.31"
-wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
+# The client side of `ext-image-copy-capture` (its `image_copy_capture`) and the Wayland crates
+# it re-exports: our fork of the client-toolkit of Smithay, MIT and GPL-3.0-or-later.
+sysdeck-client-toolkit.workspace = true
 
 [lints.rust]
 unsafe_code = "forbid"
