@@ -6695,7 +6695,6 @@ dependencies = [
  "sysdeck-wifi",
  "sysdeck-window",
  "tokio",
- "wayland-protocols",
  "zbus",
  "zeroize",
 ]
@@ -6766,7 +6765,7 @@ version = "0.1.0"
 [[package]]
 name = "sysdeck-client-toolkit"
 version = "0.1.0"
-source = "git+https://github.com/sincorchetes/sysdeck-client-toolkit?rev=f597e1f535845ed7bf29c2391282bf96bc043c28#f597e1f535845ed7bf29c2391282bf96bc043c28"
+source = "git+https://github.com/sincorchetes/sysdeck-client-toolkit?rev=663daf71054f1f025a13c17f988760c923cb6b72#663daf71054f1f025a13c17f988760c923cb6b72"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
