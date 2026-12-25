@@ -6,17 +6,18 @@
 
 use std::error::Error;
 
+use sysdeck_client_toolkit::{
+    delegate_idle_notify,
+    idle_notify::{IdleNotifierState, IdleNotifyHandler},
+    reexports::client::{
+        Connection, Dispatch, QueueHandle, delegate_noop,
+        globals::{GlobalListContents, registry_queue_init},
+        protocol::{wl_registry::WlRegistry, wl_seat::WlSeat},
+    },
+    reexports::protocols::ext::idle_notify::v1::client::ext_idle_notification_v1::ExtIdleNotificationV1,
+};
 use sysdeck_core::session_power::{IdleStep, IdleThen};
 use tokio::sync::mpsc;
-use wayland_client::{
-    Connection, Dispatch, QueueHandle, delegate_noop,
-    globals::{GlobalListContents, registry_queue_init},
-    protocol::{wl_registry::WlRegistry, wl_seat::WlSeat},
-};
-use wayland_protocols::ext::idle_notify::v1::client::{
-    ext_idle_notification_v1::{Event, ExtIdleNotificationV1},
-    ext_idle_notifier_v1::ExtIdleNotifierV1,
-};
 
 type Failure = Box<dyn Error + Send + Sync>;
 
@@ -39,7 +40,7 @@ pub struct Idle {
     connection: Connection,
     handle: QueueHandle<Announced>,
     seat: WlSeat,
-    notifier: ExtIdleNotifierV1,
+    notifier: IdleNotifierState,
     announced: mpsc::Receiver<Heard>,
     plan: Vec<IdleStep>,
     waiting: Vec<ExtIdleNotificationV1>,
@@ -55,7 +56,7 @@ impl Idle {
         let (globals, mut queue) = registry_queue_init::<Announced>(&connection)?;
         let handle = queue.handle();
         let seat = globals.bind(&handle, 1..=1, ())?;
-        let notifier = globals.bind(&handle, 1..=1, ())?;
+        let notifier = IdleNotifierState::bind(&globals, &handle)?;
         let (tell, announced) = mpsc::channel(WAITING);
         // Reading blocks, so it has a thread of its own. It ends, and closes the channel,
         // when the compositor goes away.
@@ -84,8 +85,8 @@ impl Idle {
         for step in &plan {
             let milliseconds = step.seconds.saturating_mul(1000);
             let notification = self.notifier.get_idle_notification(
-                milliseconds,
                 &self.seat,
+                milliseconds,
                 &self.handle,
                 step.then,
             );
@@ -102,23 +103,25 @@ impl Idle {
     }
 }
 
-impl Dispatch<ExtIdleNotificationV1, IdleThen> for Announced {
-    fn event(
-        announced: &mut Self,
-        _: &ExtIdleNotificationV1,
-        event: Event,
-        then: &IdleThen,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-        let heard = match event {
-            Event::Idled => Heard::Due(*then),
-            // Only the dimming is undone by somebody coming back.
-            Event::Resumed if *then == IdleThen::Dim => Heard::Active,
-            _ => return,
-        };
+impl Announced {
+    fn tell(&self, heard: Heard) {
         // A full channel means the same steps are already waiting.
-        let _ = announced.0.try_send(heard);
+        let _ = self.0.try_send(heard);
+    }
+}
+
+impl IdleNotifyHandler for Announced {
+    type Tag = IdleThen;
+
+    fn idled(&mut self, then: IdleThen) {
+        self.tell(Heard::Due(then));
+    }
+
+    fn resumed(&mut self, then: IdleThen) {
+        // Only the dimming is undone by somebody coming back.
+        if then == IdleThen::Dim {
+            self.tell(Heard::Active);
+        }
     }
 }
 
@@ -126,7 +129,7 @@ impl Dispatch<WlRegistry, GlobalListContents> for Announced {
     fn event(
         _: &mut Self,
         _: &WlRegistry,
-        _: <WlRegistry as wayland_client::Proxy>::Event,
+        _: <WlRegistry as sysdeck_client_toolkit::reexports::client::Proxy>::Event,
         _: &GlobalListContents,
         _: &Connection,
         _: &QueueHandle<Self>,
@@ -135,7 +138,7 @@ impl Dispatch<WlRegistry, GlobalListContents> for Announced {
 }
 
 delegate_noop!(Announced: ignore WlSeat);
-delegate_noop!(Announced: ExtIdleNotifierV1);
+delegate_idle_notify!(Announced);
 
 #[cfg(test)]
 mod tests;

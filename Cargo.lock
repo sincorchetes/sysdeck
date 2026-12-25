@@ -6764,7 +6764,7 @@ version = "0.1.0"
 [[package]]
 name = "sysdeck-client-toolkit"
 version = "0.1.0"
-source = "git+https://github.com/sincorchetes/sysdeck-client-toolkit?rev=fbaa2e0dce59dce06ed008cf262760a33a778bf4#fbaa2e0dce59dce06ed008cf262760a33a778bf4"
+source = "git+https://github.com/sincorchetes/sysdeck-client-toolkit?rev=1cc57e4ef78f3dbae4a73f706ffb57c1e9b8f454#1cc57e4ef78f3dbae4a73f706ffb57c1e9b8f454"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
@@ -7829,11 +7829,11 @@ dependencies = [
  "rust-i18n",
  "sys-locale",
  "sysdeck-cli",
+ "sysdeck-client-toolkit",
  "sysdeck-core",
  "sysdeck-monitors",
  "sysdeck-testutil",
  "tokio",
- "wayland-client",
  "wayland-protocols",
  "wayland-server",
  "zbus",
