@@ -128,12 +128,14 @@ fn what_is_there_is_left_and_what_the_user_asked_for_is_left_even_if_it_is_not()
             "/dev/null",
             "/dev/nvidia0",
             "/home/u/.cache/mesa_shader_cache",
+            "/dev/log",
         ]
         .contains(&path.to_str().unwrap())
     };
     let extra = Wanted {
         folders: paths(&["/more"]),
         devices: paths(&["/dev/missing"]),
+        sockets: paths(&["/run/other.sock"]),
     };
     let got = wanted(
         &planned,
@@ -153,14 +155,25 @@ fn what_is_there_is_left_and_what_the_user_asked_for_is_left_even_if_it_is_not()
         got.devices,
         paths(&["/dev/dri", "/dev/null", "/dev/nvidia0", "/dev/missing"])
     );
+    // The compositor and its own folder, the log (the cache of names is not there), what was asked.
+    assert_eq!(
+        got.sockets,
+        [
+            planned.wayland.clone(),
+            planned.private.clone(),
+            PathBuf::from("/dev/log"),
+            PathBuf::from("/run/other.sock"),
+        ]
+    );
 }
 
 #[test]
-fn the_private_folder_is_left_even_when_nothing_else_is_there() {
+fn the_private_folder_and_the_compositor_are_left_even_when_nothing_else_is_there() {
     let planned = plan(&session()).unwrap();
     let got = wanted(&planned, Vec::new(), Wanted::default(), |_| false);
     assert_eq!(got.folders, paths(&["/run/user/1000/sysdeck-xwayland"]));
     assert!(got.devices.is_empty());
+    assert_eq!(got.sockets, [planned.wayland, planned.private]);
 }
 
 #[test]

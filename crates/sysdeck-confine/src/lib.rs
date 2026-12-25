@@ -10,8 +10,8 @@
 use std::path::Path;
 
 use landlock::{
-    ABI, Access, AccessFs, AccessNet, BitFlags, PathBeneath, PathFd, Ruleset, RulesetAttr,
-    RulesetCreatedAttr, RulesetStatus, Scope,
+    ABI, Access, AccessFs, AccessNet, BitFlags, CompatLevel, Compatible, PathBeneath, PathFd,
+    Ruleset, RulesetAttr, RulesetCreatedAttr, RulesetStatus, Scope,
 };
 
 /// The newest version of Landlock whose rights are asked for; an older kernel gives what it has.
@@ -44,12 +44,17 @@ pub enum Place<'a> {
     /// `ioctl`, which Landlock holds back from every device that is not named. Nothing can be
     /// made or removed there.
     Device(&'a Path),
+    /// A socket by path, or a folder of them, that a program shut away by `isolate_places` may
+    /// still connect to. It means nothing to `confine_places` (which holds no connection back), and
+    /// nothing on a kernel that cannot hold sockets by path back (see
+    /// `holds_back_path_sockets`): there it is left out, not an error.
+    Socket(&'a Path),
 }
 
 impl Place<'_> {
     fn path(&self) -> &Path {
         match self {
-            Place::Folder(path) | Place::Device(path) => path,
+            Place::Folder(path) | Place::Device(path) | Place::Socket(path) => path,
         }
     }
 
@@ -57,8 +62,20 @@ impl Place<'_> {
         match self {
             Place::Folder(_) => AccessFs::from_write(ABI_ASKED),
             Place::Device(_) => AccessFs::WriteFile | AccessFs::IoctlDev,
+            Place::Socket(_) => AccessFs::ResolveUnix.into(),
         }
     }
+}
+
+/// Whether this kernel can hold back the connections to sockets by path (Landlock 9,
+/// `LANDLOCK_ACCESS_FS_RESOLVE_UNIX`, Linux 7.3). It is asked of the kernel by making a ruleset
+/// that needs it and dropping it: nothing is confined.
+pub fn holds_back_path_sockets() -> bool {
+    Ruleset::default()
+        .set_compatibility(CompatLevel::HardRequirement)
+        .handle_access(AccessFs::ResolveUnix)
+        .and_then(Ruleset::create)
+        .is_ok()
 }
 
 /// From now on this process and its threads can change no file but those under `folder`, or none
@@ -82,27 +99,31 @@ pub fn confine_places(places: &[Place<'_>]) -> Result<Confined, Failed> {
 /// - it cannot connect to a socket of the abstract namespace that a process outside it made
 ///   (sockets made inside are free, and so is being connected to);
 /// - it cannot send a signal to a process outside it (or be one that kills the programs of the
-///   user): its own children are inside.
-///
-/// **What it does not hold back:** sockets by path, such as the bus of the session
-/// (`/run/user/<uid>/bus`). Landlock can only do that from its version 9
-/// (`LANDLOCK_ACCESS_FS_RESOLVE_UNIX`, Linux 7), which a kernel 6.18 does not have. The step that
-/// follows, once there is a kernel to try it on, is to ask for that right and name the sockets
-/// that the program needs (the one of the compositor, the ones of its own folder, `/dev/log` and
-/// the socket of `nscd`: what the trace of `xwayland-confine.md` found), here, in `confine_with`.
+///   user): its own children are inside;
+/// - **on a kernel that has Landlock 9** (Linux 7.3), it can connect to no socket by path, such as
+///   the bus of the session (`/run/user/<uid>/bus`), but those under a `Place::Socket`. On an
+///   older kernel those connections are **not** held back and nothing says so in the result (it is
+///   still `Fully`, the kernel having no right to give): `holds_back_path_sockets` tells it.
 pub fn isolate_places(places: &[Place<'_>]) -> Result<Confined, Failed> {
     confine_with(places, true)
 }
 
 fn confine_with(places: &[Place<'_>], isolated: bool) -> Result<Confined, Failed> {
+    let path_sockets = isolated && holds_back_path_sockets();
     let mut asked = Ruleset::default().handle_access(AccessFs::from_write(ABI_ASKED))?;
     if isolated {
         asked = asked
             .handle_access(AccessNet::from_all(ABI_ISOLATED))?
             .scope(Scope::from_all(ABI_ISOLATED))?;
     }
+    if path_sockets {
+        asked = asked.handle_access(AccessFs::ResolveUnix)?;
+    }
     let mut ruleset = asked.create()?;
     for place in places {
+        if matches!(place, Place::Socket(_)) && !path_sockets {
+            continue;
+        }
         let path = PathFd::new(place.path())?;
         ruleset = ruleset.add_rule(PathBeneath::new(path, place.rights()))?;
     }
@@ -143,3 +164,6 @@ mod places_tests;
 
 #[cfg(test)]
 mod isolation_tests;
+
+#[cfg(test)]
+mod sockets_tests;

@@ -16,6 +16,10 @@ const CACHES: [&str; 2] = ["mesa_shader_cache", "mesa_shader_cache_db"];
 /// client and the compositor share; and `/dev/null`, which Landlock does not let a program open
 /// for writing unless it is named, and where every program that starts another sends its output.
 pub const DEVICES: [&str; 3] = ["/dev/dri", "/dev/udmabuf", "/dev/null"];
+/// The sockets by path that the trace found it uses besides the compositor's and its own: the log
+/// of the journal and the cache of names (`nscd`; `/var/run` is `/run`). Those of the bus of the
+/// session and of the agents are not here: that is what Landlock 9 shuts.
+pub const SOCKETS: [&str; 2] = ["/dev/log", "/run/nscd/socket"];
 /// The nodes of `/dev` that the proprietary driver of NVIDIA makes: `nvidia0`, `nvidiactl`,
 /// `nvidia-uvm`, `nvidia-caps`.
 const NVIDIA: &[u8] = b"nvidia";
@@ -128,15 +132,19 @@ pub fn nvidia_nodes(names: impl IntoIterator<Item = OsString>) -> Vec<PathBuf> {
         .collect()
 }
 
-/// What to leave writable: folders, and devices (written and given `ioctl`).
+/// What to leave: folders to write, devices (written and given `ioctl`), and sockets by path that
+/// may be connected (only where the kernel can hold the others back).
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Wanted {
     pub folders: Vec<PathBuf>,
     pub devices: Vec<PathBuf>,
+    pub sockets: Vec<PathBuf>,
 }
 
-/// The folders and devices that are there, plus what the user added, which must be there: a path
-/// that was asked for and is missing is a mistake to be told, not to be left out.
+/// The folders, devices and sockets that are there, plus what the user added, which must be
+/// there: a path that was asked for and is missing is a mistake to be told, not to be left out.
+/// The socket of the compositor and the private folder are always left: without them it does not
+/// work at all.
 pub fn wanted(
     plan: &Plan,
     nodes: Vec<PathBuf>,
@@ -149,9 +157,19 @@ pub fn wanted(
             .chain(plan.caches.iter().filter(|cache| exists(cache)).cloned())
             .collect(),
         devices: devices.filter(|device| exists(device)).collect(),
+        sockets: [plan.wayland.clone(), plan.private.clone()]
+            .into_iter()
+            .chain(
+                SOCKETS
+                    .iter()
+                    .map(PathBuf::from)
+                    .filter(|socket| exists(socket)),
+            )
+            .collect(),
     };
     wanted.folders.extend(extra.folders);
     wanted.devices.extend(extra.devices);
+    wanted.sockets.extend(extra.sockets);
     wanted
 }
 
