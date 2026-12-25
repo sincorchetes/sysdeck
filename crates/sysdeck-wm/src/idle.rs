@@ -6,21 +6,21 @@
 
 use std::time::{Duration, Instant};
 
-use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
-use smithay::reexports::calloop::{LoopHandle, RegistrationToken};
-use smithay::reexports::wayland_protocols::ext::idle_notify::v1::server::ext_idle_notification_v1::{
+use sysdeck_compositor::reexports::calloop::timer::{TimeoutAction, Timer};
+use sysdeck_compositor::reexports::calloop::{LoopHandle, RegistrationToken};
+use sysdeck_compositor::reexports::wayland_protocols::ext::idle_notify::v1::server::ext_idle_notification_v1::{
     self, ExtIdleNotificationV1,
 };
-use smithay::reexports::wayland_protocols::ext::idle_notify::v1::server::ext_idle_notifier_v1::{
+use sysdeck_compositor::reexports::wayland_protocols::ext::idle_notify::v1::server::ext_idle_notifier_v1::{
     self, ExtIdleNotifierV1,
 };
-use smithay::reexports::wayland_server::backend::ClientId;
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::reexports::wayland_server::{Client, DataInit, DisplayHandle, New};
-use smithay::utils::IsAlive;
-use smithay::wayland::compositor::get_parent;
-use smithay::wayland::idle_inhibit::{IdleInhibitHandler, IdleInhibitManagerState};
-use smithay::wayland::{Dispatch2, GlobalDispatch2};
+use sysdeck_compositor::reexports::wayland_server::backend::ClientId;
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use sysdeck_compositor::reexports::wayland_server::{Client, DataInit, DisplayHandle, New};
+use sysdeck_compositor::utils::IsAlive;
+use sysdeck_compositor::wayland::compositor::get_parent;
+use sysdeck_compositor::wayland::idle_inhibit::{IdleInhibitHandler, IdleInhibitManagerState};
+use sysdeck_compositor::wayland::{Dispatch2, GlobalDispatch2};
 
 use crate::app::App;
 use crate::state::State;

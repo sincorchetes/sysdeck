@@ -6,14 +6,14 @@
 use std::env;
 use std::ffi::OsString;
 
-use smithay::backend::input::InputTime;
-use smithay::input::pointer::MotionEvent;
-use smithay::output::Output;
-use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::reexports::wayland_server::{Client, DisplayHandle};
-use smithay::utils::{IsAlive, SERIAL_COUNTER};
-use smithay::wayland::session_lock::{
+use sysdeck_compositor::backend::input::InputTime;
+use sysdeck_compositor::input::pointer::MotionEvent;
+use sysdeck_compositor::output::Output;
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_output::WlOutput;
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use sysdeck_compositor::reexports::wayland_server::{Client, DisplayHandle};
+use sysdeck_compositor::utils::{IsAlive, SERIAL_COUNTER};
+use sysdeck_compositor::wayland::session_lock::{
     LockSurface, SessionLockHandler, SessionLockManagerState, SessionLocker,
 };
 use sysdeck_wm_tree::OutputId;

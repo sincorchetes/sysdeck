@@ -2,8 +2,8 @@
 //! a plane refused an element only when it was asked; most of the time nothing asked it, and what
 //! we know about that is here: the flags of the frame and the kind of the element.
 
-use smithay::backend::drm::compositor::FrameFlags;
-use smithay::backend::renderer::element::{
+use sysdeck_compositor::backend::drm::compositor::FrameFlags;
+use sysdeck_compositor::backend::renderer::element::{
     Kind, RenderElementPresentationState, RenderElementState, RenderingReason,
 };
 

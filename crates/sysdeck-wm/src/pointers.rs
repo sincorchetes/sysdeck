@@ -1,7 +1,7 @@
 //! The mice and touchpads, and the settings of `wm.conf` that libinput takes for them. Only on
 //! the bare screen: nested, they are the host's.
 
-use smithay::reexports::input::{AccelProfile, ClickMethod, Device, ScrollMethod};
+use sysdeck_compositor::reexports::input::{AccelProfile, ClickMethod, Device, ScrollMethod};
 
 use crate::wmconf::input::{Accel, Click, Input, Pointer, Scroll};
 
@@ -99,7 +99,8 @@ fn settings_for(input: &Input, touchpad: bool) -> &Pointer {
 impl Pointers {
     /// Keeps a device if it is a pointer (and says what it is), and gives it the settings.
     pub fn add(&mut self, device: Device, input: &Input) {
-        let pointer = device.has_capability(smithay::reexports::input::DeviceCapability::Pointer);
+        let pointer =
+            device.has_capability(sysdeck_compositor::reexports::input::DeviceCapability::Pointer);
         if !pointer || self.known.len() >= MOST {
             return;
         }

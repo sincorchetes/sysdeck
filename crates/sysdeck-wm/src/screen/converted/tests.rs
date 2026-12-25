@@ -2,8 +2,8 @@
 
 use std::cell::RefCell;
 
-use smithay::backend::renderer::colorspace::ColorSpace;
-use smithay::backend::renderer::test::{DummyError, DummyFrame, DummyRenderer};
+use sysdeck_compositor::backend::renderer::colorspace::ColorSpace;
+use sysdeck_compositor::backend::renderer::test::{DummyError, DummyFrame, DummyRenderer};
 
 use super::*;
 

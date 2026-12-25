@@ -7,10 +7,10 @@ use std::fs::OpenOptions;
 use std::os::fd::OwnedFd;
 use std::path::Path;
 
-use smithay::backend::drm::DrmDeviceFd;
-use smithay::reexports::drm::control::{Device, ResourceHandle, connector, property};
-use smithay::utils::DeviceFd;
 use sysdeck_color::parse_edid;
+use sysdeck_compositor::backend::drm::DrmDeviceFd;
+use sysdeck_compositor::reexports::drm::control::{Device, ResourceHandle, connector, property};
+use sysdeck_compositor::utils::DeviceFd;
 
 use super::screens::Screen;
 

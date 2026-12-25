@@ -10,13 +10,13 @@ use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use smithay::backend::allocator::gbm::GbmDevice;
-use smithay::backend::drm::{DrmDeviceFd, DrmNode};
-use smithay::backend::renderer::gles::GlesRenderer;
-use smithay::backend::renderer::multigpu::GpuManager;
-use smithay::backend::renderer::multigpu::gbm::GbmGlesBackend;
-use smithay::utils::DeviceFd;
-use smithay::wayland::drm_syncobj::supports_syncobj_eventfd;
+use sysdeck_compositor::backend::allocator::gbm::GbmDevice;
+use sysdeck_compositor::backend::drm::{DrmDeviceFd, DrmNode};
+use sysdeck_compositor::backend::renderer::gles::GlesRenderer;
+use sysdeck_compositor::backend::renderer::multigpu::GpuManager;
+use sysdeck_compositor::backend::renderer::multigpu::gbm::GbmGlesBackend;
+use sysdeck_compositor::utils::DeviceFd;
+use sysdeck_compositor::wayland::drm_syncobj::supports_syncobj_eventfd;
 
 use facts::{Facts, Finding, Level};
 

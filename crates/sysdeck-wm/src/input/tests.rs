@@ -1,8 +1,8 @@
 //! Keys pressed by their codes against the compositor's own keyboard, as the host sends them.
 
-use smithay::backend::input::InputTime;
-use smithay::reexports::calloop::EventLoop;
-use smithay::reexports::wayland_server::Display;
+use sysdeck_compositor::backend::input::InputTime;
+use sysdeck_compositor::reexports::calloop::EventLoop;
+use sysdeck_compositor::reexports::wayland_server::Display;
 use sysdeck_wm_tree::{Direction, Rect};
 
 use super::*;

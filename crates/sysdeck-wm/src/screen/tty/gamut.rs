@@ -11,10 +11,10 @@
 use std::env;
 use std::io;
 
-use smithay::backend::drm::DrmDevice;
-use smithay::reexports::drm::control::atomic::AtomicModeReq;
-use smithay::reexports::drm::control::{AtomicCommitFlags, Device, crtc, property};
 use sysdeck_color::{Display, Matrix, decoding, gamut_matrix, matrix_words};
+use sysdeck_compositor::backend::drm::DrmDevice;
+use sysdeck_compositor::reexports::drm::control::atomic::AtomicModeReq;
+use sysdeck_compositor::reexports::drm::control::{AtomicCommitFlags, Device, crtc, property};
 
 use super::Tty;
 

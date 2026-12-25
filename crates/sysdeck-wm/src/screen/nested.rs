@@ -3,12 +3,12 @@
 use std::error::Error;
 use std::time::Instant;
 
-use smithay::backend::renderer::damage::OutputDamageTracker;
-use smithay::backend::renderer::gles::GlesRenderer;
-use smithay::backend::winit::{self, WinitEvent, WinitGraphicsBackend};
-use smithay::output::{Mode, Output, PhysicalProperties, Subpixel};
-use smithay::reexports::calloop::LoopHandle;
-use smithay::utils::{Physical, Rectangle, Size, Transform};
+use sysdeck_compositor::backend::renderer::damage::OutputDamageTracker;
+use sysdeck_compositor::backend::renderer::gles::GlesRenderer;
+use sysdeck_compositor::backend::winit::{self, WinitEvent, WinitGraphicsBackend};
+use sysdeck_compositor::output::{Mode, Output, PhysicalProperties, Subpixel};
+use sysdeck_compositor::reexports::calloop::LoopHandle;
+use sysdeck_compositor::utils::{Physical, Rectangle, Size, Transform};
 
 use super::{Painter, Screen, ask_for_frames, background, capture, dmabuf, syncobj};
 use crate::app::App;

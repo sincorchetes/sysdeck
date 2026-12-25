@@ -6,8 +6,8 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use smithay::reexports::wayland_server::Resource;
-use smithay::reexports::wayland_server::backend::protocol::ProtocolError;
+use sysdeck_compositor::reexports::wayland_server::Resource;
+use sysdeck_compositor::reexports::wayland_server::backend::protocol::ProtocolError;
 
 use crate::client::ClientState;
 use crate::state::State;

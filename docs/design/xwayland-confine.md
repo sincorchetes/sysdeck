@@ -91,7 +91,7 @@ descriptor are not told by `strace`, so the list can be short):
 
 ## What is built
 
-`sysdeck-xwayland-confine [--folder PATH]… [--device PATH]… PROGRAM [ARGUMENTS]…` (crate
+`sysdeck-xwayland-confine [--folder PATH]… [--device PATH]… [--socket PATH]… PROGRAM [ARGUMENTS]…` (crate
 `sysdeck-xwayland-confine`; the table of `sysdeck-cli`, so `-h` and `--version` work). With
 `programs.sysdeck.wm.xwayland.confine.enable` the module gives the compositor, as `SYSDECK_WM_XWAYLAND`,
 a script that runs it in front of the satellite (the compositor starts one program with the display
@@ -119,6 +119,15 @@ and the sockets as arguments, so the real one is added by the script). It:
    and nothing runs.
 3. Takes the place of the process (`exec`); Landlock is inherited by `Xwayland` and `xkbcomp`.
 
+### Sockets by path (2026-12-25)
+
+The bus of the session (`/run/user/<uid>/bus`), systemd, the agent of `ssh`, the keyring and PipeWire are sockets by path. Landlock holds the connection to them back only from its version 9 (`LANDLOCK_ACCESS_FS_RESOLVE_UNIX`), which is in the headers of Linux 7.3 and **not** in those of 6.18 (the audit of 2026-12-24 said 6.18 and was wrong; checked in the headers of the store). The Intel laptop runs 7.3, the desktop 6.18.
+
+- **On a kernel that has it:** `isolate_places` asks for the right and the program may connect only to the `Place::Socket` it is left: the socket of the compositor, its own folder (`$XDG_RUNTIME_DIR/sysdeck-xwayland`, where its X sockets are), `/dev/log` and `/run/nscd/socket` where they exist (what the trace found), and whatever `--socket PATH` adds (it must exist). The bus of the session is out of reach. The journal line says so.
+- **On an older kernel:** nothing holds those connections back, the `Place::Socket` are left out (not an error) and the line says "every socket by path … is still open to it". The result of `isolate_places` is `Fully` there all the same, since the kernel has no right to give; `holds_back_path_sockets()` (`sysdeck-confine`) asks the kernel, by making a ruleset that needs the right and dropping it, with no `unsafe`.
+- **Tried:** the plan (what is left, with and without what exists), the words, and, in `sysdeck-confine`, a child process that isolates itself with a granted and an ungranted socket. **On a kernel 6.18 only the old-kernel branch runs** (the child says `OLD_KERNEL`): that the others are refused on 7.3 was **not seen**. To see it, run `cargo test -p sysdeck-confine sockets` on a machine with Linux 7.3: there the test demands that the child say `HELD_BACK` (it fails with `OLD_KERNEL` or anything else), and the child connects to a granted socket and is refused one that is not. Then start X programs through the satellite and read the journal for a socket it needed and was not left.
+- **Not known:** whether X, Mesa or the driver of a card connect to another socket by path that the trace did not see (`--socket` is for that). `/dev/tty` and the like are files, not sockets.
+
 **It does not run if it cannot confine** (a path that is wrong, a refusal): that was asked for. A
 kernel with no Landlock says so in the journal and runs the program unconfined, like the other
 programs that confine themselves.
@@ -130,16 +139,6 @@ unless it is named, so a confined program could not even redirect to it.
 need it (to be confirmed on real hardware: if X does not start, the journal of the compositor says why).
 
 ## Not decided yet
-
-- **Sockets by path, such as the bus of the session** (`/run/user/<uid>/bus`, systemd, the agent of
-  `ssh`, the keyring, PipeWire). **They can still be connected to.** Landlock only holds that back
-  from its version 9 (`LANDLOCK_ACCESS_FS_RESOLVE_UNIX`), which is in the headers of Linux 7.3 and
-  **not** in those of 6.18.7: the audit of 2026-12-24 said 6.18, and it was wrong (checked in the
-  headers of the store). A kernel 6.18 cannot close this, and an X server that is exploited can still
-  talk to the bus of the session. The step that follows, on a kernel that has the right, is to ask
-  for it in `confine_with` (`sysdeck-confine`) and give a list of the sockets that the program needs:
-  the one of the compositor, those of its own folder, `/dev/log` and the one of `nscd` (what the
-  trace found). The crate `landlock` 0.4.8 already knows the right.
 
 - **Reading.** Only what is written is held back. The home can still be read by X. The trace says
   almost nothing of it is needed, but a profile that reads only the store, `/sys`, `/proc`, `/dev`

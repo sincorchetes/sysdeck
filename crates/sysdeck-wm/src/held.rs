@@ -1,9 +1,9 @@
 //! A window held with the pointer asks its program for one size at a time.
 
-use smithay::desktop::Window;
-use smithay::utils::{Logical, Size};
-use smithay::wayland::compositor::with_states;
-use smithay::wayland::shell::xdg::XdgToplevelSurfaceData;
+use sysdeck_compositor::desktop::Window;
+use sysdeck_compositor::utils::{Logical, Size};
+use sysdeck_compositor::wayland::compositor::with_states;
+use sysdeck_compositor::wayland::shell::xdg::XdgToplevelSurfaceData;
 use sysdeck_wm_tree::WindowId;
 
 use crate::state::State;

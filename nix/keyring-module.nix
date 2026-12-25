@@ -8,10 +8,26 @@ let
   cfg = tui.keyring;
   prompt = pkgs.callPackage ./keyring-prompt-package.nix { };
 
+  # A template has an `@` in its name, which a name in the store cannot have.
+  probeTemplate = file: builtins.path {
+    path = ../packaging/user + "/${file}";
+    name = builtins.replaceStrings [ "@" ] [ "-template" ] file;
+  };
+  ownersProbe = probeTemplate "sysdeck-owners-keyringd@.service.in";
+  programsProbe = probeTemplate "sysdeck-owners-keyringd-programs@.service.in";
+
   files = pkgs.runCommand "sysdeck-keyring-files" { } ''
     mkdir -p $out/lib/systemd/user $out/share/dbus-1/services
     sed 's|@BINDIR@|${tui.package}/bin|g' ${../packaging/user/sysdeck-keyringd.service.in} \
       > $out/lib/systemd/user/sysdeck-keyringd.service
+    # The probes that tell which program calls it and which program a caller of the Secret Service
+    # is, as units of the user manager (`sysdeck-owners`).
+    sed 's|@BINDIR@|${tui.package}/bin|g' ${ownersProbe} \
+      > $out/lib/systemd/user/sysdeck-owners-keyringd@.service
+    sed 's|@BINDIR@|${tui.package}/bin|g' ${programsProbe} \
+      > $out/lib/systemd/user/sysdeck-owners-keyringd-programs@.service
+    cp ${../packaging/user/sysdeck-owners-keyringd.socket} $out/lib/systemd/user/sysdeck-owners-keyringd.socket
+    cp ${../packaging/user/sysdeck-owners-keyringd-programs.socket} $out/lib/systemd/user/sysdeck-owners-keyringd-programs.socket
     sed 's|@BINDIR@|${tui.package}/bin|g' ${../packaging/user/org.sysdeck.Keyring1.service.in} \
       > $out/share/dbus-1/services/org.sysdeck.Keyring1.service
     sed 's|@BINDIR@|${prompt}/bin|g' ${../packaging/user/org.sysdeck.KeyringPrompt1.service.in} \
@@ -47,6 +63,9 @@ in
       } // lib.optionalAttrs cfg.secretService.enable { SYSDECK_KEYRING_SECRET_SERVICE = "1"; };
     };
     systemd.packages = [ files ];
+    # A unit of a package is not enabled by itself on NixOS.
+    systemd.user.sockets.sysdeck-owners-keyringd.wantedBy = [ "sockets.target" ];
+    systemd.user.sockets.sysdeck-owners-keyringd-programs.wantedBy = [ "sockets.target" ];
     # The session bus reads `share/dbus-1/services` of these packages.
     services.dbus.packages = [ files ];
     # `sysdeck-keyring-search`, to bind to a key of the window manager, is in the same package.

@@ -5,15 +5,15 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use smithay::output::Output;
-use smithay::reexports::wayland_server::backend::ClientId;
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::reexports::wayland_server::{Client, Resource};
-use smithay::utils::{Clock, Monotonic, Time};
-use smithay::wayland::commit_timing::{
+use sysdeck_compositor::output::Output;
+use sysdeck_compositor::reexports::wayland_server::backend::ClientId;
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use sysdeck_compositor::reexports::wayland_server::{Client, Resource};
+use sysdeck_compositor::utils::{Clock, Monotonic, Time};
+use sysdeck_compositor::wayland::commit_timing::{
     CommitTimerBarrierStateUserData, CommitTimingManagerState, Timestamp,
 };
-use smithay::wayland::compositor::SurfaceData;
+use sysdeck_compositor::wayland::compositor::SurfaceData;
 
 use crate::state::State;
 use crate::timing::lasts;

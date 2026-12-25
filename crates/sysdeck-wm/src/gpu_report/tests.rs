@@ -1,4 +1,4 @@
-use smithay::backend::allocator::Fourcc;
+use sysdeck_compositor::backend::allocator::Fourcc;
 
 use super::facts::{FormatLine, findings};
 use super::*;

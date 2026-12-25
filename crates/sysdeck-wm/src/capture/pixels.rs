@@ -12,13 +12,13 @@ use std::sync::mpsc::{SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 
-use smithay::backend::allocator::Fourcc;
-use smithay::backend::renderer::ExportMem;
-use smithay::backend::renderer::gles::{GlesRenderer, GlesTarget};
-use smithay::reexports::wayland_server::Resource;
-use smithay::reexports::wayland_server::backend::ClientId;
-use smithay::utils::{Buffer, Rectangle, Size};
-use smithay::wayland::image_copy_capture::{CaptureFailureReason, Frame};
+use sysdeck_compositor::backend::allocator::Fourcc;
+use sysdeck_compositor::backend::renderer::ExportMem;
+use sysdeck_compositor::backend::renderer::gles::{GlesRenderer, GlesTarget};
+use sysdeck_compositor::reexports::wayland_server::Resource;
+use sysdeck_compositor::reexports::wayland_server::backend::ClientId;
+use sysdeck_compositor::utils::{Buffer, Rectangle, Size};
+use sysdeck_compositor::wayland::image_copy_capture::{CaptureFailureReason, Frame};
 use sysdeck_pixels::{Command, Header, read_command, write_picture};
 
 use crate::state::State;

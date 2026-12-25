@@ -2,10 +2,12 @@
 
 use std::io;
 
-use smithay::backend::drm::DrmDevice;
-use smithay::backend::drm::hdr::HdrCapabilities;
-use smithay::output::Mode as OutputMode;
-use smithay::reexports::drm::control::{Device, Mode, ModeFlags, ModeTypeFlags, connector};
+use sysdeck_compositor::backend::drm::DrmDevice;
+use sysdeck_compositor::backend::drm::hdr::HdrCapabilities;
+use sysdeck_compositor::output::Mode as OutputMode;
+use sysdeck_compositor::reexports::drm::control::{
+    Device, Mode, ModeFlags, ModeTypeFlags, connector,
+};
 use sysdeck_monitors::{Entry, MAX_MODES, MAX_MONITORS, Side, Wish, automatic, is_built_in, pick};
 
 use sysdeck_color::Display;

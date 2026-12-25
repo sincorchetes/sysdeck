@@ -1,10 +1,10 @@
 //! Giving the compositor what `wm.conf` says of the keyboard and the pointers, when the file is
 //! first read and each time it changes.
 
-use smithay::input::keyboard::XkbConfig;
-use smithay::reexports::input::Device;
+use sysdeck_compositor::input::keyboard::XkbConfig;
+use sysdeck_compositor::reexports::input::Device;
 
-use smithay::utils::{Logical, Point};
+use sysdeck_compositor::utils::{Logical, Point};
 use sysdeck_wm_tree::{OutputId, WorkspaceNumber};
 
 use super::input::Keyboard;

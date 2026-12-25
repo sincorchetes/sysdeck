@@ -3,11 +3,11 @@
 
 use std::time::{Duration, Instant};
 
-use smithay::reexports::calloop::LoopHandle;
-use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
-use smithay::reexports::wayland_server::DisplayHandle;
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::wayland::xdg_system_bell::{XdgSystemBellHandler, XdgSystemBellState};
+use sysdeck_compositor::reexports::calloop::LoopHandle;
+use sysdeck_compositor::reexports::calloop::timer::{TimeoutAction, Timer};
+use sysdeck_compositor::reexports::wayland_server::DisplayHandle;
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use sysdeck_compositor::wayland::xdg_system_bell::{XdgSystemBellHandler, XdgSystemBellState};
 use sysdeck_wm_tree::WindowId;
 
 use crate::app::App;

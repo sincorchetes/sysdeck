@@ -57,7 +57,7 @@ fn a_file_with_a_mistake_starts_nothing() {
 
 #[test]
 fn the_clipboard_box_is_an_action_of_its_own_and_takes_nothing_more() {
-    use smithay::input::keyboard::{Keysym, ModifiersState};
+    use sysdeck_compositor::input::keyboard::{Keysym, ModifiersState};
 
     let alt = ModifiersState {
         alt: true,

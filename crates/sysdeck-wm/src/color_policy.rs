@@ -14,10 +14,10 @@ mod draw;
 
 use std::ffi::OsStr;
 
-use smithay::reexports::wayland_protocols::wp::color_management::v1::server::wp_color_manager_v1::{
+use sysdeck_compositor::reexports::wayland_protocols::wp::color_management::v1::server::wp_color_manager_v1::{
     Primaries, TransferFunction,
 };
-use smithay::wayland::color_management::{ImageDescription, Supported};
+use sysdeck_compositor::wayland::color_management::{ImageDescription, Supported};
 use sysdeck_color::Display;
 
 pub use draw::{Draw, draw};

@@ -5,20 +5,22 @@
 use std::error::Error;
 use std::path::Path;
 
-use smithay::backend::allocator::Fourcc;
-use smithay::backend::allocator::format::FormatSet;
-use smithay::backend::allocator::gbm::{GbmAllocator, GbmBufferFlags, GbmDevice};
-use smithay::backend::drm::exporter::gbm::{GbmFramebufferExporter, NodeFilter};
-use smithay::backend::drm::{DrmDevice, DrmDeviceFd, DrmEventMetadata, DrmNode, NodeType};
-use smithay::backend::renderer::gles::GlesRenderer;
-use smithay::backend::renderer::multigpu::GpuManager;
-use smithay::backend::renderer::multigpu::gbm::GbmGlesBackend;
-use smithay::backend::session::Session;
-use smithay::backend::session::libseat::LibSeatSession;
-use smithay::reexports::calloop::LoopHandle;
-use smithay::reexports::drm::control::{connector, crtc};
-use smithay::reexports::rustix::fs::OFlags;
-use smithay::utils::DeviceFd;
+use sysdeck_compositor::backend::allocator::Fourcc;
+use sysdeck_compositor::backend::allocator::format::FormatSet;
+use sysdeck_compositor::backend::allocator::gbm::{GbmAllocator, GbmBufferFlags, GbmDevice};
+use sysdeck_compositor::backend::drm::exporter::gbm::{GbmFramebufferExporter, NodeFilter};
+use sysdeck_compositor::backend::drm::{
+    DrmDevice, DrmDeviceFd, DrmEventMetadata, DrmNode, NodeType,
+};
+use sysdeck_compositor::backend::renderer::gles::GlesRenderer;
+use sysdeck_compositor::backend::renderer::multigpu::GpuManager;
+use sysdeck_compositor::backend::renderer::multigpu::gbm::GbmGlesBackend;
+use sysdeck_compositor::backend::session::Session;
+use sysdeck_compositor::backend::session::libseat::LibSeatSession;
+use sysdeck_compositor::reexports::calloop::LoopHandle;
+use sysdeck_compositor::reexports::drm::control::{connector, crtc};
+use sysdeck_compositor::reexports::rustix::fs::OFlags;
+use sysdeck_compositor::utils::DeviceFd;
 use sysdeck_monitors::Entry;
 
 use super::cursor::Cursor;

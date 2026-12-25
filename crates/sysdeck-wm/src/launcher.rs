@@ -5,9 +5,9 @@
 
 use std::ffi::{OsStr, OsString};
 
-use smithay::desktop::Window;
-use smithay::wayland::compositor::with_states;
-use smithay::wayland::shell::xdg::{ToplevelSurface, XdgToplevelSurfaceData};
+use sysdeck_compositor::desktop::Window;
+use sysdeck_compositor::wayland::compositor::with_states;
+use sysdeck_compositor::wayland::shell::xdg::{ToplevelSurface, XdgToplevelSurfaceData};
 
 use crate::state::State;
 

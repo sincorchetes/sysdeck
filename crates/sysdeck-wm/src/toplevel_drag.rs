@@ -6,16 +6,16 @@
 //! (the protocol says so): that is what lets the program tell that the tab is over the strip of
 //! tabs of another window and dock it there.
 
-use smithay::reexports::wayland_protocols::xdg::toplevel_drag::v1::server::xdg_toplevel_drag_manager_v1::{
+use sysdeck_compositor::reexports::wayland_protocols::xdg::toplevel_drag::v1::server::xdg_toplevel_drag_manager_v1::{
     self, XdgToplevelDragManagerV1,
 };
-use smithay::reexports::wayland_protocols::xdg::toplevel_drag::v1::server::xdg_toplevel_drag_v1::{
+use sysdeck_compositor::reexports::wayland_protocols::xdg::toplevel_drag::v1::server::xdg_toplevel_drag_v1::{
     self, XdgToplevelDragV1,
 };
-use smithay::reexports::wayland_server::backend::{ClientId, ObjectId};
-use smithay::reexports::wayland_server::{Client, DataInit, DisplayHandle, New, Resource};
-use smithay::utils::{Logical, Point};
-use smithay::wayland::{Dispatch2, GlobalDispatch2};
+use sysdeck_compositor::reexports::wayland_server::backend::{ClientId, ObjectId};
+use sysdeck_compositor::reexports::wayland_server::{Client, DataInit, DisplayHandle, New, Resource};
+use sysdeck_compositor::utils::{Logical, Point};
+use sysdeck_compositor::wayland::{Dispatch2, GlobalDispatch2};
 use sysdeck_wm_tree::{Rect, WindowId};
 
 use crate::state::State;

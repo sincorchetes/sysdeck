@@ -5,7 +5,7 @@ use std::env;
 use std::error::Error;
 use std::path::PathBuf;
 
-use smithay::backend::udev::{all_gpus, primary_gpu};
+use sysdeck_compositor::backend::udev::{all_gpus, primary_gpu};
 
 const CHOICE: &str = "SYSDECK_WM_CARD";
 /// `all` drives the monitors of every card there is, the first one the primary.

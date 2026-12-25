@@ -1,0 +1,16 @@
+[Unit]
+Description=sysdeck: socket of the probe that tells which program calls the keyring
+
+[Socket]
+# Only the user connects (the folder and the socket are 0600/0700 in the runtime folder), and the probe
+# closes on anything that is not sysdeck-keyringd (--client in the unit of the probe). One process of
+# the probe for each connection: a probe that dies is a connection that is gone, never a restart behind
+# the back of the service.
+ListenSequentialPacket=%t/sysdeck-owners/keyringd.sock
+SocketMode=0600
+DirectoryMode=0700
+Accept=yes
+MaxConnections=4
+
+[Install]
+WantedBy=sockets.target

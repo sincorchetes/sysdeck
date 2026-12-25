@@ -6,9 +6,9 @@
 //!
 //! Asking the user, program by program, as the plan was, is a window of its own and is to come.
 
-use smithay::reexports::wayland_server::DisplayHandle;
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::wayland::keyboard_shortcuts_inhibit::{
+use sysdeck_compositor::reexports::wayland_server::DisplayHandle;
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use sysdeck_compositor::wayland::keyboard_shortcuts_inhibit::{
     KeyboardShortcutsInhibitHandler, KeyboardShortcutsInhibitState, KeyboardShortcutsInhibitor,
     KeyboardShortcutsInhibitorSeat,
 };

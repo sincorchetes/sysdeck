@@ -2,11 +2,11 @@
 //! over memory it shares (`shm`) costs a copy to the card for every picture, one that hands over
 //! a buffer of the card (`dmabuf`) costs none.
 
-use smithay::backend::allocator::Buffer;
-use smithay::backend::renderer::utils::with_renderer_surface_state;
-use smithay::backend::renderer::{BufferType, buffer_type};
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::wayland::dmabuf::get_dmabuf;
+use sysdeck_compositor::backend::allocator::Buffer;
+use sysdeck_compositor::backend::renderer::utils::with_renderer_surface_state;
+use sysdeck_compositor::backend::renderer::{BufferType, buffer_type};
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use sysdeck_compositor::wayland::dmabuf::get_dmabuf;
 
 #[derive(Default)]
 pub struct BufferKinds {

@@ -2,10 +2,12 @@
 //! they are sharp and not stretched. Those without it learn the whole number of the screens
 //! their surfaces enter.
 
-use smithay::output::Output;
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::wayland::compositor::{SurfaceData, with_states};
-use smithay::wayland::fractional_scale::{FractionalScaleHandler, with_fractional_scale};
+use sysdeck_compositor::output::Output;
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use sysdeck_compositor::wayland::compositor::{SurfaceData, with_states};
+use sysdeck_compositor::wayland::fractional_scale::{
+    FractionalScaleHandler, with_fractional_scale,
+};
 
 use crate::state::State;
 

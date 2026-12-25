@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-use smithay::backend::renderer::element::RenderElementState;
+use sysdeck_compositor::backend::renderer::element::RenderElementState;
 
 use super::fate::{Candidacy, word_for};
 #[cfg(test)]
@@ -193,7 +193,7 @@ mod tests {
         );
     }
 
-    use smithay::backend::renderer::element::RenderElementPresentationState;
+    use sysdeck_compositor::backend::renderer::element::RenderElementPresentationState;
 
     fn shown(presentation_state: RenderElementPresentationState) -> Option<RenderElementState> {
         Some(RenderElementState {

@@ -3,11 +3,12 @@
 
 use std::time::Instant;
 
-use smithay::desktop::Window;
-use smithay::utils::{Logical, Point, Size};
-use smithay::wayland::compositor::with_states;
-use smithay::wayland::shell::xdg::dialog::ToplevelDialogHint;
-use smithay::wayland::shell::xdg::{SurfaceCachedState, ToplevelSurface, XdgToplevelSurfaceData};
+use sysdeck_compositor::desktop::Window;
+use sysdeck_compositor::utils::{Logical, Point, Size};
+use sysdeck_compositor::wayland::compositor::with_states;
+use sysdeck_compositor::wayland::shell::xdg::{
+    SurfaceCachedState, ToplevelSurface, XdgToplevelSurfaceData, dialog::ToplevelDialogHint,
+};
 use sysdeck_wm_tree::{Direction, Rect, WindowId};
 
 use crate::framing::{around, inside, resized};

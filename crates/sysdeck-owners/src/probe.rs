@@ -97,19 +97,44 @@ impl Probe {
     /// is told, and the service does not fall back on a child that could not read `/proc`.
     pub fn start_through(socket: Option<&Path>, trusted: u32, names: &[&str]) -> Self {
         match socket.filter(|path| path.exists()) {
-            Some(path) => Self::connect(path).unwrap_or_else(|error| {
-                eprintln!(
-                    "sysdeck-owners: the probe at {} did not answer ({error}): no program will be told",
-                    path.display()
-                );
-                Self::gone()
-            }),
+            Some(path) => Self::or_gone(path, Self::connect(path)),
             None => Self::start(trusted, names),
         }
     }
 
+    /// The same for the probe that says which program a process runs (`start_for_programs`): the
+    /// socket of its unit if it is there, with the wait of a probe that hashes whole files, and
+    /// the child as before if there is none.
+    pub fn start_through_for_programs(socket: Option<&Path>) -> Self {
+        match socket.filter(|path| path.exists()) {
+            Some(path) => Self::or_gone(path, Self::connect_waiting(path, PROGRAM_WAIT)),
+            None => Self::start_for_programs(),
+        }
+    }
+
+    fn or_gone(path: &Path, probe: io::Result<Self>) -> Self {
+        probe.unwrap_or_else(|error| {
+            eprintln!(
+                "sysdeck-owners: the probe at {} did not answer ({error}): no program will be told",
+                path.display()
+            );
+            Self::gone()
+        })
+    }
+
+    /// Whether this probe is a unit of the user manager behind a socket, and is there: the one
+    /// that can read `/proc` for a service that lives in a namespace of its own.
+    pub fn is_through_socket(&self) -> bool {
+        let live = self.live.lock().unwrap_or_else(PoisonError::into_inner);
+        matches!(live.as_ref(), Some((_, None)))
+    }
+
     /// The probe behind the socket at `path`, which tells apart as it was started by its unit.
     pub fn connect(path: &Path) -> io::Result<Self> {
+        Self::connect_waiting(path, WAIT)
+    }
+
+    fn connect_waiting(path: &Path, wait: Duration) -> io::Result<Self> {
         let socket = socket_with(
             AddressFamily::UNIX,
             SocketType::SEQPACKET,
@@ -117,7 +142,7 @@ impl Probe {
             None,
         )?;
         connect(&socket, &SocketAddrUnix::new(path)?)?;
-        channel::bound_the_wait(&socket, WAIT)?;
+        channel::bound_the_wait(&socket, wait)?;
         Ok(Self::over(socket, None))
     }
 

@@ -3,7 +3,7 @@
 
 use std::ffi::{OsStr, OsString};
 
-use smithay::reexports::input::{Device, SendEventsMode};
+use sysdeck_compositor::reexports::input::{Device, SendEventsMode};
 
 use crate::state::State;
 

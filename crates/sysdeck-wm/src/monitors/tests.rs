@@ -28,8 +28,8 @@ fn the_pointer_stays_on_a_screen() {
 
 #[test]
 fn a_screen_turned_a_quarter_shows_its_mode_on_its_side() {
-    use smithay::output::{Mode, PhysicalProperties, Subpixel};
-    use smithay::utils::Transform;
+    use sysdeck_compositor::output::{Mode, PhysicalProperties, Subpixel};
+    use sysdeck_compositor::utils::Transform;
 
     let output = Output::new(
         "DP-1".into(),

@@ -1,7 +1,7 @@
 //! A picture shown scaled to fit a screen, and centered: what a mirror does with the picture of
 //! another screen, and what is done with a fullscreen window that is not the size of its screen.
 
-use smithay::utils::{Logical, Point, Rectangle};
+use sysdeck_compositor::utils::{Logical, Point, Rectangle};
 
 /// What a picture of `source` pixels is scaled by to fit a screen of `target` pixels whole, and
 /// where its corner goes to be centered. None if either has no size.

@@ -4,8 +4,8 @@ use std::cell::RefCell;
 use std::ffi::OsStr;
 use std::path::Path;
 
-use smithay::reexports::calloop::EventLoop;
-use smithay::reexports::wayland_server::Display;
+use sysdeck_compositor::reexports::calloop::EventLoop;
+use sysdeck_compositor::reexports::wayland_server::Display;
 
 use super::*;
 use crate::sync::ExplicitSync;

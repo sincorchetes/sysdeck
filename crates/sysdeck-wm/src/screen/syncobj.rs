@@ -3,10 +3,10 @@
 use std::fs::OpenOptions;
 use std::os::fd::OwnedFd;
 
-use smithay::backend::drm::DrmDeviceFd;
-use smithay::backend::renderer::gles::GlesRenderer;
-use smithay::utils::DeviceFd;
-use smithay::wayland::drm_syncobj::{DrmSyncobjState, supports_syncobj_eventfd};
+use sysdeck_compositor::backend::drm::DrmDeviceFd;
+use sysdeck_compositor::backend::renderer::gles::GlesRenderer;
+use sysdeck_compositor::utils::DeviceFd;
+use sysdeck_compositor::wayland::drm_syncobj::{DrmSyncobjState, supports_syncobj_eventfd};
 
 use super::dmabuf::render_node;
 use crate::state::State;

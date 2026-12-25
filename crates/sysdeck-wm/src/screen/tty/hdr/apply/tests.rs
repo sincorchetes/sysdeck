@@ -1,4 +1,4 @@
-use smithay::backend::drm::hdr::HdrOutput;
+use sysdeck_compositor::backend::drm::hdr::HdrOutput;
 
 use super::*;
 

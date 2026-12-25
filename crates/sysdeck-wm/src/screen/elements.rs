@@ -1,18 +1,18 @@
 //! What a frame is made of, from the front to the back: menus, each floating window with its
 //! title and frame, the tiled windows, and what is drawn around them.
 
-use smithay::backend::renderer::element::Kind;
-use smithay::backend::renderer::element::memory::MemoryRenderBuffer;
-use smithay::backend::renderer::element::memory::MemoryRenderBufferRenderElement;
-use smithay::backend::renderer::element::render_elements;
-use smithay::backend::renderer::element::solid::SolidColorRenderElement;
-use smithay::backend::renderer::element::surface::{
+use sysdeck_compositor::backend::renderer::element::Kind;
+use sysdeck_compositor::backend::renderer::element::memory::MemoryRenderBuffer;
+use sysdeck_compositor::backend::renderer::element::memory::MemoryRenderBufferRenderElement;
+use sysdeck_compositor::backend::renderer::element::render_elements;
+use sysdeck_compositor::backend::renderer::element::solid::SolidColorRenderElement;
+use sysdeck_compositor::backend::renderer::element::surface::{
     WaylandSurfaceRenderElement, render_elements_from_surface_tree,
 };
-use smithay::backend::renderer::{ImportAll, ImportMem};
-use smithay::desktop::{PopupManager, Window};
-use smithay::output::Output;
-use smithay::utils::{Logical, Physical, Point, Rectangle, Scale};
+use sysdeck_compositor::backend::renderer::{ImportAll, ImportMem};
+use sysdeck_compositor::desktop::{PopupManager, Window};
+use sysdeck_compositor::output::Output;
+use sysdeck_compositor::utils::{Logical, Physical, Point, Rectangle, Scale};
 use sysdeck_look::{Colors, Rgb};
 use sysdeck_wm_tree::{Placement, Scene, Title};
 
@@ -173,7 +173,7 @@ impl<R: Draws> Frame<'_, R> {
     /// A surface where it is, or scaled and centered on its area if it is shown at `fit`.
     fn surfaces_fitted(
         &mut self,
-        surface: &smithay::reexports::wayland_server::protocol::wl_surface::WlSurface,
+        surface: &sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface,
         at: Point<i32, Logical>,
         fit: Option<Fit>,
     ) {
@@ -206,7 +206,7 @@ impl<R: Draws> Frame<'_, R> {
 
     fn surfaces(
         &mut self,
-        surface: &smithay::reexports::wayland_server::protocol::wl_surface::WlSurface,
+        surface: &sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface,
         at: Point<i32, Logical>,
     ) {
         let at = self.pixels(at);

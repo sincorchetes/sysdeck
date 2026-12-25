@@ -1,10 +1,10 @@
 //! The screens that are connected, side by side from left to right in the order they came, each
 //! with the number the tree of windows knows it by.
 
-use smithay::backend::input::InputTime;
-use smithay::desktop::layer_map_for_output;
-use smithay::output::Output;
-use smithay::utils::{Logical, Point};
+use sysdeck_compositor::backend::input::InputTime;
+use sysdeck_compositor::desktop::layer_map_for_output;
+use sysdeck_compositor::output::Output;
+use sysdeck_compositor::utils::{Logical, Point};
 use sysdeck_monitors::{Placed, is_built_in, mirrors, place};
 use sysdeck_wm_tree::{Direction, OutputId, Rect, Refused, WindowId};
 

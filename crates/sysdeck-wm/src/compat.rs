@@ -4,23 +4,25 @@
 
 use std::time::Duration;
 
-use smithay::input::Seat;
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::reexports::wayland_server::{DisplayHandle, Resource};
-use smithay::utils::Serial;
-use smithay::wayland::alpha_modifier::AlphaModifierState;
-use smithay::wayland::content_type::ContentTypeState;
-use smithay::wayland::pointer_gestures::PointerGesturesState;
-use smithay::wayland::selection::primary_selection::{
+use sysdeck_compositor::input::Seat;
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use sysdeck_compositor::reexports::wayland_server::{DisplayHandle, Resource};
+use sysdeck_compositor::utils::Serial;
+use sysdeck_compositor::wayland::alpha_modifier::AlphaModifierState;
+use sysdeck_compositor::wayland::content_type::ContentTypeState;
+use sysdeck_compositor::wayland::pointer_gestures::PointerGesturesState;
+use sysdeck_compositor::wayland::selection::primary_selection::{
     PrimarySelectionHandler, PrimarySelectionState,
 };
-use smithay::wayland::shell::xdg::ToplevelSurface;
-use smithay::wayland::shell::xdg::dialog::{ToplevelDialogHint, XdgDialogHandler, XdgDialogState};
-use smithay::wayland::single_pixel_buffer::SinglePixelBufferState;
-use smithay::wayland::xdg_activation::{
+use sysdeck_compositor::wayland::shell::xdg::ToplevelSurface;
+use sysdeck_compositor::wayland::shell::xdg::dialog::{
+    ToplevelDialogHint, XdgDialogHandler, XdgDialogState,
+};
+use sysdeck_compositor::wayland::single_pixel_buffer::SinglePixelBufferState;
+use sysdeck_compositor::wayland::xdg_activation::{
     XdgActivationHandler, XdgActivationState, XdgActivationToken, XdgActivationTokenData,
 };
-use smithay::wayland::xdg_foreign::{XdgForeignHandler, XdgForeignState};
+use sysdeck_compositor::wayland::xdg_foreign::{XdgForeignHandler, XdgForeignState};
 
 use crate::client::ClientState;
 use crate::color_management::ColorManagement;

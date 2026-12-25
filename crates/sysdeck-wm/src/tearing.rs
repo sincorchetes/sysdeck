@@ -10,18 +10,18 @@
 use std::env;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use smithay::output::Output;
-use smithay::reexports::wayland_protocols::wp::tearing_control::v1::server::wp_tearing_control_manager_v1::{
+use sysdeck_compositor::output::Output;
+use sysdeck_compositor::reexports::wayland_protocols::wp::tearing_control::v1::server::wp_tearing_control_manager_v1::{
     self, WpTearingControlManagerV1,
 };
-use smithay::reexports::wayland_protocols::wp::tearing_control::v1::server::wp_tearing_control_v1::{
+use sysdeck_compositor::reexports::wayland_protocols::wp::tearing_control::v1::server::wp_tearing_control_v1::{
     self, PresentationHint, WpTearingControlV1,
 };
-use smithay::reexports::wayland_server::backend::ClientId;
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::reexports::wayland_server::{Client, DataInit, DisplayHandle, New, Resource, WEnum};
-use smithay::wayland::compositor::with_states;
-use smithay::wayland::{Dispatch2, GlobalDispatch2};
+use sysdeck_compositor::reexports::wayland_server::backend::ClientId;
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use sysdeck_compositor::reexports::wayland_server::{Client, DataInit, DisplayHandle, New, Resource, WEnum};
+use sysdeck_compositor::wayland::compositor::with_states;
+use sysdeck_compositor::wayland::{Dispatch2, GlobalDispatch2};
 
 use crate::monitors::id_of;
 use crate::state::State;

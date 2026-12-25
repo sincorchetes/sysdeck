@@ -4,20 +4,22 @@
 use std::any::Any;
 use std::rc::Rc;
 
-use smithay::backend::drm::DrmDeviceFd;
-use smithay::backend::renderer::colorspace::Conversion;
-use smithay::backend::renderer::element::memory::MemoryRenderBufferRenderElement;
-use smithay::backend::renderer::element::surface::WaylandSurfaceRenderElement;
-use smithay::backend::renderer::element::{Element, Id, Kind, RenderElement, render_elements};
-use smithay::backend::renderer::gles::{
+use sysdeck_compositor::backend::drm::DrmDeviceFd;
+use sysdeck_compositor::backend::renderer::colorspace::Conversion;
+use sysdeck_compositor::backend::renderer::element::memory::MemoryRenderBufferRenderElement;
+use sysdeck_compositor::backend::renderer::element::surface::WaylandSurfaceRenderElement;
+use sysdeck_compositor::backend::renderer::element::{
+    Element, Id, Kind, RenderElement, render_elements,
+};
+use sysdeck_compositor::backend::renderer::gles::{
     GlesFrame, GlesRenderer, GlesTexProgram, Uniform, color_transform_uniforms,
 };
-use smithay::backend::renderer::multigpu::MultiRenderer;
-use smithay::backend::renderer::multigpu::gbm::GbmGlesBackend;
-use smithay::backend::renderer::utils::{CommitCounter, DamageSet, OpaqueRegions};
-use smithay::backend::renderer::{ImportAll, ImportMem, Renderer, Texture};
-use smithay::utils::user_data::UserDataMap;
-use smithay::utils::{Buffer, Physical, Point, Rectangle, Scale, Transform};
+use sysdeck_compositor::backend::renderer::multigpu::MultiRenderer;
+use sysdeck_compositor::backend::renderer::multigpu::gbm::GbmGlesBackend;
+use sysdeck_compositor::backend::renderer::utils::{CommitCounter, DamageSet, OpaqueRegions};
+use sysdeck_compositor::backend::renderer::{ImportAll, ImportMem, Renderer, Texture};
+use sysdeck_compositor::utils::user_data::UserDataMap;
+use sysdeck_compositor::utils::{Buffer, Physical, Point, Rectangle, Scale, Transform};
 
 use crate::color_policy::Draw;
 

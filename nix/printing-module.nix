@@ -12,12 +12,22 @@ let
   # `sysdeck-printing-jobs` is in the package of the windows over the screen, which it shares.
   boxes = pkgs.callPackage ./keyring-prompt-package.nix { };
 
+  # A template has an `@` in its name, which a name in the store cannot have.
+  probeTemplate = builtins.path {
+    path = ../packaging/user + "/sysdeck-owners-printingd@.service.in";
+    name = "sysdeck-owners-printingd-template.service.in";
+  };
+
   # The user service of the session: the unit of `packaging/user/` with the folder of the programs
   # filled in.
   unit = pkgs.runCommand "sysdeck-printingd-unit" { } ''
     mkdir -p $out/lib/systemd/user
     sed 's|@BINDIR@|${tui.package}/bin|g' ${../packaging/user/sysdeck-printingd.service.in} \
       > $out/lib/systemd/user/sysdeck-printingd.service
+    # The probe that tells which program calls it, as a unit of the user manager (`sysdeck-owners`).
+    sed 's|@BINDIR@|${tui.package}/bin|g' ${probeTemplate} \
+      > $out/lib/systemd/user/sysdeck-owners-printingd@.service
+    cp ${../packaging/user/sysdeck-owners-printingd.socket} $out/lib/systemd/user/sysdeck-owners-printingd.socket
   '';
 in
 {
@@ -52,6 +62,8 @@ in
       systemd.packages = [ unit ];
       environment.systemPackages = [ boxes ];
       systemd.user.services.sysdeck-printingd.wantedBy = [ "graphical-session.target" ];
+      # A unit of a package is not enabled by itself on NixOS.
+      systemd.user.sockets.sysdeck-owners-printingd.wantedBy = [ "sockets.target" ];
     }
     (lib.mkIf cfg.discovery.enable {
       services.avahi = {

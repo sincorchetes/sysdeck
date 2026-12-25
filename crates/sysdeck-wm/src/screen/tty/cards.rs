@@ -6,10 +6,10 @@
 
 use std::iter;
 
-use smithay::backend::session::Session;
-use smithay::backend::session::libseat::LibSeatSession;
-use smithay::reexports::calloop::LoopHandle;
-use smithay::reexports::input::Libinput;
+use sysdeck_compositor::backend::session::Session;
+use sysdeck_compositor::backend::session::libseat::LibSeatSession;
+use sysdeck_compositor::reexports::calloop::LoopHandle;
+use sysdeck_compositor::reexports::input::Libinput;
 use sysdeck_monitors::Entry;
 
 use super::connectors::Anchor;

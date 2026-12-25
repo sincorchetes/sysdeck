@@ -18,18 +18,28 @@ pub const OWNERS: [&str; 4] = [
     "sysdeck-keyring-search",
 ];
 
+/// The names of the sockets of the two probes of this service (`sysdeck-owners-keyringd.socket`
+/// and `sysdeck-owners-keyringd-programs.socket`).
+const OWNERS_SERVICE: &str = "keyringd";
+const PROGRAMS_SERVICE: &str = "keyringd-programs";
+
 /// The probe that reads `/proc` for the service, outside the Landlock domain that the service
-/// puts itself in. It has to start **before** `confine`, and is not restarted if it dies.
+/// puts itself in and outside its namespace: the unit of the user manager behind the socket, or a
+/// child where there is no such unit. It has to start **before** `confine`, and is not restarted
+/// if it dies.
 pub fn start_probe() -> Arc<Probe> {
-    Arc::new(Probe::start(ROOT, &OWNERS))
+    let socket = sysdeck_owners::socket_of(OWNERS_SERVICE);
+    Arc::new(Probe::start_through(socket.as_deref(), ROOT, &OWNERS))
 }
 
 /// The probe that tells which program a process runs, for the Secret Service: a probe of its own,
 /// since it hashes whole files and may take a while, and only if the Secret Service is served.
-/// Like the other, it has to start **before** `confine`.
+/// Like the other, it is the unit behind its socket or a child, and has to start **before**
+/// `confine`.
 pub fn start_program_probe(secret_service: bool) -> Arc<Probe> {
     Arc::new(if secret_service {
-        Probe::start_for_programs()
+        let socket = sysdeck_owners::socket_of(PROGRAMS_SERVICE);
+        Probe::start_through_for_programs(socket.as_deref())
     } else {
         Probe::gone()
     })

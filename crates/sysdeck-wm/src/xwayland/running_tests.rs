@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::Instant;
 
-use smithay::reexports::calloop::EventLoop;
+use sysdeck_compositor::reexports::calloop::EventLoop;
 
 use super::tests::{BASE, compositor};
 use super::*;

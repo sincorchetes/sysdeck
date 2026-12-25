@@ -6,9 +6,9 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use smithay::reexports::calloop::generic::Generic;
-use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
-use smithay::reexports::calloop::{Interest, LoopHandle, Mode, PostAction};
+use sysdeck_compositor::reexports::calloop::generic::Generic;
+use sysdeck_compositor::reexports::calloop::timer::{TimeoutAction, Timer};
+use sysdeck_compositor::reexports::calloop::{Interest, LoopHandle, Mode, PostAction};
 use sysdeck_monitors::{
     Entry, Folders, Projection, Watch, Wish, read, step, update, wish_of, with, write,
 };

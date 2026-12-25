@@ -1,17 +1,17 @@
 //! The pointer on the bare screen, where no host draws it: the picture a client set, the shape
 //! it named from the cursor theme, or an arrow of our own where there is no theme.
 
-use smithay::backend::allocator::Fourcc;
-use smithay::backend::renderer::element::Kind;
-use smithay::backend::renderer::element::memory::{
+use sysdeck_compositor::backend::allocator::Fourcc;
+use sysdeck_compositor::backend::renderer::element::Kind;
+use sysdeck_compositor::backend::renderer::element::memory::{
     MemoryRenderBuffer, MemoryRenderBufferRenderElement,
 };
-use smithay::backend::renderer::element::surface::render_elements_from_surface_tree;
+use sysdeck_compositor::backend::renderer::element::surface::render_elements_from_surface_tree;
 
-use smithay::input::pointer::{CursorImageStatus, CursorImageSurfaceData};
-use smithay::output::Output;
-use smithay::utils::{Logical, Physical, Point, Rectangle, Transform};
-use smithay::wayland::compositor::with_states;
+use sysdeck_compositor::input::pointer::{CursorImageStatus, CursorImageSurfaceData};
+use sysdeck_compositor::output::Output;
+use sysdeck_compositor::utils::{Logical, Physical, Point, Rectangle, Transform};
+use sysdeck_compositor::wayland::compositor::with_states;
 
 use super::Draws;
 use super::elements::Element;

@@ -3,7 +3,7 @@
 use std::ffi::OsStr;
 use std::io;
 
-use smithay::reexports::calloop::EventLoop;
+use sysdeck_compositor::reexports::calloop::EventLoop;
 
 use super::policy::{HEALTHY, REST};
 use super::rest::session_display_commands;

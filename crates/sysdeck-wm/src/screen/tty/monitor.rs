@@ -3,19 +3,23 @@
 use std::error::Error;
 use std::time::Instant;
 
-use smithay::backend::allocator::gbm::GbmAllocator;
-use smithay::backend::drm::DrmDeviceFd;
-use smithay::backend::drm::compositor::PrimaryPlaneElement;
-use smithay::backend::drm::exporter::gbm::GbmFramebufferExporter;
-use smithay::backend::drm::hdr::HdrOutput;
-use smithay::backend::drm::output::{DrmOutput, DrmOutputManager, DrmOutputRenderElements};
-use smithay::backend::renderer::element::{Element, Id, RenderElement, RenderElementStates};
+use sysdeck_compositor::backend::allocator::gbm::GbmAllocator;
+use sysdeck_compositor::backend::drm::DrmDeviceFd;
+use sysdeck_compositor::backend::drm::compositor::PrimaryPlaneElement;
+use sysdeck_compositor::backend::drm::exporter::gbm::GbmFramebufferExporter;
+use sysdeck_compositor::backend::drm::hdr::HdrOutput;
+use sysdeck_compositor::backend::drm::output::{
+    DrmOutput, DrmOutputManager, DrmOutputRenderElements,
+};
+use sysdeck_compositor::backend::renderer::element::{
+    Element, Id, RenderElement, RenderElementStates,
+};
 
-use smithay::desktop::utils::OutputPresentationFeedback;
-use smithay::output::Output;
-use smithay::reexports::drm::control::{Mode, connector, crtc};
-use smithay::reexports::wayland_server::backend::GlobalId;
 use sysdeck_color::{Display, Ramp};
+use sysdeck_compositor::desktop::utils::OutputPresentationFeedback;
+use sysdeck_compositor::output::Output;
+use sysdeck_compositor::reexports::drm::control::{Mode, connector, crtc};
+use sysdeck_compositor::reexports::wayland_server::backend::GlobalId;
 
 use super::super::Shows;
 use super::super::cursor::Cursor;
