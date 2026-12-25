@@ -1,6 +1,6 @@
 //! `xdg-toplevel-drag`: a program that is dragging something with the mouse (the tab of a
 //! browser) attaches a window to the drag, and the window follows the pointer until the drag is
-//! let go, where it stays, floating. `smithay` has no such protocol, so it is written here.
+//! let go, where it stays, floating. `sysdeck_compositor` has no such protocol, so it is written here.
 //!
 //! A window that is attached does not take part in the choice of what is under the pointer
 //! (the protocol says so): that is what lets the program tell that the tab is over the strip of

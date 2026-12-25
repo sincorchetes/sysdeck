@@ -1,7 +1,7 @@
 //! Telling that nobody is at the machine (`ext-idle-notify`), so that the session can lock it,
 //! and not telling it while a window that is seen asks to be left on (`idle-inhibit`).
 //!
-//! Written here because the one of `smithay` needs the state to be the data of the event loop.
+//! Written here because the one of `sysdeck_compositor` needs the state to be the data of the event loop.
 //! Input only notes when it happened: a timer asks that when it fires.
 
 use std::time::{Duration, Instant};
