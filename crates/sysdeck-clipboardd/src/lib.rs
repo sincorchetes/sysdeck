@@ -8,6 +8,7 @@ pub mod choose;
 pub mod failure;
 pub mod history;
 pub mod label;
+pub mod lasting;
 pub mod owners;
 pub mod put;
 pub mod read;
