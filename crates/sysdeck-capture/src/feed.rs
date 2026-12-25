@@ -121,23 +121,20 @@ impl Capturer {
             .device()
             .ok_or("the compositor did not say which card draws")?;
         let buffer = Card::open(device)?.make_for(width, height, offer, self.pixels.is_some())?;
-        let params = self.dmabuf.create_params(&qh, ());
-        let (high, low) = split_modifier(buffer.modifier);
+        let params = self.seen.dmabuf.create_params(&qh)?;
         params.add(
             buffer.fd.as_fd(),
             0,
             buffer.offset,
             buffer.stride,
-            high,
-            low,
+            buffer.modifier,
         );
-        let wl_buffer = params.create_immed(
+        let (wl_buffer, params) = params.create_immed(
             i32::try_from(width)?,
             i32::try_from(height)?,
             buffer.format,
             Flags::empty(),
             &qh,
-            (),
         );
         params.destroy();
         let remote = self.pixels.clone().filter(|_| buffer.remote);
@@ -271,12 +268,6 @@ impl Drop for Feed<'_> {
         // Only fails if the connection is gone, and then there is nothing to tell.
         let _ = self.capturer.queue.flush();
     }
-}
-
-/// The two halves of a modifier, high first, as `linux-dmabuf` takes them.
-fn split_modifier(modifier: u64) -> (u32, u32) {
-    let half = |bits: u64| u32::try_from(bits).unwrap_or_default();
-    (half(modifier >> 32), half(modifier & 0xffff_ffff))
 }
 
 /// A socket that has nothing to give or no room to take yet is to be tried again, not an error.

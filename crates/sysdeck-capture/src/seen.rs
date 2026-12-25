@@ -2,20 +2,18 @@
 //! how the last frame ended. Every message is untrusted: names are cut and lists are bounded.
 
 use sysdeck_client_toolkit::delegate_image_copy_capture;
+use sysdeck_client_toolkit::dmabuf::DmabufState;
 use sysdeck_client_toolkit::image_copy_capture::ImageCopyCaptureHandler;
 use sysdeck_client_toolkit::reexports::client::globals::{GlobalList, GlobalListContents};
-use sysdeck_client_toolkit::reexports::client::protocol::wl_buffer::WlBuffer;
 use sysdeck_client_toolkit::reexports::client::protocol::wl_output::{self, WlOutput};
 use sysdeck_client_toolkit::reexports::client::protocol::wl_registry::WlRegistry;
 use sysdeck_client_toolkit::reexports::client::{
-    Connection, Dispatch, QueueHandle, WEnum, delegate_noop,
+    Connection, Dispatch, QueueHandle, WEnum,
 };
 use sysdeck_client_toolkit::reexports::protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_frame_v1::{
     ExtImageCopyCaptureFrameV1, FailureReason,
 };
 use sysdeck_client_toolkit::reexports::protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_session_v1::ExtImageCopyCaptureSessionV1;
-use sysdeck_client_toolkit::reexports::protocols::wp::linux_dmabuf::zv1::client::zwp_linux_buffer_params_v1::ZwpLinuxBufferParamsV1;
-use sysdeck_client_toolkit::reexports::protocols::wp::linux_dmabuf::zv1::client::zwp_linux_dmabuf_v1::ZwpLinuxDmabufV1;
 
 use super::Screen;
 use super::choose::{Offer, keep};
@@ -82,6 +80,8 @@ pub struct Seen {
     outputs: Vec<Known>,
     /// The windows the compositor lists, if it does.
     pub(super) windows: Windows,
+    /// What makes the buffers of the card: bound once the connection is made.
+    pub(super) dmabuf: DmabufState,
     session: Constraints,
     ended: Option<Ended>,
 }
@@ -257,9 +257,7 @@ impl Dispatch<WlOutput, usize> for Seen {
 }
 
 delegate_image_copy_capture!(Seen);
-delegate_noop!(Seen: ignore ZwpLinuxDmabufV1);
-delegate_noop!(Seen: ignore ZwpLinuxBufferParamsV1);
-delegate_noop!(Seen: ignore WlBuffer);
+mod buffers;
 
 #[cfg(test)]
 mod tests;
