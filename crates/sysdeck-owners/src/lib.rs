@@ -63,20 +63,47 @@ impl Owners for Everyone {
 /// belongs to `trusted`.
 pub fn of_process(proc: &Path, pid: u32, trusted: u32, names: &[&str]) -> Result<(), Denied> {
     let link = proc.join(pid.to_string()).join("exe");
-    let target = std::fs::read_link(&link).map_err(|_| Denied::Unknown)?;
+    let target = std::fs::read_link(&link).map_err(|error| unread(pid, "its link", &error))?;
     let shown = target.display().to_string();
     if !is_named_like_an_owner(&target, names) {
         return Err(Denied::NotOwner(shown));
     }
     // The file that runs, opened through the link, and the folder it is in.
-    let file = File::open(&link).map_err(|_| Denied::Unknown)?;
-    let file = file.metadata().map_err(|_| Denied::Unknown)?;
+    let file = File::open(&link).map_err(|error| unread(pid, "its file", &error))?;
+    let file = file
+        .metadata()
+        .map_err(|error| unread(pid, "its file", &error))?;
     let folder = target.parent().map(Path::to_owned).unwrap_or_default();
     let folder = std::fs::metadata(folder).map_err(|_| Denied::NotOwner(shown.clone()))?;
     if is_kept(file.uid(), file.mode(), trusted) && is_kept(folder.uid(), folder.mode(), trusted) {
         Ok(())
     } else {
         Err(Denied::NotOwner(shown))
+    }
+}
+
+/// A process whose file could not be read, with what failed said on stderr (where the probe is
+/// outside the sandbox of its service, that is the journal of the probe's unit).
+fn unread(pid: u32, what: &str, error: &std::io::Error) -> Denied {
+    eprintln!(
+        "sysdeck-owners: pid {pid} could not be told: {what} {}",
+        cause_of(error)
+    );
+    Denied::Unknown
+}
+
+/// Why a read of `/proc` failed, in words that tell a process that was gone (`ENOENT`, `ESRCH`)
+/// from one that a sandbox or a private memory hides (`EACCES`, `EPERM`).
+pub(crate) fn cause_of(error: &std::io::Error) -> &'static str {
+    use std::io::ErrorKind;
+    let gone = error.kind() == ErrorKind::NotFound
+        || error.raw_os_error() == Some(rustix::io::Errno::SRCH.raw_os_error());
+    if gone {
+        "is gone (ENOENT or ESRCH)"
+    } else if error.kind() == ErrorKind::PermissionDenied {
+        "is not allowed to be read (EACCES or EPERM)"
+    } else {
+        "could not be read for another reason"
     }
 }
 
@@ -100,6 +127,8 @@ pub fn reason(denied: &Denied) -> String {
     }
 }
 
+#[cfg(test)]
+mod cause_tests;
 #[cfg(test)]
 mod probe_programs_tests;
 #[cfg(test)]
