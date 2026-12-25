@@ -2,6 +2,7 @@ use sysdeck_client_toolkit::reexports::client::protocol::wl_output::{Mode, Subpi
 
 use std::os::unix::net::UnixStream;
 
+use sysdeck_client_toolkit::dmabuf::{DmabufHandler, DmabufState};
 use sysdeck_client_toolkit::reexports::client::Proxy;
 
 use super::*;
@@ -128,6 +129,14 @@ fn what_the_toolkit_hands_over_reaches_what_is_known_of_the_session_and_its_fram
     let reason = WEnum::Value(FailureReason::BufferConstraints);
     ImageCopyCaptureHandler::frame_failed(&mut seen, &frame, reason);
     assert_eq!(seen.ended(), Some(Ended::Resized));
+}
+
+#[test]
+fn the_state_of_the_buffers_the_toolkit_is_given_is_the_one_the_capturer_asks() {
+    let mut seen = Seen::default();
+    let ours: *const DmabufState = &seen.dmabuf;
+    let given: *const DmabufState = DmabufHandler::dmabuf_state(&mut seen);
+    assert!(std::ptr::eq(ours, given));
 }
 
 fn geometry(x: i32, y: i32) -> wl_output::Event {

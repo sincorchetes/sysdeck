@@ -16,12 +16,12 @@ mod windows;
 use std::error::Error;
 use std::sync::atomic::AtomicBool;
 
+use sysdeck_client_toolkit::dmabuf::DmabufState;
 use sysdeck_client_toolkit::foreign_toplevel_list::ForeignToplevelListState;
 use sysdeck_client_toolkit::image_copy_capture::ImageCopyCaptureState;
 use sysdeck_client_toolkit::reexports::client::globals::registry_queue_init;
 use sysdeck_client_toolkit::reexports::client::protocol::wl_output::WlOutput;
 use sysdeck_client_toolkit::reexports::client::{Connection, EventQueue};
-use sysdeck_client_toolkit::reexports::protocols::wp::linux_dmabuf::zv1::client::zwp_linux_dmabuf_v1::ZwpLinuxDmabufV1;
 
 pub use choose::{ABGR8888, ARGB8888, XBGR8888, XRGB8888};
 
@@ -59,7 +59,6 @@ pub struct Capturer {
     /// The list of windows, kept for as long as the capturer lives: dropping it asks the
     /// compositor to stop listing them. None if the compositor lists none.
     _toplevels: Option<ForeignToplevelListState>,
-    dmabuf: ZwpLinuxDmabufV1,
     /// Where the pixels come from for the buffers that cannot be read here, if the compositor
     /// gave a channel for them.
     pixels: Option<PixelChannel>,
@@ -80,9 +79,13 @@ impl Capturer {
         // The windows are a thing more: a compositor that does not list them still gives screens.
         let capture = ImageCopyCaptureState::bind(&globals, &qh)
             .map_err(|_| "the compositor does not let this program see the screen")?;
-        let dmabuf = globals.bind(&qh, 3..=4, ())?;
+        let dmabuf = DmabufState::new(&globals, &qh);
+        if dmabuf.version().is_none() {
+            return Err("the compositor does not give buffers of the card (linux-dmabuf)".into());
+        }
         let toplevels = ForeignToplevelListState::bind(&globals, &qh).ok();
         let mut seen = Seen::default();
+        seen.dmabuf = dmabuf;
         for (name, version) in seen::output_globals(&globals) {
             let index = seen.next_output();
             let proxy = globals
@@ -99,7 +102,6 @@ impl Capturer {
             seen,
             capture,
             _toplevels: toplevels,
-            dmabuf,
             pixels: None,
         })
     }
