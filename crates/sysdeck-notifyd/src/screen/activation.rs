@@ -1,10 +1,10 @@
 //! Letting the program of a clicked notification come forward (`xdg-activation`): the
 //! compositor gives a token for the click, and the program is handed it with the action.
 
-use smithay_client_toolkit::activation::{ActivationHandler, RequestDataExt};
-use smithay_client_toolkit::delegate_activation;
-use smithay_client_toolkit::reexports::client::protocol::{wl_seat, wl_surface};
-use smithay_client_toolkit::shell::WaylandSurface;
+use sysdeck_client_toolkit::activation::{ActivationHandler, RequestDataExt};
+use sysdeck_client_toolkit::delegate_activation;
+use sysdeck_client_toolkit::reexports::client::protocol::{wl_seat, wl_surface};
+use sysdeck_client_toolkit::shell::WaylandSurface;
 
 use super::{Place, Screen};
 use crate::bus::Outcome;

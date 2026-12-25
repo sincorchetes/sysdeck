@@ -1,7 +1,9 @@
 [workspace]
 members = ["crates/*"]
-# sysdeck-wm is a workspace of its own: it depends on a commit of smithay, and the packages that
-# are built offline must not need it (docs/design/compositor.md).
+# sysdeck-wm is a workspace of its own: it depends on a commit of sysdeck-compositor and has its
+# own lock file (docs/design/compositor.md). The clients of the session take sysdeck-client-toolkit,
+# which is a commit of a git repository too, so the builds with no network vendor it as well
+# (packaging/rpm/sysdeck.spec, nix/cargo-lock.nix).
 exclude = ["vendor", "crates/sysdeck-wm"]
 resolver = "3"
 
@@ -33,6 +35,11 @@ rustix = { version = "1.1.6", default-features = false, features = ["std", "proc
 tokio = "1.54.1"
 pulseaudio = "0.3.2"
 zbus = "6.5.0"
+# Our fork of the client-toolkit of Smithay, for the Wayland clients (AGENTS.md, "The compositor and
+# the client toolkit"). The commit moves in its own PR: the new `rev`, the lock file, the hash in
+# `nix/cargo-lock.nix` (`nix hash path --type sha256 --sri` of a clean checkout of that `rev`) and the
+# `rev` of the source in `packaging/rpm/sysdeck.spec`.
+sysdeck-client-toolkit = { git = "https://github.com/sincorchetes/sysdeck-client-toolkit", rev = "e5f948b37b7687e190a89dcfab5ba0fa8c6346f9" }
 
 sysdeck-annotate = { path = "crates/sysdeck-annotate" }
 sysdeck-audit = { path = "crates/sysdeck-audit" }

@@ -91,6 +91,11 @@ cat > .cargo/config.toml <<'EOF'
 [source.crates-io]
 replace-with = "vendored-sources"
 
+[source."git+https://github.com/sincorchetes/sysdeck-client-toolkit?rev=e5f948b37b7687e190a89dcfab5ba0fa8c6346f9"]
+git = "https://github.com/sincorchetes/sysdeck-client-toolkit"
+rev = "e5f948b37b7687e190a89dcfab5ba0fa8c6346f9"
+replace-with = "vendored-sources"
+
 [source.vendored-sources]
 directory = "vendor-crates"
 EOF

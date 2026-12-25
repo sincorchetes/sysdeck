@@ -3,8 +3,8 @@
 
 use std::error::Error;
 
-use smithay_client_toolkit::reexports::calloop::LoopHandle;
-use smithay_client_toolkit::reexports::calloop::channel::{Channel, Event, Sender};
+use sysdeck_client_toolkit::reexports::calloop::LoopHandle;
+use sysdeck_client_toolkit::reexports::calloop::channel::{Channel, Event, Sender};
 use sysdeck_core::bar_indicators::{BarIndicators, Indicator};
 use sysdeck_core::config::Store;
 use sysdeck_indicators::{

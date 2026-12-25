@@ -7,7 +7,7 @@ license.workspace = true
 [dependencies]
 sysdeck-cli.workspace = true
 # The client side of `ext-session-lock`: MIT, already in the build through winit.
-smithay-client-toolkit = "0.19.2"
+sysdeck-client-toolkit.workspace = true
 sysdeck-canvas.workspace = true
 sysdeck-look.workspace = true
 nix = { version = "0.31.4", default-features = false, features = ["user"] }

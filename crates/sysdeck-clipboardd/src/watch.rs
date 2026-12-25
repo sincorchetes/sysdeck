@@ -12,7 +12,7 @@ use std::{
     thread,
 };
 
-use smithay_client_toolkit::reexports::{
+use sysdeck_client_toolkit::reexports::{
     client::{
         Connection, Dispatch, Proxy, QueueHandle, event_created_child,
         globals::{GlobalListContents, registry_queue_init},

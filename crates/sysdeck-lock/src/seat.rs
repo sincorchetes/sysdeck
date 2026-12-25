@@ -1,10 +1,10 @@
 //! The keyboard of the lock screen.
 
-use smithay_client_toolkit::reexports::client::protocol::{wl_keyboard, wl_seat, wl_surface};
-use smithay_client_toolkit::reexports::client::{Connection, QueueHandle};
-use smithay_client_toolkit::seat::keyboard::{KeyEvent, KeyboardHandler, Keysym, Modifiers};
-use smithay_client_toolkit::seat::{Capability, SeatHandler, SeatState};
-use smithay_client_toolkit::{delegate_keyboard, delegate_seat};
+use sysdeck_client_toolkit::reexports::client::protocol::{wl_keyboard, wl_seat, wl_surface};
+use sysdeck_client_toolkit::reexports::client::{Connection, QueueHandle};
+use sysdeck_client_toolkit::seat::keyboard::{KeyEvent, KeyboardHandler, Keysym, Modifiers};
+use sysdeck_client_toolkit::seat::{Capability, SeatHandler, SeatState};
+use sysdeck_client_toolkit::{delegate_keyboard, delegate_seat};
 
 use crate::prompt::Key;
 use crate::screen::Screen;

@@ -5,14 +5,14 @@
 
 use std::error::Error;
 
-use smithay_client_toolkit::reexports::calloop::channel::Sender;
-use smithay_client_toolkit::reexports::client::protocol::{wl_output, wl_shm, wl_surface};
-use smithay_client_toolkit::seat::pointer::PointerEventKind;
-use smithay_client_toolkit::shell::WaylandSurface;
-use smithay_client_toolkit::shell::wlr_layer::{
+use sysdeck_canvas::Canvas;
+use sysdeck_client_toolkit::reexports::calloop::channel::Sender;
+use sysdeck_client_toolkit::reexports::client::protocol::{wl_output, wl_shm, wl_surface};
+use sysdeck_client_toolkit::seat::pointer::PointerEventKind;
+use sysdeck_client_toolkit::shell::WaylandSurface;
+use sysdeck_client_toolkit::shell::wlr_layer::{
     Anchor, KeyboardInteractivity, Layer, LayerSurface,
 };
-use sysdeck_canvas::Canvas;
 use sysdeck_core::bar_indicators::Indicator;
 use sysdeck_tray::Address;
 

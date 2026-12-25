@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use smithay_client_toolkit::reexports::calloop::channel::Sender;
+use sysdeck_client_toolkit::reexports::calloop::channel::Sender;
 use sysdeck_mpris::{Event, Song};
 use zbus::Connection;
 

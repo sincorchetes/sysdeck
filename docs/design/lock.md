@@ -14,7 +14,7 @@ Someone at the keyboard of an unattended session must not see its windows nor re
 - **The user is the one who runs it** (`getuid`), never one named by the environment. `SYSDECK_LOCK_PAM_SERVICE` names another service for trying it where ours is not installed; whoever can set it can as well choose which locker runs.
 - **The password** is kept in a `Secret` of `sysdeck-pam`, wiped when dropped; the process is not dumpable and writes no core file. **Limit:** the keyboard library gives each key as a string of its own, which is not wiped.
 - One mark is drawn for each character, at most 32. The words are in `crates/sysdeck-lock/locales`.
-- Dependency: `smithay-client-toolkit` (MIT), already in the build through `winit`.
+- Dependency: `sysdeck-client-toolkit` (our fork of Smithay's client-toolkit, MIT AND GPL-3.0-or-later), already in the build through `winit`.
 
 ## Locking by itself
 

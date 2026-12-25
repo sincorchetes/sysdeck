@@ -8,7 +8,7 @@ description = "The bar of sysdeck-wm: workspaces, what is playing, clock and bat
 [dependencies]
 sysdeck-cli.workspace = true
 # The client side of `layer-shell`: MIT, already in the build through winit.
-smithay-client-toolkit = "0.19.2"
+sysdeck-client-toolkit.workspace = true
 # The client side of `ext-workspace`: MIT.
 wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
 # Local time: Unlicense or MIT, already in the build.

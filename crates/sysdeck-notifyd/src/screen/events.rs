@@ -1,21 +1,21 @@
 //! What the compositor says to us.
 
-use smithay_client_toolkit::compositor::CompositorHandler;
-use smithay_client_toolkit::output::{OutputHandler, OutputState};
-use smithay_client_toolkit::reexports::client::protocol::{
+use sysdeck_client_toolkit::compositor::CompositorHandler;
+use sysdeck_client_toolkit::output::{OutputHandler, OutputState};
+use sysdeck_client_toolkit::reexports::client::protocol::{
     wl_output, wl_pointer, wl_seat, wl_surface,
 };
-use smithay_client_toolkit::reexports::client::{Connection, QueueHandle};
-use smithay_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
-use smithay_client_toolkit::seat::pointer::{
+use sysdeck_client_toolkit::reexports::client::{Connection, QueueHandle};
+use sysdeck_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
+use sysdeck_client_toolkit::seat::pointer::{
     BTN_LEFT, BTN_RIGHT, PointerEvent, PointerEventKind, PointerHandler,
 };
-use smithay_client_toolkit::seat::{Capability, SeatHandler, SeatState};
-use smithay_client_toolkit::shell::wlr_layer::{
+use sysdeck_client_toolkit::seat::{Capability, SeatHandler, SeatState};
+use sysdeck_client_toolkit::shell::wlr_layer::{
     LayerShellHandler, LayerSurface, LayerSurfaceConfigure,
 };
-use smithay_client_toolkit::shm::{Shm, ShmHandler};
-use smithay_client_toolkit::{
+use sysdeck_client_toolkit::shm::{Shm, ShmHandler};
+use sysdeck_client_toolkit::{
     delegate_compositor, delegate_layer, delegate_output, delegate_pointer, delegate_registry,
     delegate_seat, delegate_shm, registry_handlers,
 };

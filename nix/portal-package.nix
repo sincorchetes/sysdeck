@@ -18,7 +18,7 @@ rustPlatform.buildRustPackage {
       ../vendor
     ];
   };
-  cargoLock.lockFile = ../Cargo.lock;
+  cargoLock = import ./cargo-lock.nix;
   cargoBuildFlags = [ "--package" "sysdeck-portal" ];
   # `pipewire` is found with pkg-config and its bindings are made with bindgen, which needs
   # libclang: the hook gives it.

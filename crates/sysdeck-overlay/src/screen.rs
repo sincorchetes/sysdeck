@@ -3,23 +3,23 @@
 
 use std::error::Error;
 
-use smithay_client_toolkit::compositor::CompositorState;
-use smithay_client_toolkit::output::OutputState;
-use smithay_client_toolkit::reexports::calloop::EventLoop;
-use smithay_client_toolkit::reexports::calloop::channel::Event;
-use smithay_client_toolkit::reexports::calloop_wayland_source::WaylandSource;
-use smithay_client_toolkit::reexports::client::globals::registry_queue_init;
-use smithay_client_toolkit::reexports::client::protocol::wl_shm;
-use smithay_client_toolkit::reexports::client::{Connection, QueueHandle};
-use smithay_client_toolkit::registry::RegistryState;
-use smithay_client_toolkit::seat::SeatState;
-use smithay_client_toolkit::shell::WaylandSurface;
-use smithay_client_toolkit::shell::wlr_layer::{
+use sysdeck_canvas::{Writer, scale_of};
+use sysdeck_client_toolkit::compositor::CompositorState;
+use sysdeck_client_toolkit::output::OutputState;
+use sysdeck_client_toolkit::reexports::calloop::EventLoop;
+use sysdeck_client_toolkit::reexports::calloop::channel::Event;
+use sysdeck_client_toolkit::reexports::calloop_wayland_source::WaylandSource;
+use sysdeck_client_toolkit::reexports::client::globals::registry_queue_init;
+use sysdeck_client_toolkit::reexports::client::protocol::wl_shm;
+use sysdeck_client_toolkit::reexports::client::{Connection, QueueHandle};
+use sysdeck_client_toolkit::registry::RegistryState;
+use sysdeck_client_toolkit::seat::SeatState;
+use sysdeck_client_toolkit::shell::WaylandSurface;
+use sysdeck_client_toolkit::shell::wlr_layer::{
     KeyboardInteractivity, Layer, LayerShell, LayerSurface,
 };
-use smithay_client_toolkit::shm::Shm;
-use smithay_client_toolkit::shm::slot::SlotPool;
-use sysdeck_canvas::{Writer, scale_of};
+use sysdeck_client_toolkit::shm::Shm;
+use sysdeck_client_toolkit::shm::slot::SlotPool;
 
 use crate::paint::{Sheet, WIDTH};
 use crate::{Channel, Content, Key};

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::mpsc;
 
 use futures_lite::StreamExt;
-use smithay_client_toolkit::reexports::calloop::channel::{self, Channel};
+use sysdeck_client_toolkit::reexports::calloop::channel::{self, Channel};
 use sysdeck_testutil::PrivateBus;
 use zbus::{Proxy, Variant};
 

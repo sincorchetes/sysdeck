@@ -64,3 +64,5 @@ wildcards = "allow"
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+# Our fork of the client-toolkit of Smithay (AGENTS.md, "The compositor and the client toolkit").
+allow-git = ["https://github.com/sincorchetes/sysdeck-client-toolkit"]

@@ -15,7 +15,7 @@ rustPlatform.buildRustPackage {
       ../vendor
     ];
   };
-  cargoLock.lockFile = ../Cargo.lock;
+  cargoLock = import ./cargo-lock.nix;
   cargoBuildFlags = [ "--package" "sysdeck-polkit" ];
   nativeBuildInputs = [ pkg-config ];
   buildInputs = [ libxkbcommon ];

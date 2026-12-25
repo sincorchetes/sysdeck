@@ -1,20 +1,20 @@
 //! What the compositor says to the lock screen.
 
-use smithay_client_toolkit::compositor::CompositorHandler;
-use smithay_client_toolkit::output::{OutputHandler, OutputState};
-use smithay_client_toolkit::reexports::client::protocol::{wl_output, wl_surface};
-use smithay_client_toolkit::reexports::client::{Connection, QueueHandle};
-use smithay_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
-use smithay_client_toolkit::seat::SeatState;
-use smithay_client_toolkit::session_lock::{
+use sysdeck_canvas::scale_of;
+use sysdeck_client_toolkit::compositor::CompositorHandler;
+use sysdeck_client_toolkit::output::{OutputHandler, OutputState};
+use sysdeck_client_toolkit::reexports::client::protocol::{wl_output, wl_surface};
+use sysdeck_client_toolkit::reexports::client::{Connection, QueueHandle};
+use sysdeck_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
+use sysdeck_client_toolkit::seat::SeatState;
+use sysdeck_client_toolkit::session_lock::{
     SessionLock, SessionLockHandler, SessionLockSurface, SessionLockSurfaceConfigure,
 };
-use smithay_client_toolkit::shm::{Shm, ShmHandler};
-use smithay_client_toolkit::{
+use sysdeck_client_toolkit::shm::{Shm, ShmHandler};
+use sysdeck_client_toolkit::{
     delegate_compositor, delegate_output, delegate_registry, delegate_session_lock, delegate_shm,
     registry_handlers,
 };
-use sysdeck_canvas::scale_of;
 
 use super::{LARGEST, Screen};
 

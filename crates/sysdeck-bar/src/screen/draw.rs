@@ -2,9 +2,9 @@
 
 use std::error::Error;
 
-use smithay_client_toolkit::reexports::client::protocol::wl_shm;
-use smithay_client_toolkit::shell::WaylandSurface;
 use sysdeck_canvas::Canvas;
+use sysdeck_client_toolkit::reexports::client::protocol::wl_shm;
+use sysdeck_client_toolkit::shell::WaylandSurface;
 
 use super::Bar;
 use crate::picture::{Button, HEIGHT, Said};

@@ -11,7 +11,7 @@ mod screen;
 pub use paint::{Role, WIDTH};
 pub use screen::run;
 /// Where what the content is told arrives from, and the sender of it, for a thread to hold.
-pub use smithay_client_toolkit::reexports::calloop::channel::{Channel, Sender, channel};
+pub use sysdeck_client_toolkit::reexports::calloop::channel::{Channel, Sender, channel};
 
 /// What a key means to the box, and the characters it types.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

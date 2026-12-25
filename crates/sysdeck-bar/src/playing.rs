@@ -5,7 +5,7 @@
 use std::thread;
 
 use futures_lite::future::block_on;
-use smithay_client_toolkit::reexports::calloop::channel::Sender;
+use sysdeck_client_toolkit::reexports::calloop::channel::Sender;
 use sysdeck_mpris::{Event, Song, Status};
 use zbus::Connection;
 

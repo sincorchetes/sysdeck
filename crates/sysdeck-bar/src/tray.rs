@@ -2,7 +2,7 @@
 //! followed on a thread of their own, so the bar never waits for an app.
 
 use futures_lite::future::block_on;
-use smithay_client_toolkit::reexports::calloop::channel::Sender;
+use sysdeck_client_toolkit::reexports::calloop::channel::Sender;
 use sysdeck_tray::{Action, Address, Event, Item, Status};
 use zbus::Connection;
 
@@ -101,7 +101,7 @@ pub struct Words {
 
 /// What a button of the pointer asks of an item.
 pub fn action_of(button: u32) -> Option<Action> {
-    use smithay_client_toolkit::seat::pointer::{BTN_LEFT, BTN_MIDDLE, BTN_RIGHT};
+    use sysdeck_client_toolkit::seat::pointer::{BTN_LEFT, BTN_MIDDLE, BTN_RIGHT};
     match button {
         BTN_LEFT => Some(Action::Activate),
         BTN_MIDDLE => Some(Action::SecondaryActivate),

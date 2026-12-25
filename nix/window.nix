@@ -21,7 +21,7 @@ rustPlatform.buildRustPackage {
       ../data/desktop
     ];
   };
-  cargoLock.lockFile = ../Cargo.lock;
+  cargoLock = import ./cargo-lock.nix;
   cargoBuildFlags = [ "--package" "sysdeck-window" ];
   doCheck = false;
 

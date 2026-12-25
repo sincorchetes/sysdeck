@@ -5,9 +5,9 @@ use std::error::Error;
 use std::thread;
 
 use futures_lite::future::block_on;
-use smithay_client_toolkit::reexports::calloop::LoopHandle;
-use smithay_client_toolkit::reexports::calloop::channel::{self, Event};
-use smithay_client_toolkit::reexports::client::protocol::wl_output;
+use sysdeck_client_toolkit::reexports::calloop::LoopHandle;
+use sysdeck_client_toolkit::reexports::calloop::channel::{self, Event};
+use sysdeck_client_toolkit::reexports::client::protocol::wl_output;
 use sysdeck_core::bar_indicators::Indicator;
 use sysdeck_tray::{Action, Address, Entry};
 

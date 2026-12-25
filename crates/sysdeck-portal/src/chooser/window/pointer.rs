@@ -1,9 +1,9 @@
 //! The pointer over the window: the left button clicks a line of the list.
 
-use smithay_client_toolkit::delegate_pointer;
-use smithay_client_toolkit::reexports::client::protocol::wl_pointer;
-use smithay_client_toolkit::reexports::client::{Connection, QueueHandle};
-use smithay_client_toolkit::seat::pointer::{
+use sysdeck_client_toolkit::delegate_pointer;
+use sysdeck_client_toolkit::reexports::client::protocol::wl_pointer;
+use sysdeck_client_toolkit::reexports::client::{Connection, QueueHandle};
+use sysdeck_client_toolkit::seat::pointer::{
     BTN_LEFT, PointerEvent, PointerEventKind, PointerHandler,
 };
 

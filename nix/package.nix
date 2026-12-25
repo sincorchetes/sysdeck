@@ -29,7 +29,7 @@ rustPlatform.buildRustPackage {
       ../vendor
     ];
   };
-  cargoLock.lockFile = ../Cargo.lock;
+  cargoLock = import ./cargo-lock.nix;
 
   cargoBuildFlags = lib.concatMap (name: [ "--package" name ]) crates;
 
@@ -37,7 +37,7 @@ rustPlatform.buildRustPackage {
   buildNoDefaultFeatures = panels != null && builtins.elem "sysdeck" crates;
   buildFeatures = lib.optionals (panels != null) (map (name: "sysdeck/${name}") panels);
 
-  # rustables generates its netlink bindings with bindgen at build time; `sysdeck-clipboardd` (smithay-client-toolkit)
+  # rustables generates its netlink bindings with bindgen at build time; `sysdeck-clipboardd` (sysdeck-client-toolkit)
   # asks pkg-config for xkbcommon, found by building the clipboard for real.
   nativeBuildInputs = [ rustPlatform.bindgenHook pkg-config ];
 

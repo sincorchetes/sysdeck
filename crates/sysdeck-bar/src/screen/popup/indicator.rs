@@ -3,7 +3,7 @@
 
 use std::{thread, time::Duration};
 
-use smithay_client_toolkit::reexports::client::protocol::wl_output;
+use sysdeck_client_toolkit::reexports::client::protocol::wl_output;
 use sysdeck_core::bar_indicators::Indicator;
 use sysdeck_indicators::State;
 use sysdeck_tray::Entry;
