@@ -1,7 +1,8 @@
 [Unit]
 Description=sysdeck backups watch (how the system backups stand, for the user of the session)
 PartOf=graphical-session.target
-After=graphical-session.target
+After=graphical-session.target sysdeck-owners-backup-watch.socket
+Requires=sysdeck-owners-backup-watch.socket
 
 [Service]
 Type=dbus
@@ -9,17 +10,27 @@ BusName=org.sysdeck.BackupWatch1
 ExecStart=@BINDIR@/sysdeck-backup-watch
 Restart=on-failure
 RestartSec=5
+# Made by systemd, for the user alone, as `sysdeck` in $XDG_STATE_HOME (~/.local/state): the folder of
+# the file it writes, which the service also makes by itself if it is not there. It is the folder that
+# the keyring has its own in, and both make it with this mode.
+StateDirectory=sysdeck
+StateDirectoryMode=0700
 
 # It talks to the session bus (its own name and the notices) and to the system bus, and to the system
 # bus only to call `Summary` of `org.sysdeck.Backups1`, which says numbers and no name, all local
 # sockets. It writes one small file, in `$XDG_STATE_HOME/sysdeck` (when it last told each kind of
 # notice), and the service confines itself with Landlock so that it can write nowhere else.
 #
-# There is no ProtectSystem, ProtectHome, PrivateTmp, PrivateDevices, ProtectKernel* or
-# ProtectControlGroups on purpose, for the reason of sysdeck-clipboardd.service: in a user service
-# they give it a user namespace of its own, and from inside it /proc/<pid>/exe of the other
-# programs of the user cannot be read, so it could not tell the programs of sysdeck from any other,
-# which is what decides who may ask it (docs/design/backups.md, "State and alarms").
+# The file system and the kernel are closed (ProtectSystem=strict, ProtectHome=read-only, PrivateTmp,
+# PrivateDevices, ProtectKernel*, ProtectControlGroups, ProtectClock, ProtectHostname, only the
+# processes of the user in /proc); StateDirectory= keeps its own folder writable. For a user service
+# systemd gives these a user namespace of its own, from which /proc/<pid>/exe of the other programs
+# cannot be read, which is what decides who may ask it (docs/design/backups.md, "State and alarms").
+# That is why they are possible here: the probe of sysdeck-owners, which reads it, is a unit of the
+# user manager outside any namespace (sysdeck-owners-backup-watch@.service, socket-activated) that
+# this service connects to before it confines itself, and not a child that would be inside this one.
+# A packaging with no such unit has no socket, and the probe is a child as before, which only works
+# with the lines below left out.
 # No CapabilityBoundingSet= or AmbientCapabilities= here either (docs/design/packaging.md).
 NoNewPrivileges=true
 RestrictSUIDSGID=true
@@ -33,3 +44,15 @@ MemoryDenyWriteExecute=true
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @mount @debug @obsolete @raw-io @reboot @swap @cpu-emulation @clock @module
 SystemCallArchitectures=native
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid

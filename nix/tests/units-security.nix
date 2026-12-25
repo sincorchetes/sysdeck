@@ -54,7 +54,8 @@ let
   };
 
   user = {
-    "sysdeck-backup-watch" = 58;
+    "sysdeck-backup-watch" = 33;
+    "sysdeck-owners-backup-watch@" = 58;
     "sysdeck-clipboardd" = 33;
     "sysdeck-finder-scan" = 29;
     "sysdeck-keyringd" = 33;

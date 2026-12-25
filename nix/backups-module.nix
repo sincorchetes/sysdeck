@@ -166,10 +166,19 @@ let
   '';
   # The user service that follows the backups for the person of the session: the unit of
   # `packaging/user/` with the folder of the programs filled in.
+  # A template has an `@` in its name, which a name in the store cannot have.
+  watchProbeTemplate = builtins.path {
+    path = ../packaging/user + "/sysdeck-owners-backup-watch@.service.in";
+    name = "sysdeck-owners-backup-watch-template.service.in";
+  };
   watchUnit = pkgs.runCommand "sysdeck-backup-watch-unit" { } ''
     mkdir -p $out/lib/systemd/user
     sed 's|@BINDIR@|${bin}|g' ${../packaging/user/sysdeck-backup-watch.service.in} \
       > $out/lib/systemd/user/sysdeck-backup-watch.service
+    # The probe that tells which program calls it, as a unit of the user manager (`sysdeck-owners`).
+    sed 's|@BINDIR@|${bin}|g' ${watchProbeTemplate} \
+      > $out/lib/systemd/user/sysdeck-owners-backup-watch@.service
+    cp ${../packaging/user/sysdeck-owners-backup-watch.socket} $out/lib/systemd/user/sysdeck-owners-backup-watch.socket
   '';
 in
 {
@@ -545,6 +554,9 @@ in
       # of the user. Any graphical session starts it, since it needs no compositor of sysdeck.
       systemd.user.services.sysdeck-backup-watch.wantedBy =
         lib.mkIf cfg.watch.enable [ "graphical-session.target" ];
+      # A unit of a package is not enabled by itself on NixOS.
+      systemd.user.sockets.sysdeck-owners-backup-watch.wantedBy =
+        lib.mkIf cfg.watch.enable [ "sockets.target" ];
 
       # What `packaging/tmpfiles.conf` has for the backups: the journals and the locks are a folder of
       # the user of the backups, and where the snapshots are mounted is root's alone, not under it.
