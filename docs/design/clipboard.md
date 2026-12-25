@@ -23,6 +23,8 @@
 
 `sysdeck-clipboardd` binds `ext-data-control` (else `wlr-data-control`) and follows the selection of the seat with no window, as `compositor-protocols.md` lets it. Each new selection is read with a pipe, bounded as above, on a thread of its own, so a program that does not answer cannot stop the service. The **primary selection** (the one of the middle click) is **not kept**: it changes with every selection of text and would flood the history.
 
+Since 2026-12-25 the protocol itself (the manager, the device of the seat and the offers, with the types of an offer bounded at 256 of 255 bytes) is `data_control` of `sysdeck-client-toolkit`; `watch.rs` only decides what to keep, with its own stricter bounds (`choose`). It is the first protocol moved there, and it binds `wlr-data-control` only: the `ext-data-control` of the sentence above is not bound by the service today. The code of the service had no test with a compositor before the move and has none now (its five mutants in `watch.rs` are missed): it is checked on a real session.
+
 **When it stops following, it ends.** If the connection to the compositor breaks (`Broken pipe` when the session closes or the compositor restarts), the compositor takes the data device away, or the protocol is missing, `sysdeck-clipboardd` exits with a failure (status 1) instead of staying `active` with an empty history it no longer feeds (found 2026-12-25 in the journal of the pilot). `Restart=on-failure` starts it again; at the end of a session `PartOf=graphical-session.target` stops it first, and a stop by signal is not a failure. A history turned off in the settings still ends with status 0 and is not restarted.
 
 ## The configuration
