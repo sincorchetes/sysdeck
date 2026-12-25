@@ -103,7 +103,7 @@ impl Bar {
         let at = button_at(x, listed.shown().count());
         if let Some(workspace) = at.and_then(|at| listed.shown().nth(at)) {
             workspace.key.activate();
-            manager.commit();
+            manager.workspace_manager().commit();
         }
     }
 }

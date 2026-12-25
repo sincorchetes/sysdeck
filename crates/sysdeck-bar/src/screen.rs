@@ -21,9 +21,9 @@ use sysdeck_client_toolkit::shell::wlr_layer::{
 };
 use sysdeck_client_toolkit::shm::Shm;
 use sysdeck_client_toolkit::shm::slot::SlotPool;
-use wayland_protocols::ext::workspace::v1::client::ext_workspace_group_handle_v1::ExtWorkspaceGroupHandleV1;
-use wayland_protocols::ext::workspace::v1::client::ext_workspace_handle_v1::ExtWorkspaceHandleV1;
-use wayland_protocols::ext::workspace::v1::client::ext_workspace_manager_v1::ExtWorkspaceManagerV1;
+use sysdeck_client_toolkit::reexports::protocols::ext::workspace::v1::client::ext_workspace_group_handle_v1::ExtWorkspaceGroupHandleV1;
+use sysdeck_client_toolkit::reexports::protocols::ext::workspace::v1::client::ext_workspace_handle_v1::ExtWorkspaceHandleV1;
+use sysdeck_client_toolkit::workspace::WorkspaceManagerState;
 
 use crate::battery::{self, Charge};
 use crate::capturing::{self, Capture};
@@ -61,7 +61,7 @@ pub struct Bar {
     /// One for each screen.
     strips: Vec<Strip>,
     /// To ask for a workspace; `None` where the compositor lists none.
-    manager: Option<ExtWorkspaceManagerV1>,
+    manager: Option<WorkspaceManagerState>,
     pub workspaces: Groups<ExtWorkspaceHandleV1, ExtWorkspaceGroupHandleV1, wl_output::WlOutput>,
     charge: Option<Charge>,
     /// What is playing, if anything.
@@ -111,7 +111,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         layer_shell: LayerShell::bind(&globals, &handle)?,
         queue: handle.clone(),
         strips: Vec::new(),
-        manager: globals.bind(&handle, 1..=1, ()).ok(),
+        manager: WorkspaceManagerState::bind(&globals, &handle).ok(),
         workspaces: Groups::default(),
         charge: None,
         song: None,
