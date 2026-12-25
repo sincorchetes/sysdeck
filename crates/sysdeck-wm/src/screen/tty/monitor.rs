@@ -11,7 +11,9 @@ use sysdeck_compositor::backend::drm::hdr::HdrOutput;
 use sysdeck_compositor::backend::drm::output::{
     DrmOutput, DrmOutputManager, DrmOutputRenderElements,
 };
-use sysdeck_compositor::backend::renderer::element::{Id, RenderElement, RenderElementStates};
+use sysdeck_compositor::backend::renderer::element::{
+    Element, Id, RenderElement, RenderElementStates,
+};
 
 use sysdeck_color::{Display, Ramp};
 use sysdeck_compositor::desktop::utils::OutputPresentationFeedback;
@@ -22,6 +24,7 @@ use sysdeck_compositor::reexports::wayland_server::backend::GlobalId;
 use super::super::Shows;
 use super::super::cursor::Cursor;
 use super::super::dmabuf::SurfaceFeedback;
+use super::super::fate::Candidacy;
 use super::super::{Painter, background};
 use super::hdr::{self, frame_flags};
 use super::mirror::{Shown, fitted};
@@ -120,11 +123,12 @@ impl Monitor {
         started: Instant,
         elements: &[E],
     ) -> Result<Option<RenderElementStates>, Box<dyn Error>> {
+        let flags = frame_flags(self.hdr);
         let frame = self.scanout.render_frame(
             renderer,
             elements,
             background(state, &self.output),
-            frame_flags(self.hdr),
+            flags,
         )?;
         if frame.is_empty {
             return Ok(None);
@@ -152,9 +156,17 @@ impl Monitor {
             .timings
             .plane(scanned_out, frame.overlay_elements.len());
         let states = frame.states.clone();
-        let focused = state
+        let focused_id = state
             .focused_surface()
-            .and_then(|surface| states.element_render_state(Id::from_wayland_resource(&surface)));
+            .map(|surface| Id::from_wayland_resource(&surface));
+        let focused = focused_id
+            .clone()
+            .and_then(|id| states.element_render_state(id));
+        let kind = focused_id.and_then(|id| {
+            let found = elements.iter().find(|element| *element.id() == id);
+            found.map(Element::kind)
+        });
+        let candidacy = Candidacy::of(flags, kind);
         let feedback = state.feedback_for(&self.output);
         let tear = self.allow_tearing(state);
         if let Err(error) = self.scanout.queue_frame(feedback) {
@@ -168,7 +180,7 @@ impl Monitor {
             }
             return Err(error.into());
         }
-        painter.timings.handed(focused);
+        painter.timings.handed(focused, candidacy);
         Ok(Some(states))
     }
 

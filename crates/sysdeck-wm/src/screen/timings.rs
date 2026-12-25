@@ -5,10 +5,9 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-use sysdeck_compositor::backend::renderer::element::{
-    RenderElementPresentationState, RenderElementState, RenderingReason,
-};
+use sysdeck_compositor::backend::renderer::element::RenderElementState;
 
+use super::fate::{Candidacy, word_for};
 #[cfg(test)]
 use super::samples::KEPT;
 use super::samples::Samples;
@@ -29,23 +28,6 @@ pub struct Timings {
     handed: u64,
     /// What became of the window with the keyboard in each frame, and why.
     window: BTreeMap<&'static str, u64>,
-}
-
-/// What became of one element in a frame, in a word: shown by a plane with no drawing, drawn by
-/// us (and why, if the card said), not visible, or not there.
-fn word_for(state: Option<RenderElementState>) -> &'static str {
-    match state.map(|state| state.presentation_state) {
-        Some(RenderElementPresentationState::ZeroCopy) => "zero_copy",
-        Some(RenderElementPresentationState::Rendering {
-            reason: Some(RenderingReason::FormatUnsupported),
-        }) => "drawn_format_not_for_a_plane",
-        Some(RenderElementPresentationState::Rendering {
-            reason: Some(RenderingReason::ScanoutFailed),
-        }) => "drawn_plane_refused_it",
-        Some(RenderElementPresentationState::Rendering { reason: None }) => "drawn",
-        Some(RenderElementPresentationState::Skipped) => "not_visible",
-        None => "not_in_the_frame",
-    }
 }
 
 impl Timings {
@@ -74,11 +56,11 @@ impl Timings {
     }
 
     /// A frame was handed to the kernel, and this is what became of the window that has the
-    /// keyboard in it.
-    pub fn handed(&mut self, window: Option<RenderElementState>) {
+    /// keyboard in it, with what we knew of whether a plane could have taken it.
+    pub fn handed(&mut self, window: Option<RenderElementState>, candidacy: Candidacy) {
         self.first.get_or_insert_with(Instant::now);
         self.handed = self.handed.saturating_add(1);
-        let word = word_for(window);
+        let word = word_for(window, candidacy);
         let counter = self.window.entry(word).or_insert(0);
         *counter = counter.saturating_add(1);
     }
@@ -211,6 +193,8 @@ mod tests {
         );
     }
 
+    use sysdeck_compositor::backend::renderer::element::RenderElementPresentationState;
+
     fn shown(presentation_state: RenderElementPresentationState) -> Option<RenderElementState> {
         Some(RenderElementState {
             visible_area: 100,
@@ -220,37 +204,24 @@ mod tests {
     }
 
     #[test]
-    fn what_became_of_a_window_is_told_in_a_word_with_the_reason_the_card_gave() {
-        use RenderElementPresentationState::{Rendering, Skipped, ZeroCopy};
-        let reason = |reason| shown(Rendering { reason });
-        assert_eq!(word_for(shown(ZeroCopy)), "zero_copy");
-        assert_eq!(word_for(reason(None)), "drawn");
-        assert_eq!(
-            word_for(reason(Some(RenderingReason::FormatUnsupported))),
-            "drawn_format_not_for_a_plane"
-        );
-        assert_eq!(
-            word_for(reason(Some(RenderingReason::ScanoutFailed))),
-            "drawn_plane_refused_it"
-        );
-        assert_eq!(word_for(shown(Skipped)), "not_visible");
-        assert_eq!(word_for(None), "not_in_the_frame");
-    }
-
-    #[test]
     fn the_frames_handed_are_counted_with_what_became_of_the_window_in_each() {
         let mut timings = Timings::default();
         assert_eq!(
             timings.handed_summary(),
             "handed 0 in 1 ms = 0.0 per s; focused window: none"
         );
-        timings.handed(shown(RenderElementPresentationState::ZeroCopy));
-        timings.handed(shown(RenderElementPresentationState::ZeroCopy));
-        timings.handed(None);
+        let on_a_plane = shown(RenderElementPresentationState::ZeroCopy);
+        let drawn = shown(RenderElementPresentationState::Rendering { reason: None });
+        timings.handed(on_a_plane, Candidacy::Marked);
+        timings.handed(on_a_plane, Candidacy::Marked);
+        timings.handed(None, Candidacy::Marked);
+        timings.handed(drawn, Candidacy::NotMarked);
         let summary = timings.handed_summary();
-        assert!(summary.starts_with("handed 3 in "), "{summary}");
+        assert!(summary.starts_with("handed 4 in "), "{summary}");
         assert!(
-            summary.ends_with("focused window: not_in_the_frame 1, zero_copy 2"),
+            summary.ends_with(
+                "focused window: drawn_not_marked_for_a_plane 1, not_in_the_frame 1, zero_copy 2"
+            ),
             "{summary}"
         );
     }
@@ -259,7 +230,7 @@ mod tests {
     fn the_time_running_counts_from_the_first_frame_handed() {
         let mut timings = Timings::default();
         assert_eq!(timings.running_ms(), 0);
-        timings.handed(None);
+        timings.handed(None, Candidacy::Marked);
         std::thread::sleep(Duration::from_millis(5));
         assert!(timings.running_ms() >= 5, "{}", timings.running_ms());
     }

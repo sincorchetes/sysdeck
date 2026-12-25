@@ -44,6 +44,7 @@ mod converted;
 mod cursor;
 mod dmabuf;
 mod elements;
+mod fate;
 mod fitted;
 mod latency;
 mod nested;
