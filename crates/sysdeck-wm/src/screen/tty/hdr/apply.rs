@@ -2,8 +2,8 @@
 //! against what an output answers (`Hdr10Output`), so that the order of the calls and what is undone
 //! when one fails are tried with no card.
 
-use smithay::backend::allocator::Fourcc;
-use smithay::backend::drm::hdr::HdrOutput;
+use sysdeck_compositor::backend::allocator::Fourcc;
+use sysdeck_compositor::backend::drm::hdr::HdrOutput;
 
 use super::state::{Event, State, Why, step};
 use super::ten_bit;

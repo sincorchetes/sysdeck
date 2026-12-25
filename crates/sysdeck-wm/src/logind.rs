@@ -11,8 +11,8 @@ use std::thread;
 
 use futures_lite::StreamExt;
 use futures_lite::future::block_on;
-use smithay::reexports::calloop::LoopHandle;
-use smithay::reexports::calloop::channel::{self, Sender};
+use sysdeck_compositor::reexports::calloop::LoopHandle;
+use sysdeck_compositor::reexports::calloop::channel::{self, Sender};
 
 use zbus::{Connection, OwnedObjectPath, Proxy};
 

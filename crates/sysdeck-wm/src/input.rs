@@ -1,13 +1,13 @@
 //! What the host window sends: keys are shortcuts or go to the focused client, and the pointer
 //! goes to what is under it.
 
-use smithay::backend::input::{
+use sysdeck_compositor::backend::input::{
     AbsolutePositionEvent, Axis, ButtonState, Event, InputBackend, InputEvent, InputTime, KeyState,
     KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent, PointerMotionEvent,
 };
-use smithay::input::keyboard::{FilterResult, Keycode};
-use smithay::input::pointer::{AxisFrame, ButtonEvent, MotionEvent};
-use smithay::utils::{Logical, Point, Rectangle, SERIAL_COUNTER};
+use sysdeck_compositor::input::keyboard::{FilterResult, Keycode};
+use sysdeck_compositor::input::pointer::{AxisFrame, ButtonEvent, MotionEvent};
+use sysdeck_compositor::utils::{Logical, Point, Rectangle, SERIAL_COUNTER};
 
 use crate::floating::DragKind;
 use crate::keys::{self, Action};

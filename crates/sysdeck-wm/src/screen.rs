@@ -6,20 +6,20 @@ use std::env;
 use std::error::Error;
 use std::time::{Duration, Instant};
 
-use smithay::backend::renderer::element::utils::select_dmabuf_feedback;
-use smithay::backend::renderer::element::{
+use sysdeck_compositor::backend::renderer::element::utils::select_dmabuf_feedback;
+use sysdeck_compositor::backend::renderer::element::{
     RenderElementStates, default_primary_scanout_output_compare,
 };
 
-use smithay::backend::allocator::dmabuf::Dmabuf;
-use smithay::backend::renderer::{Bind, ImportAll, ImportMem, Renderer};
-use smithay::desktop::utils::{
+use sysdeck_compositor::backend::allocator::dmabuf::Dmabuf;
+use sysdeck_compositor::backend::renderer::{Bind, ImportAll, ImportMem, Renderer};
+use sysdeck_compositor::desktop::utils::{
     send_frames_surface_tree, surface_primary_scanout_output,
     update_surface_primary_scanout_output, with_surfaces_surface_tree,
 };
-use smithay::output::Output;
-use smithay::reexports::calloop::LoopHandle;
-use smithay::utils::{Clock, Monotonic};
+use sysdeck_compositor::output::Output;
+use sysdeck_compositor::reexports::calloop::LoopHandle;
+use sysdeck_compositor::utils::{Clock, Monotonic};
 use sysdeck_look::Rgb;
 
 use crate::app::App;

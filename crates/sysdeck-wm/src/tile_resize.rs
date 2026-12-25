@@ -2,7 +2,7 @@
 //! pointer (the main modifier and the right button, as in i3 and sway). What the tree does with
 //! the space is in `sysdeck-wm-tree`; this only says how much and which edge.
 
-use smithay::utils::{Logical, Point};
+use sysdeck_compositor::utils::{Logical, Point};
 use sysdeck_wm_tree::{Direction, WindowId};
 
 use crate::floating::{Drag, DragKind};

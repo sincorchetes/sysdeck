@@ -16,10 +16,12 @@ use std::process::Child;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use smithay::reexports::calloop::channel::{self, Event, Sender};
-use smithay::reexports::calloop::generic::Generic;
-use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
-use smithay::reexports::calloop::{Interest, LoopHandle, Mode, PostAction, RegistrationToken};
+use sysdeck_compositor::reexports::calloop::channel::{self, Event, Sender};
+use sysdeck_compositor::reexports::calloop::generic::Generic;
+use sysdeck_compositor::reexports::calloop::timer::{TimeoutAction, Timer};
+use sysdeck_compositor::reexports::calloop::{
+    Interest, LoopHandle, Mode, PostAction, RegistrationToken,
+};
 
 use crate::app::App;
 use crate::state::State;

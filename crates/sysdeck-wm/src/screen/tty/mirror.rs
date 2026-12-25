@@ -1,12 +1,12 @@
 //! A screen that mirrors another shows its picture scaled to fit and centered, with bars where
 //! the shapes differ (`crate::fitting`).
 
-use smithay::backend::renderer::element::render_elements;
-use smithay::backend::renderer::element::utils::{
+use sysdeck_compositor::backend::renderer::element::render_elements;
+use sysdeck_compositor::backend::renderer::element::utils::{
     Relocate, RelocateRenderElement, RescaleRenderElement,
 };
-use smithay::backend::renderer::{ImportAll, ImportMem};
-use smithay::utils::{Physical, Point};
+use sysdeck_compositor::backend::renderer::{ImportAll, ImportMem};
+use sysdeck_compositor::utils::{Physical, Point};
 
 use super::super::Draws;
 use super::super::converted::ColorDraws;

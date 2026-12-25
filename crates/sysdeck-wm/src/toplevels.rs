@@ -5,15 +5,15 @@
 
 use std::collections::HashMap;
 
-use smithay::reexports::wayland_server::DisplayHandle;
-use smithay::wayland::compositor::with_states;
-use smithay::wayland::foreign_toplevel_list::{
+use sysdeck_compositor::reexports::wayland_server::DisplayHandle;
+use sysdeck_compositor::wayland::compositor::with_states;
+use sysdeck_compositor::wayland::foreign_toplevel_list::{
     ForeignToplevelHandle, ForeignToplevelListHandler, ForeignToplevelListState,
 };
-use smithay::wayland::image_capture_source::{
+use sysdeck_compositor::wayland::image_capture_source::{
     ImageCaptureSource, ToplevelCaptureSourceHandler, ToplevelCaptureSourceState,
 };
-use smithay::wayland::shell::xdg::{ToplevelSurface, XdgToplevelSurfaceData};
+use sysdeck_compositor::wayland::shell::xdg::{ToplevelSurface, XdgToplevelSurfaceData};
 use sysdeck_monitors::Folders;
 use sysdeck_monitors::record::{self, Window};
 use sysdeck_wm_tree::WindowId;

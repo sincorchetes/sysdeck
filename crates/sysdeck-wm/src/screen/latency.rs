@@ -9,8 +9,8 @@
 
 use std::time::Duration;
 
-use smithay::backend::drm::{DrmEventMetadata, DrmEventTime};
-use smithay::utils::{Clock, Monotonic};
+use sysdeck_compositor::backend::drm::{DrmEventMetadata, DrmEventTime};
+use sysdeck_compositor::utils::{Clock, Monotonic};
 
 use super::samples::Samples;
 

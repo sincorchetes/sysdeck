@@ -7,18 +7,18 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use smithay::backend::input::InputTime;
-use smithay::input::Seat;
-use smithay::input::dnd::{DndFocus, Source};
-use smithay::input::pointer::{
+use sysdeck_compositor::backend::input::InputTime;
+use sysdeck_compositor::input::Seat;
+use sysdeck_compositor::input::dnd::{DndFocus, Source};
+use sysdeck_compositor::input::pointer::{
     AxisFrame, ButtonEvent, GestureHoldBeginEvent, GestureHoldEndEvent, GesturePinchBeginEvent,
     GesturePinchEndEvent, GesturePinchUpdateEvent, GestureSwipeBeginEvent, GestureSwipeEndEvent,
     GestureSwipeUpdateEvent, MotionEvent, PointerTarget, RelativeMotionEvent,
 };
-use smithay::reexports::wayland_server::DisplayHandle;
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::utils::{IsAlive, Logical, Point, Serial};
-use smithay::wayland::seat::WaylandFocus;
+use sysdeck_compositor::reexports::wayland_server::DisplayHandle;
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use sysdeck_compositor::utils::{IsAlive, Logical, Point, Serial};
+use sysdeck_compositor::wayland::seat::WaylandFocus;
 
 use crate::state::State;
 

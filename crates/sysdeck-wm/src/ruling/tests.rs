@@ -2,8 +2,8 @@
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use smithay::reexports::calloop::EventLoop;
-use smithay::reexports::wayland_server::Display;
+use sysdeck_compositor::reexports::calloop::EventLoop;
+use sysdeck_compositor::reexports::wayland_server::Display;
 use sysdeck_wm_tree::WorkspaceNumber;
 
 use super::*;

@@ -1,7 +1,7 @@
 //! What a monitor that is driven says of itself to the programs: its `wl_output`.
 
-use smithay::output::{Mode as OutputMode, Output, PhysicalProperties, Scale, Subpixel};
-use smithay::utils::Transform;
+use sysdeck_compositor::output::{Mode as OutputMode, Output, PhysicalProperties, Scale, Subpixel};
+use sysdeck_compositor::utils::Transform;
 
 use super::connectors::Plugged;
 use crate::color_management::describe_screen;

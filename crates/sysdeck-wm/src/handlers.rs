@@ -1,29 +1,29 @@
 //! What the protocols ask of the compositor.
 
-use smithay::backend::renderer::utils::on_commit_buffer_handler;
-use smithay::desktop::{PopupKind, find_popup_root_surface};
-use smithay::input::pointer::CursorImageStatus;
-use smithay::input::{Seat, SeatHandler, SeatState};
-use smithay::reexports::wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode;
-use smithay::reexports::wayland_server::protocol::{
+use sysdeck_compositor::backend::renderer::utils::on_commit_buffer_handler;
+use sysdeck_compositor::desktop::{PopupKind, find_popup_root_surface};
+use sysdeck_compositor::input::pointer::CursorImageStatus;
+use sysdeck_compositor::input::{Seat, SeatHandler, SeatState};
+use sysdeck_compositor::reexports::wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode;
+use sysdeck_compositor::reexports::wayland_server::protocol::{
     wl_buffer, wl_output::WlOutput, wl_seat, wl_shm_pool::WlShmPool, wl_surface::WlSurface,
 };
-use smithay::reexports::wayland_server::{Client, Resource};
-use smithay::utils::Serial;
-use smithay::wayland::buffer::BufferHandler;
-use smithay::wayland::compositor::{
+use sysdeck_compositor::reexports::wayland_server::{Client, Resource};
+use sysdeck_compositor::utils::Serial;
+use sysdeck_compositor::wayland::buffer::BufferHandler;
+use sysdeck_compositor::wayland::compositor::{
     CompositorClientState, CompositorHandler, CompositorState, add_pre_commit_hook, get_parent,
     is_sync_subsurface,
 };
-use smithay::wayland::output::OutputHandler;
-use smithay::wayland::selection::data_device::set_data_device_focus;
-use smithay::wayland::selection::primary_selection::set_primary_focus;
-use smithay::wayland::shell::xdg::decoration::XdgDecorationHandler;
-use smithay::wayland::shell::xdg::{
+use sysdeck_compositor::wayland::output::OutputHandler;
+use sysdeck_compositor::wayland::selection::data_device::set_data_device_focus;
+use sysdeck_compositor::wayland::selection::primary_selection::set_primary_focus;
+use sysdeck_compositor::wayland::shell::xdg::decoration::XdgDecorationHandler;
+use sysdeck_compositor::wayland::shell::xdg::{
     PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
 };
-use smithay::wayland::dmabuf::get_dmabuf;
-use smithay::wayland::shm::{ShmBufferUserData, ShmHandler, ShmState};
+use sysdeck_compositor::wayland::dmabuf::get_dmabuf;
+use sysdeck_compositor::wayland::shm::{ShmBufferUserData, ShmHandler, ShmState};
 
 use crate::budget::Thing;
 use crate::client::ClientState;
@@ -228,4 +228,4 @@ impl SeatHandler for State {
 
 impl OutputHandler for State {}
 
-smithay::delegate_dispatch2!(State);
+sysdeck_compositor::delegate_dispatch2!(State);

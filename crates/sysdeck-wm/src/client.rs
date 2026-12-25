@@ -2,8 +2,10 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use smithay::reexports::wayland_server::backend::{ClientData, ClientId, DisconnectReason};
-use smithay::wayland::compositor::CompositorClientState;
+use sysdeck_compositor::reexports::wayland_server::backend::{
+    ClientData, ClientId, DisconnectReason,
+};
+use sysdeck_compositor::wayland::compositor::CompositorClientState;
 
 use crate::budget::Budget;
 

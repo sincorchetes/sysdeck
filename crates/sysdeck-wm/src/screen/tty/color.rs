@@ -4,11 +4,11 @@
 
 use std::time::Duration;
 
-use smithay::backend::drm::DrmDevice;
-use smithay::reexports::calloop::LoopHandle;
-use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
-use smithay::reexports::drm::control::{Device as ControlDevice, crtc};
 use sysdeck_color::{Ramp, after_matrix, minute_of_day};
+use sysdeck_compositor::backend::drm::DrmDevice;
+use sysdeck_compositor::reexports::calloop::LoopHandle;
+use sysdeck_compositor::reexports::calloop::timer::{TimeoutAction, Timer};
+use sysdeck_compositor::reexports::drm::control::{Device as ControlDevice, crtc};
 
 use super::Tty;
 use crate::app::App;

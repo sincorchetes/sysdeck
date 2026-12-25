@@ -5,15 +5,15 @@
 //! keyboard. **A program that does not ask for tablets gets nothing from the pen**: it is not
 //! made into a mouse.
 
-use smithay::backend::input::{
+use sysdeck_compositor::backend::input::{
     Device, DeviceCapability, Event, InputBackend, ProximityState, TabletToolButtonEvent,
     TabletToolEvent, TabletToolProximityEvent, TabletToolTipEvent, TabletToolTipState,
 };
-use smithay::input::tablet::tool::{
+use sysdeck_compositor::input::tablet::tool::{
     AxisFrame, ButtonEvent, DownEvent, MotionEvent, ProximityInEvent, ProximityOutEvent, UpEvent,
 };
-use smithay::input::tablet::{TabletDescriptor, TabletSeatTrait};
-use smithay::utils::SERIAL_COUNTER;
+use sysdeck_compositor::input::tablet::{TabletDescriptor, TabletSeatTrait};
+use sysdeck_compositor::utils::SERIAL_COUNTER;
 
 use crate::state::State;
 
@@ -94,7 +94,7 @@ impl State {
     fn tool_at<B: InputBackend>(
         &self,
         event: &impl TabletToolEvent<B>,
-    ) -> Option<smithay::utils::Point<f64, smithay::utils::Logical>> {
+    ) -> Option<sysdeck_compositor::utils::Point<f64, sysdeck_compositor::utils::Logical>> {
         let is_screen = self.panels.screen_of(&event.device().id()).is_some();
         self.touched::<B>(event, is_screen)
     }

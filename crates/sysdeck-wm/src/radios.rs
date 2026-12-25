@@ -4,7 +4,7 @@
 //! they open nothing, and a laptop in a bag is where the radio has to be turned off. A binding of
 //! `wm.conf` wins over them, and `unbind` turns them off.
 
-use smithay::input::keyboard::Keysym;
+use sysdeck_compositor::input::keyboard::Keysym;
 
 /// The word `sysdeck --radio` takes for the key, if it is one of the radios.
 pub fn word_of(key: Keysym) -> Option<&'static str> {

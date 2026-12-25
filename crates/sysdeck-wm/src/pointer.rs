@@ -2,21 +2,21 @@
 //! where it is or inside their window (`pointer-constraints`). Only for the window under the
 //! pointer, so moving to another window or workspace gives the pointer back.
 
-use smithay::backend::input::InputTime;
-use smithay::input::pointer::{PointerHandle, RelativeMotionEvent};
-use smithay::input::tablet::TabletSeatHandler;
-use smithay::reexports::wayland_server::DisplayHandle;
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::utils::{Logical, Point};
-use smithay::wayland::cursor_shape::CursorShapeManagerState;
-use smithay::wayland::fifo::FifoManagerState;
-use smithay::wayland::fractional_scale::FractionalScaleManagerState;
-use smithay::wayland::pointer_constraints::{
+use sysdeck_compositor::backend::input::InputTime;
+use sysdeck_compositor::input::pointer::{PointerHandle, RelativeMotionEvent};
+use sysdeck_compositor::input::tablet::TabletSeatHandler;
+use sysdeck_compositor::reexports::wayland_server::DisplayHandle;
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use sysdeck_compositor::utils::{Logical, Point};
+use sysdeck_compositor::wayland::cursor_shape::CursorShapeManagerState;
+use sysdeck_compositor::wayland::fifo::FifoManagerState;
+use sysdeck_compositor::wayland::fractional_scale::FractionalScaleManagerState;
+use sysdeck_compositor::wayland::pointer_constraints::{
     PointerConstraint, PointerConstraintsHandler, PointerConstraintsState, with_pointer_constraint,
 };
-use smithay::wayland::relative_pointer::RelativePointerManagerState;
-use smithay::wayland::tablet_manager::TabletManagerState;
-use smithay::wayland::viewporter::ViewporterState;
+use sysdeck_compositor::wayland::relative_pointer::RelativePointerManagerState;
+use sysdeck_compositor::wayland::tablet_manager::TabletManagerState;
+use sysdeck_compositor::wayland::viewporter::ViewporterState;
 
 use crate::state::State;
 

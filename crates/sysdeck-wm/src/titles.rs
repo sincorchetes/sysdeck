@@ -4,11 +4,11 @@
 use std::collections::HashMap;
 
 use cosmic_text::{Attrs, Buffer, Color, Family, FontSystem, Metrics, Shaping, SwashCache, Wrap};
-use smithay::backend::allocator::Fourcc;
-use smithay::backend::renderer::element::memory::MemoryRenderBuffer;
-use smithay::utils::Transform;
-use smithay::wayland::compositor::with_states;
-use smithay::wayland::shell::xdg::XdgToplevelSurfaceData;
+use sysdeck_compositor::backend::allocator::Fourcc;
+use sysdeck_compositor::backend::renderer::element::memory::MemoryRenderBuffer;
+use sysdeck_compositor::utils::Transform;
+use sysdeck_compositor::wayland::compositor::with_states;
+use sysdeck_compositor::wayland::shell::xdg::XdgToplevelSurfaceData;
 use sysdeck_look::{Colors, Rgb};
 use sysdeck_wm_tree::{Title, WindowId};
 

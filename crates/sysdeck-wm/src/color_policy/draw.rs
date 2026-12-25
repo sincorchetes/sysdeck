@@ -3,11 +3,11 @@
 //! Colors are never made wrong to be made different: whatever is not sure to be right is drawn `AsIs`,
 //! which is what the compositor always did and keeps the surface eligible for direct scanout.
 
-use smithay::backend::renderer::colorspace::{ColorSpace, Conversion, Transfer};
-use smithay::reexports::wayland_protocols::wp::color_management::v1::server::wp_color_manager_v1::{
+use sysdeck_compositor::backend::renderer::colorspace::{ColorSpace, Conversion, Transfer};
+use sysdeck_compositor::reexports::wayland_protocols::wp::color_management::v1::server::wp_color_manager_v1::{
     Primaries, TransferFunction,
 };
-use smithay::wayland::color_management::ImageDescription;
+use sysdeck_compositor::wayland::color_management::ImageDescription;
 
 use super::Mode;
 

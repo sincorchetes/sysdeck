@@ -7,8 +7,8 @@ use std::ops::RangeInclusive;
 use std::process::Command;
 use std::time::Duration;
 
-use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
-use smithay::reexports::calloop::{LoopHandle, RegistrationToken};
+use sysdeck_compositor::reexports::calloop::timer::{TimeoutAction, Timer};
+use sysdeck_compositor::reexports::calloop::{LoopHandle, RegistrationToken};
 
 use super::policy::REST;
 use super::{DISPLAYS, is_free};

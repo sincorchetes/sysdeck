@@ -3,16 +3,16 @@
 //! it. A commit is held until the first is reached; smithay signals the second when the
 //! buffer is replaced.
 
-use smithay::reexports::calloop::{LoopHandle, RegistrationToken};
-use smithay::reexports::wayland_server::backend::protocol::ProtocolError;
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::reexports::wayland_server::{Client, DisplayHandle, Resource};
-use smithay::wayland::compositor::{CompositorHandler, add_blocker, with_states};
-use smithay::wayland::drm_syncobj::{
+use sysdeck_compositor::reexports::calloop::{LoopHandle, RegistrationToken};
+use sysdeck_compositor::reexports::wayland_server::backend::protocol::ProtocolError;
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use sysdeck_compositor::reexports::wayland_server::{Client, DisplayHandle, Resource};
+use sysdeck_compositor::wayland::compositor::{CompositorHandler, add_blocker, with_states};
+use sysdeck_compositor::wayland::drm_syncobj::{
     DrmSyncPoint, DrmSyncobjCachedState, DrmSyncobjHandler, DrmSyncobjState,
 };
 
-use smithay::reexports::wayland_protocols::wp::linux_drm_syncobj::v1::server::wp_linux_drm_syncobj_timeline_v1::WpLinuxDrmSyncobjTimelineV1;
+use sysdeck_compositor::reexports::wayland_protocols::wp::linux_drm_syncobj::v1::server::wp_linux_drm_syncobj_timeline_v1::WpLinuxDrmSyncobjTimelineV1;
 
 use crate::app::App;
 use crate::budget::Thing;

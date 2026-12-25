@@ -10,15 +10,17 @@
 
 use std::env;
 
-use smithay::backend::input::{Event, InputEvent, KeyboardKeyEvent};
-use smithay::desktop::PopupKind;
-use smithay::input::keyboard::FilterResult;
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::reexports::wayland_server::{Client, DisplayHandle};
-use smithay::utils::{Logical, Rectangle, SERIAL_COUNTER};
-use smithay::wayland::input_method::{InputMethodHandler, InputMethodManagerState, PopupSurface};
-use smithay::wayland::text_input::{TextInputActivation, TextInputManagerState};
-use smithay::wayland::virtual_keyboard::{
+use sysdeck_compositor::backend::input::{Event, InputEvent, KeyboardKeyEvent};
+use sysdeck_compositor::desktop::PopupKind;
+use sysdeck_compositor::input::keyboard::FilterResult;
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use sysdeck_compositor::reexports::wayland_server::{Client, DisplayHandle};
+use sysdeck_compositor::utils::{Logical, Rectangle, SERIAL_COUNTER};
+use sysdeck_compositor::wayland::input_method::{
+    InputMethodHandler, InputMethodManagerState, PopupSurface,
+};
+use sysdeck_compositor::wayland::text_input::{TextInputActivation, TextInputManagerState};
+use sysdeck_compositor::wayland::virtual_keyboard::{
     VirtualKeyboardBackend, VirtualKeyboardHandler, VirtualKeyboardManagerState,
     VirtualKeyboardSpecialEvent,
 };
@@ -84,8 +86,10 @@ impl InputMethodHandler for State {
 
     fn dismiss_popup(&mut self, surface: PopupSurface) {
         if let Some(parent) = surface.get_parent().map(|parent| parent.surface.clone()) {
-            let _ =
-                smithay::desktop::PopupManager::dismiss_popup(&parent, &PopupKind::from(surface));
+            let _ = sysdeck_compositor::desktop::PopupManager::dismiss_popup(
+                &parent,
+                &PopupKind::from(surface),
+            );
         }
         self.needs_redraw = true;
     }

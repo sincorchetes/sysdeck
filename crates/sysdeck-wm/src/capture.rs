@@ -9,17 +9,17 @@ use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use smithay::backend::allocator::{Fourcc, Modifier};
-use smithay::backend::drm::DrmNode;
-use smithay::backend::renderer::gles::GlesRenderer;
-use smithay::output::{Output, WeakOutput};
-use smithay::reexports::wayland_server::{Client, DisplayHandle};
-use smithay::utils::{Buffer, Size};
-use smithay::wayland::image_capture_source::{
+use sysdeck_compositor::backend::allocator::{Fourcc, Modifier};
+use sysdeck_compositor::backend::drm::DrmNode;
+use sysdeck_compositor::backend::renderer::gles::GlesRenderer;
+use sysdeck_compositor::output::{Output, WeakOutput};
+use sysdeck_compositor::reexports::wayland_server::{Client, DisplayHandle};
+use sysdeck_compositor::utils::{Buffer, Size};
+use sysdeck_compositor::wayland::image_capture_source::{
     ImageCaptureSource, ImageCaptureSourceHandler, OutputCaptureSourceHandler,
     OutputCaptureSourceState,
 };
-use smithay::wayland::image_copy_capture::{
+use sysdeck_compositor::wayland::image_copy_capture::{
     BufferConstraints, CaptureFailureReason, DmabufConstraints, Frame, ImageCopyCaptureHandler,
     ImageCopyCaptureState, Session, SessionRef,
 };
@@ -121,7 +121,7 @@ impl Capture {
 
 /// Whether a client may see the screen: the portal and the recorder, unless the policy of the
 /// administrator says that nothing does.
-pub fn may_see(client: &smithay::reexports::wayland_server::Client) -> bool {
+pub fn may_see(client: &sysdeck_compositor::reexports::wayland_server::Client) -> bool {
     crate::policy::current().screen_capture
         && client
             .get_data::<ClientState>()

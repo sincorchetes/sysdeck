@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
-use smithay::wayland::color_management::ImageDescription;
+use sysdeck_compositor::wayland::color_management::ImageDescription;
 use sysdeck_look::Rgb;
 
 use super::{backdrop, solid};

@@ -47,7 +47,7 @@ Cargo workspace, one responsibility per crate (`sysdeckd` is created with its fi
 
 ## Smithay
 
-- `sysdeck-wm` stands on **`sysdeck-compositor`**, our fork of `smithay` (`github.com/sincorchetes/sysdeck-compositor`, the user's). Its rules (what goes in it, how it is protected, its license and workflow) are in **its own `AGENTS.md`**, not here. The package is named `sysdeck-compositor` and its library is still named `smithay`, so the code says `use smithay::…`.
+- `sysdeck-wm` stands on **`sysdeck-compositor`**, our fork of `smithay` (`github.com/sincorchetes/sysdeck-compositor`, the user's). Its rules (what goes in it, how it is protected, its license and workflow) are in **its own `AGENTS.md`**, not here. The package is named `sysdeck-compositor` and so is its library (`sysdeck_compositor`, since version 0.2.0 of 2026-12-25), so the code says `use sysdeck_compositor::…` and `Cargo.toml` names the dependency the same way.
 - Whatever depends on `smithay` and stands in our way is added in the fork, not worked around in `sysdeck-wm`: the **mechanism** goes there, the **policy** (what to answer, what to show, how the windows are arranged) stays in `sysdeck-wm`.
 - The pin is `rev` in `crates/sysdeck-wm/Cargo.toml` and `outputHashes` in `nix/wm-package.nix`. It only moves to a commit of the fork's `main` that the user pushed, in its own PR here: the new `rev`, the regenerated `Cargo.lock`, and the hash of a clean checkout of that `rev` (`nix hash path --type sha256 --sri`). What the fork has now: `docs/design/compositor.md`, "Tearing".
 

@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use smithay::input::keyboard::{Keysym, ModifiersState};
+use sysdeck_compositor::input::keyboard::{Keysym, ModifiersState};
 use sysdeck_monitors::Folders;
 
 use crate::keys::Action;

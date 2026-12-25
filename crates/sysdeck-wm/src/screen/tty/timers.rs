@@ -3,8 +3,8 @@
 
 use std::time::Duration;
 
-use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
-use smithay::reexports::drm::control::connector;
+use sysdeck_compositor::reexports::calloop::timer::{TimeoutAction, Timer};
+use sysdeck_compositor::reexports::drm::control::connector;
 
 use super::{Tty, ask_for_frames};
 

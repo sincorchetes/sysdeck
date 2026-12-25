@@ -2,7 +2,7 @@
 //! Moved from a screen to another, a game keeps the size it chose; it is scaled and centered so
 //! that it fills the screen without being deformed (`fitting.rs`).
 
-use smithay::desktop::Window;
+use sysdeck_compositor::desktop::Window;
 use sysdeck_wm_tree::{Placement, WindowId};
 
 use crate::fitting::Fit;

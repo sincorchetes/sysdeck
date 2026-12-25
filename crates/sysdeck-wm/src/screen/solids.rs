@@ -1,9 +1,11 @@
 //! The rectangles of one color: frames and backdrops. Their buffers are kept from one frame to
 //! the next, so what did not change is not drawn again by the card.
 
-use smithay::backend::renderer::element::Kind;
-use smithay::backend::renderer::element::solid::{SolidColorBuffer, SolidColorRenderElement};
-use smithay::utils::{Logical, Rectangle, Scale};
+use sysdeck_compositor::backend::renderer::element::Kind;
+use sysdeck_compositor::backend::renderer::element::solid::{
+    SolidColorBuffer, SolidColorRenderElement,
+};
+use sysdeck_compositor::utils::{Logical, Rectangle, Scale};
 
 #[derive(Default)]
 pub struct Solids {
@@ -43,7 +45,7 @@ impl Solids {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use smithay::backend::renderer::element::Element;
+    use sysdeck_compositor::backend::renderer::element::Element;
 
     use super::*;
 

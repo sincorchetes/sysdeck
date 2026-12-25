@@ -8,17 +8,17 @@
 
 use std::sync::Mutex;
 
-use smithay::output::Output;
-use smithay::wayland::color_management::ColorSurfaceCachedState;
-use smithay::wayland::compositor::with_states;
-use smithay::reexports::wayland_server::DisplayHandle;
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::wayland::color_management::{
+use sysdeck_compositor::output::Output;
+use sysdeck_compositor::wayland::color_management::ColorSurfaceCachedState;
+use sysdeck_compositor::wayland::compositor::with_states;
+use sysdeck_compositor::reexports::wayland_server::DisplayHandle;
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use sysdeck_compositor::wayland::color_management::{
     Chromaticities, ColorManagementHandler, ColorManagementState, ImageDescription, Supported,
     named_chromaticities,
 };
 use sysdeck_color::Display;
-use smithay::reexports::wayland_protocols::wp::color_management::v1::server::wp_color_manager_v1::{
+use sysdeck_compositor::reexports::wayland_protocols::wp::color_management::v1::server::wp_color_manager_v1::{
     Primaries, TransferFunction,
 };
 

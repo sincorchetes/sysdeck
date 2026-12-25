@@ -1,14 +1,14 @@
 //! Menus and the other popups: kept inside the screen, and given the keyboard and the pointer
 //! while they are open.
 
-use smithay::backend::input::InputTime;
-use smithay::desktop::{
+use sysdeck_compositor::backend::input::InputTime;
+use sysdeck_compositor::desktop::{
     PopupKeyboardGrab, PopupKind, PopupPointerGrab, PopupUngrabStrategy, find_popup_root_surface,
     get_popup_toplevel_coords,
 };
-use smithay::input::pointer::Focus;
-use smithay::utils::{SERIAL_COUNTER, Serial};
-use smithay::wayland::shell::xdg::PopupSurface;
+use sysdeck_compositor::input::pointer::Focus;
+use sysdeck_compositor::utils::{SERIAL_COUNTER, Serial};
+use sysdeck_compositor::wayland::shell::xdg::PopupSurface;
 
 use crate::state::State;
 

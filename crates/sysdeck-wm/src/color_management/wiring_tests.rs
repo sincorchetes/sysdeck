@@ -3,10 +3,10 @@
 use super::*;
 use crate::app::App;
 use crate::sync::ExplicitSync;
-use smithay::output::{PhysicalProperties, Subpixel};
-use smithay::reexports::calloop::EventLoop;
-use smithay::reexports::wayland_server::Display as Wayland;
 use sysdeck_color::Primaries as Panel;
+use sysdeck_compositor::output::{PhysicalProperties, Subpixel};
+use sysdeck_compositor::reexports::calloop::EventLoop;
+use sysdeck_compositor::reexports::wayland_server::Display as Wayland;
 
 fn compositor() -> State {
     let events: EventLoop<'static, App> = EventLoop::try_new().unwrap();

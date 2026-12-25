@@ -5,20 +5,20 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use smithay::backend::drm::{DrmEventMetadata, DrmEventTime};
-use smithay::desktop::layer_map_for_output;
-use smithay::desktop::utils::{
+use sysdeck_compositor::backend::drm::{DrmEventMetadata, DrmEventTime};
+use sysdeck_compositor::desktop::layer_map_for_output;
+use sysdeck_compositor::desktop::utils::{
     OutputPresentationFeedback, take_presentation_feedback_surface_tree, with_surfaces_surface_tree,
 };
-use smithay::output::Output;
-use smithay::reexports::wayland_protocols::wp::presentation_time::server::wp_presentation_feedback::Kind;
-use smithay::reexports::wayland_server::backend::ClientId;
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::reexports::wayland_server::{Client, DisplayHandle, Resource};
-use smithay::utils::{Clock, Monotonic, Time};
-use smithay::wayland::compositor::{CompositorHandler, SurfaceData};
-use smithay::wayland::fifo::FifoBarrierCachedState;
-use smithay::wayland::presentation::{PresentationState, Refresh};
+use sysdeck_compositor::output::Output;
+use sysdeck_compositor::reexports::wayland_protocols::wp::presentation_time::server::wp_presentation_feedback::Kind;
+use sysdeck_compositor::reexports::wayland_server::backend::ClientId;
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use sysdeck_compositor::reexports::wayland_server::{Client, DisplayHandle, Resource};
+use sysdeck_compositor::utils::{Clock, Monotonic, Time};
+use sysdeck_compositor::wayland::compositor::{CompositorHandler, SurfaceData};
+use sysdeck_compositor::wayland::fifo::FifoBarrierCachedState;
+use sysdeck_compositor::wayland::presentation::{PresentationState, Refresh};
 
 use sysdeck_wm_tree::WindowId;
 

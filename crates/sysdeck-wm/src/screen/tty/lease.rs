@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use smithay::reexports::drm::control::{Device, connector, crtc};
+use sysdeck_compositor::reexports::drm::control::{Device, connector, crtc};
 
 use super::Tty;
 use crate::lease::Ready;
@@ -77,7 +77,7 @@ impl Tty {
     /// A controller no monitor and no other headset uses, with its main plane.
     fn ready_to_lease(
         &self,
-        resources: &smithay::reexports::drm::control::ResourceHandles,
+        resources: &sysdeck_compositor::reexports::drm::control::ResourceHandles,
         info: &connector::Info,
         held: &[crtc::Handle],
     ) -> Option<Ready> {

@@ -3,8 +3,8 @@
 use std::io::Write;
 use std::os::unix::net::UnixStream;
 
-use smithay::reexports::wayland_server::Display;
-use smithay::reexports::wayland_server::backend::ClientData;
+use sysdeck_compositor::reexports::wayland_server::Display;
+use sysdeck_compositor::reexports::wayland_server::backend::ClientData;
 use sysdeck_pixels::read_picture;
 
 use super::*;

@@ -9,7 +9,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use smithay::wayland::shell::xdg::ToplevelSurface;
+use sysdeck_compositor::wayland::shell::xdg::ToplevelSurface;
 use sysdeck_monitors::Folders;
 use sysdeck_wm_tree::WindowId;
 

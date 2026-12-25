@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
-use smithay::reexports::wayland_protocols::wp::color_management::v1::server::wp_color_manager_v1::{
+use sysdeck_compositor::reexports::wayland_protocols::wp::color_management::v1::server::wp_color_manager_v1::{
     Primaries, TransferFunction,
 };
 

@@ -3,14 +3,14 @@
 
 use std::error::Error;
 
-use smithay::backend::drm::{DrmDeviceNotifier, DrmEvent, DrmNode};
-use smithay::backend::input::InputEvent;
-use smithay::backend::libinput::{LibinputInputBackend, LibinputSessionInterface};
-use smithay::backend::session::libseat::{LibSeatSession, LibSeatSessionNotifier};
-use smithay::backend::session::{Event as SessionEvent, Session};
-use smithay::backend::udev::{UdevBackend, UdevEvent};
-use smithay::reexports::calloop::LoopHandle;
-use smithay::reexports::input::Libinput;
+use sysdeck_compositor::backend::drm::{DrmDeviceNotifier, DrmEvent, DrmNode};
+use sysdeck_compositor::backend::input::InputEvent;
+use sysdeck_compositor::backend::libinput::{LibinputInputBackend, LibinputSessionInterface};
+use sysdeck_compositor::backend::session::libseat::{LibSeatSession, LibSeatSessionNotifier};
+use sysdeck_compositor::backend::session::{Event as SessionEvent, Session};
+use sysdeck_compositor::backend::udev::{UdevBackend, UdevEvent};
+use sysdeck_compositor::reexports::calloop::LoopHandle;
+use sysdeck_compositor::reexports::input::Libinput;
 
 use super::cards::Cards;
 use crate::app::App;

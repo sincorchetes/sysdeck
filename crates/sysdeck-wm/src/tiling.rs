@@ -1,10 +1,10 @@
 //! Between the tree and the screen: each window gets the size and place the tree says.
 
-use smithay::output::Output;
-use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::utils::{Logical, Point, Rectangle, SERIAL_COUNTER};
-use smithay::wayland::shell::xdg::{ToplevelStateSet, ToplevelSurface};
+use sysdeck_compositor::output::Output;
+use sysdeck_compositor::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use sysdeck_compositor::utils::{Logical, Point, Rectangle, SERIAL_COUNTER};
+use sysdeck_compositor::wayland::shell::xdg::{ToplevelStateSet, ToplevelSurface};
 use sysdeck_wm_tree::{Rect, Scene, WindowId};
 
 use crate::framing::inside;
@@ -42,7 +42,7 @@ impl State {
             return;
         }
         self.announce_window(id, &surface);
-        let window = smithay::desktop::Window::new_wayland_window(surface);
+        let window = sysdeck_compositor::desktop::Window::new_wayland_window(surface);
         self.windows.insert(id, window);
         self.unseen.insert(id);
         self.arrange();

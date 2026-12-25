@@ -7,10 +7,10 @@ use std::env;
 use std::fs::File;
 use std::io::Read;
 
-use smithay::backend::allocator::Fourcc;
-use smithay::backend::renderer::element::memory::MemoryRenderBuffer;
-use smithay::input::pointer::CursorIcon;
-use smithay::utils::Transform;
+use sysdeck_compositor::backend::allocator::Fourcc;
+use sysdeck_compositor::backend::renderer::element::memory::MemoryRenderBuffer;
+use sysdeck_compositor::input::pointer::CursorIcon;
+use sysdeck_compositor::utils::Transform;
 use xcursor::CursorTheme;
 use xcursor::parser::{Image, parse_xcursor};
 

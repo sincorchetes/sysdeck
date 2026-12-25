@@ -1,7 +1,7 @@
 //! The sizes of a floating window: the frame around what its program draws, and what a
 //! resize with the pointer asks.
 
-use smithay::utils::{Logical, Size};
+use sysdeck_compositor::utils::{Logical, Size};
 use sysdeck_wm_tree::Rect;
 
 use crate::tiling::{BORDER, TITLE};

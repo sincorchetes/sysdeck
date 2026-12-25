@@ -7,13 +7,13 @@ use std::env;
 use std::ffi::OsString;
 use std::time::Duration;
 
-use smithay::desktop::{LayerSurface, WindowSurfaceType, layer_map_for_output};
-use smithay::output::Output;
-use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::reexports::wayland_server::{Client, DisplayHandle, Resource};
-use smithay::utils::{Clock, IsAlive, Logical, Monotonic, Point};
-use smithay::wayland::shell::wlr_layer::{
+use sysdeck_compositor::desktop::{LayerSurface, WindowSurfaceType, layer_map_for_output};
+use sysdeck_compositor::output::Output;
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_output::WlOutput;
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use sysdeck_compositor::reexports::wayland_server::{Client, DisplayHandle, Resource};
+use sysdeck_compositor::utils::{Clock, IsAlive, Logical, Monotonic, Point};
+use sysdeck_compositor::wayland::shell::wlr_layer::{
     self, KeyboardInteractivity, Layer, WlrLayerShellHandler, WlrLayerShellState,
 };
 use sysdeck_wm_tree::Rect;
