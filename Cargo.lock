@@ -6766,7 +6766,7 @@ version = "0.1.0"
 [[package]]
 name = "sysdeck-client-toolkit"
 version = "0.1.0"
-source = "git+https://github.com/sincorchetes/sysdeck-client-toolkit?rev=e5f948b37b7687e190a89dcfab5ba0fa8c6346f9#e5f948b37b7687e190a89dcfab5ba0fa8c6346f9"
+source = "git+https://github.com/sincorchetes/sysdeck-client-toolkit?rev=f597e1f535845ed7bf29c2391282bf96bc043c28#f597e1f535845ed7bf29c2391282bf96bc043c28"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",

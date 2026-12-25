@@ -1,7 +1,8 @@
 //! Following the selection of the clipboard through `wlr-data-control`, with no window: each time
 //! a program copies, what is offered is looked at (`choose`), read through a pipe with a limit
 //! and a time (`read`), and kept (`history`). It runs on a thread of its own, and every read of
-//! a program that is slow runs on another, so one program cannot stop the rest.
+//! a program that is slow runs on another, so one program cannot stop the rest. The protocol
+//! itself is `sysdeck_client_toolkit::data_control`; what to keep is decided here.
 
 use std::{
     os::fd::AsFd,
@@ -12,16 +13,15 @@ use std::{
     thread,
 };
 
-use sysdeck_client_toolkit::reexports::{
-    client::{
-        Connection, Dispatch, Proxy, QueueHandle, event_created_child,
+use sysdeck_client_toolkit::{
+    data_control::{
+        DataControlManagerState, device::DataControlDeviceHandler, offer::DataControlOffer,
+    },
+    delegate_data_control,
+    reexports::client::{
+        Connection, Dispatch, Proxy, QueueHandle,
         globals::{GlobalListContents, registry_queue_init},
         protocol::{wl_registry::WlRegistry, wl_seat::WlSeat},
-    },
-    protocols_wlr::data_control::v1::client::{
-        zwlr_data_control_device_v1::{self, ZwlrDataControlDeviceV1},
-        zwlr_data_control_manager_v1::ZwlrDataControlManagerV1,
-        zwlr_data_control_offer_v1::{self, ZwlrDataControlOfferV1},
     },
 };
 use zeroize::Zeroizing;
@@ -30,10 +30,6 @@ use crate::{capture, choose, choose::remember, history::History, read};
 
 /// The history, as the watcher and the service share it.
 pub type Shared = Arc<Mutex<History>>;
-
-/// The types that an offer says it has, as they come.
-#[derive(Default)]
-struct Offered(Mutex<Vec<String>>);
 
 struct Watch {
     connection: Connection,
@@ -51,10 +47,9 @@ pub fn follow(history: Shared) -> Result<(), String> {
     let seat: WlSeat = globals
         .bind(&qh, 1..=1, ())
         .map_err(|error| format!("no seat: {error}"))?;
-    let manager: ZwlrDataControlManagerV1 = globals
-        .bind(&qh, 1..=2, ())
+    let manager = DataControlManagerState::bind(&globals, &qh)
         .map_err(|error| format!("the compositor has no data control: {error}"))?;
-    let _device = manager.get_data_device(&seat, &qh, ());
+    let _device = manager.get_data_device(&qh, &seat);
     let mut watch = Watch {
         connection,
         history,
@@ -70,17 +65,11 @@ pub fn follow(history: Shared) -> Result<(), String> {
 }
 
 impl Watch {
-    fn selection(&mut self, offer: ZwlrDataControlOfferV1) {
-        let offered = offer
-            .data::<Offered>()
-            .map(|offered| {
-                offered
-                    .0
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .clone()
-            })
-            .unwrap_or_default();
+    fn keep_selection(&mut self, offer: DataControlOffer) {
+        let mut offered = Vec::new();
+        for mime in offer.mime_types() {
+            remember(&mut offered, mime);
+        }
         let reads = self
             .history
             .lock()
@@ -118,6 +107,37 @@ impl Watch {
     }
 }
 
+impl DataControlDeviceHandler for Watch {
+    fn selection(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        offer: Option<DataControlOffer>,
+    ) {
+        if let Some(offer) = offer {
+            self.keep_selection(offer);
+        }
+    }
+
+    /// The primary selection changes with every text that is selected: not kept.
+    fn primary_selection(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        offer: Option<DataControlOffer>,
+    ) {
+        if let Some(offer) = offer {
+            offer.destroy();
+        }
+    }
+
+    fn finished(&mut self, _: &Connection, _: &QueueHandle<Self>) {
+        self.finished = true;
+    }
+}
+
+delegate_data_control!(Watch);
+
 impl Dispatch<WlRegistry, GlobalListContents> for Watch {
     fn event(
         _: &mut Self,
@@ -140,56 +160,4 @@ impl Dispatch<WlSeat, ()> for Watch {
         _: &QueueHandle<Self>,
     ) {
     }
-}
-
-impl Dispatch<ZwlrDataControlManagerV1, ()> for Watch {
-    fn event(
-        _: &mut Self,
-        _: &ZwlrDataControlManagerV1,
-        _: <ZwlrDataControlManagerV1 as Proxy>::Event,
-        _: &(),
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-    }
-}
-
-impl Dispatch<ZwlrDataControlOfferV1, Offered> for Watch {
-    fn event(
-        _: &mut Self,
-        _: &ZwlrDataControlOfferV1,
-        event: zwlr_data_control_offer_v1::Event,
-        offered: &Offered,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-        if let zwlr_data_control_offer_v1::Event::Offer { mime_type } = event {
-            let mut types = offered.0.lock().unwrap_or_else(PoisonError::into_inner);
-            remember(&mut types, mime_type);
-        }
-    }
-}
-
-impl Dispatch<ZwlrDataControlDeviceV1, ()> for Watch {
-    fn event(
-        watch: &mut Self,
-        _: &ZwlrDataControlDeviceV1,
-        event: zwlr_data_control_device_v1::Event,
-        _: &(),
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-        use zwlr_data_control_device_v1::Event;
-        match event {
-            Event::Selection { id: Some(offer) } => watch.selection(offer),
-            // The primary selection changes with every text that is selected: not kept.
-            Event::PrimarySelection { id: Some(offer) } => offer.destroy(),
-            Event::Finished => watch.finished = true,
-            _ => {}
-        }
-    }
-
-    event_created_child!(Watch, ZwlrDataControlDeviceV1, [
-        zwlr_data_control_device_v1::EVT_DATA_OFFER_OPCODE => (ZwlrDataControlOfferV1, Offered::default()),
-    ]);
 }
