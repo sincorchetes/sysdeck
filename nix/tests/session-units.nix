@@ -122,8 +122,12 @@ pkgs.testers.runNixOSTest {
         assert said == "0", said
         machine.wait_until_succeeds("journalctl _UID=1000 --no-pager | grep -q 'refused, the other end is not sysdeck-clipboardd'", timeout=30)
         journal = machine.succeed("journalctl _UID=1000 --no-pager")
-        refused = journal.count("refused, the other end is not sysdeck-clipboardd")
+        # Without a compositor the clipboard ends with a failure at once (`lasting.rs`), so its own
+        # connection can find it gone ("could not be told"): what is counted is the programs that were
+        # looked at and found not to be of sysdeck, and the only one is the stranger.
+        refused = journal.count("refused, the other end is not sysdeck-clipboardd: /")
         assert refused == 1, f"only the stranger is refused, not the clipboard: {refused}"
+        assert "python3" in journal.split("refused, the other end is not sysdeck-clipboardd: /")[1].split("\n")[0], journal
         started = journal.count("tells which program calls the clipboard (one connection)")
         assert started >= 2, f"the clipboard and the stranger each had a connection: {started}"
 

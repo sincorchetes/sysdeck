@@ -59,7 +59,8 @@ let
     "sysdeck-finder-scan" = 29;
     "sysdeck-keyringd" = 58;
     "sysdeck-owners-clipboardd@" = 58;
-    "sysdeck-printingd" = 58;
+    "sysdeck-owners-printingd@" = 58;
+    "sysdeck-printingd" = 33;
     "sysdeck-wm-sessiond" = 33;
   };
 
