@@ -5,11 +5,11 @@
 use std::{
     error::Error,
     sync::{Arc, Mutex},
-    thread,
 };
 
 use sysdeck_clipboardd::{
     history::History,
+    lasting::keep_following,
     owners::{on_the_bus, start_probe},
     put::OnClipboard,
     service::{NAME, PATH, Service},
@@ -50,13 +50,9 @@ async fn serve(probe: Arc<Probe>) -> Result<(), Box<dyn Error>> {
     start.set_paused(chosen.paused());
     let history = Arc::new(Mutex::new(start));
     let watched = history.clone();
-    thread::spawn(move || {
-        if let Err(error) = watch::follow(watched) {
-            eprintln!("sysdeck-clipboardd: the clipboard is no longer followed: {error}");
-        }
-    });
-    let session = Connection::session().await?;
     let quit = Arc::new(Notify::new());
+    let lost = keep_following(move || watch::follow(watched), quit.clone());
+    let session = Connection::session().await?;
     let service = Service::new(
         history,
         Arc::new(on_the_bus(session.clone(), probe)),
@@ -66,6 +62,10 @@ async fn serve(probe: Arc<Probe>) -> Result<(), Box<dyn Error>> {
     session.object_server().at(PATH, service).await?;
     session.request_name(NAME).await?;
     quit.notified().await;
+    if lost.happened() {
+        // A failure, so that the user manager starts the service again.
+        return Err("the clipboard is no longer followed".into());
+    }
     eprintln!("sysdeck-clipboardd: the history was turned off in the settings");
     Ok(())
 }
