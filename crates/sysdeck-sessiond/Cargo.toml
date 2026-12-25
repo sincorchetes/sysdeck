@@ -11,8 +11,9 @@ rust-i18n.workspace = true
 sys-locale = "0.3.2"
 sysdeck-core.workspace = true
 sysdeck-monitors.workspace = true
-wayland-client = "0.31.15"
-wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
+# The client side of `ext-idle-notify` (its `idle_notify`) and the Wayland crates it re-exports:
+# our fork of the client-toolkit of Smithay, MIT and GPL-3.0-or-later.
+sysdeck-client-toolkit.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
 zbus.workspace = true
 

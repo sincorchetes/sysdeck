@@ -22,7 +22,7 @@ Built 2026-12-11, asked for by the user. **`sysdeck-sessiond` decides when** (id
 
 - **`sysdeck-wm` listens to the `Lock` signal of its session in `systemd-logind`** and starts the locker. It is the standard way (`loginctl lock-session` works too), it is not a command socket, and all it can do is lock. **`Unlock` is not listened to.** Only on the bare screen: nested, the session is the host's.
 - **It tells logind when the screen is locked** (`SetLockedHint`, after a frame without the windows was drawn). `sysdeck-sessiond` waits for that, at most 4 seconds, before it lets the machine sleep. The bus is spoken to on threads of their own.
-- **Idleness is `ext-idle-notify`**, and a window that is seen may hold it off (`idle-inhibit`: a video). Both are written or wired in `crates/sysdeck-wm/src/idle.rs`; at most 64 watches and 64 inhibitors.
+- **Idleness is `ext-idle-notify`**, and a window that is seen may hold it off (`idle-inhibit`: a video). Both are written or wired in `crates/sysdeck-wm/src/idle.rs`; at most 64 watches and 64 inhibitors. The client side is `sysdeck-sessiond` (`src/idle.rs`), over `idle_notify` of `sysdeck-client-toolkit` since 2026-12-26: it gives each notification the step of the plan as its tag. **The lock screen itself (`sysdeck-lock`) does not listen to idleness**: it is `sysdeck-sessiond` that asks for it and starts the lock, so there was nothing to move there.
 - **The NixOS session** runs its own unit, `sysdeck-wm-sessiond.service`, and locks after **10 minutes** where no time was chosen (`programs.sysdeck.wm.session.lockMinutes`, `null` for none), because nothing else would. The Power module does not show that default.
 
 ## State
