@@ -7,15 +7,12 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 use sysdeck_cli::{Opt, Parsed, Rest, Spec, Version, Words, from_env};
-use sysdeck_confine::{Place, isolate_places, say_allowed};
+use sysdeck_confine::{Place, holds_back_path_sockets, isolate_places, say_allowed};
 use sysdeck_xwayland_confine::dev::names_in;
 use sysdeck_xwayland_confine::plan::{Environment, Wanted, nvidia_nodes, plan, wanted};
-use sysdeck_xwayland_confine::private;
+use sysdeck_xwayland_confine::{private, said};
 
 const NAME: &str = "sysdeck-xwayland-confine";
-const ALLOWED: &str = "it can write only in its own folder, the cache of Mesa and the devices of the card, \
-     and it can use no TCP socket, connect to no abstract socket made outside it and signal no \
-     process outside it (sockets by path, such as the bus of the session, are not held back)";
 
 const OPTIONS: &[Opt<'static>] = &[
     Opt {
@@ -29,6 +26,12 @@ const OPTIONS: &[Opt<'static>] = &[
         short: None,
         value: Some("PATH"),
         help: "also leave this device, or folder of devices, writable (repeat it for more); it must exist",
+    },
+    Opt {
+        long: "socket",
+        short: None,
+        value: Some("PATH"),
+        help: "also leave this socket by path, or folder of them, connectable where the kernel holds the others back (repeat it for more); it must exist",
     },
 ];
 
@@ -64,6 +67,7 @@ fn run(parsed: Parsed<'_>) -> Result<Infallible, Box<dyn Error>> {
     let extra = Wanted {
         folders: values(&given, "folder"),
         devices: values(&given, "device"),
+        sockets: values(&given, "socket"),
     };
 
     let plan = plan(&Environment::from_env())?;
@@ -85,9 +89,11 @@ fn run(parsed: Parsed<'_>) -> Result<Infallible, Box<dyn Error>> {
         .iter()
         .map(|path| Place::Folder(path))
         .chain(wanted.devices.iter().map(|path| Place::Device(path)))
+        .chain(wanted.sockets.iter().map(|path| Place::Socket(path)))
         .collect();
     let confined = isolate_places(&places);
-    eprintln!("{NAME}: {}", say_allowed(&confined, ALLOWED));
+    let allowed = said::allowed(holds_back_path_sockets());
+    eprintln!("{NAME}: {}", say_allowed(&confined, &allowed));
     // A failure to confine is not run through: it was asked for. A kernel with no Landlock is said
     // above and goes on, like the other programs that confine themselves.
     confined?;
