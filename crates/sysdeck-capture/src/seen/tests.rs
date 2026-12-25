@@ -1,32 +1,23 @@
-use wayland_client::protocol::wl_output::{Mode, Subpixel, Transform};
+use sysdeck_client_toolkit::reexports::client::protocol::wl_output::{Mode, Subpixel, Transform};
+
+use std::os::unix::net::UnixStream;
+
+use sysdeck_client_toolkit::reexports::client::Proxy;
 
 use super::*;
-
-type Session = ext_image_copy_capture_session_v1::Event;
-type Frame = ext_image_copy_capture_frame_v1::Event;
-
-fn formats(seen: &mut Seen, format: u32, modifiers: &[u64]) {
-    let modifiers = modifiers.iter().flat_map(|m| m.to_ne_bytes()).collect();
-    seen.session_event(Session::DmabufFormat { format, modifiers });
-}
 
 #[test]
 fn a_session_that_says_its_size_card_formats_and_that_it_is_done_is_known() {
     let mut seen = Seen::default();
     assert!(!seen.constraints_done());
-    seen.session_event(Session::BufferSize {
-        width: 1920,
-        height: 1080,
-    });
-    seen.session_event(Session::DmabufDevice {
-        device: 226u64.to_ne_bytes().to_vec(),
-    });
-    formats(&mut seen, 0x3432_5258, &[0, 7]);
+    seen.said_size(1920, 1080);
+    seen.said_device(Some(226));
+    seen.said_format(0x3432_5258, vec![0, 7]);
     assert!(!seen.constraints_done());
-    seen.session_event(Session::Done);
+    seen.said_done();
     assert!(seen.constraints_done());
     assert_eq!(seen.buffer_size(), (1920, 1080));
-    assert_eq!(seen.device(), Some(226u64.to_ne_bytes().to_vec()));
+    assert_eq!(seen.device(), Some(226));
     assert_eq!(seen.offers().len(), 1);
     assert_eq!(seen.offers()[0].modifiers, [0, 7]);
     assert!(!seen.session_stopped());
@@ -35,7 +26,7 @@ fn a_session_that_says_its_size_card_formats_and_that_it_is_done_is_known() {
 #[test]
 fn a_session_that_is_stopped_says_so() {
     let mut seen = Seen::default();
-    seen.session_event(Session::Stopped);
+    seen.said_stopped();
     assert!(seen.session_stopped());
     assert!(!seen.constraints_done());
 }
@@ -43,18 +34,12 @@ fn a_session_that_is_stopped_says_so() {
 #[test]
 fn what_is_said_again_after_done_replaces_what_was_said_before() {
     let mut seen = Seen::default();
-    seen.session_event(Session::BufferSize {
-        width: 100,
-        height: 50,
-    });
-    formats(&mut seen, 1, &[0]);
-    seen.session_event(Session::DmabufDevice { device: vec![1; 8] });
-    seen.session_event(Session::Done);
+    seen.said_size(100, 50);
+    seen.said_format(1, vec![0]);
+    seen.said_device(Some(1));
+    seen.said_done();
     // The screen changed: the size comes again, and with it everything else.
-    seen.session_event(Session::BufferSize {
-        width: 200,
-        height: 80,
-    });
+    seen.said_size(200, 80);
     assert_eq!(seen.buffer_size(), (200, 80));
     assert!(seen.offers().is_empty());
     assert_eq!(seen.device(), None);
@@ -64,29 +49,20 @@ fn what_is_said_again_after_done_replaces_what_was_said_before() {
 #[test]
 fn what_is_said_before_done_is_added_to_what_was_said() {
     let mut seen = Seen::default();
-    seen.session_event(Session::BufferSize {
-        width: 10,
-        height: 10,
-    });
-    formats(&mut seen, 1, &[0]);
-    seen.session_event(Session::BufferSize {
-        width: 10,
-        height: 10,
-    });
-    formats(&mut seen, 2, &[0]);
+    seen.said_size(10, 10);
+    seen.said_format(1, vec![0]);
+    seen.said_size(10, 10);
+    seen.said_format(2, vec![0]);
     assert_eq!(seen.offers().len(), 2);
 }
 
 #[test]
 fn a_new_session_forgets_the_old_one_and_how_its_frame_ended() {
     let mut seen = Seen::default();
-    seen.session_event(Session::BufferSize {
-        width: 10,
-        height: 10,
-    });
-    seen.session_event(Session::Done);
-    seen.session_event(Session::Stopped);
-    seen.frame_event(Frame::Ready);
+    seen.said_size(10, 10);
+    seen.said_done();
+    seen.said_stopped();
+    seen.frame_is_ready();
     seen.start_session();
     assert!(!seen.constraints_done());
     assert!(!seen.session_stopped());
@@ -97,8 +73,8 @@ fn a_new_session_forgets_the_old_one_and_how_its_frame_ended() {
 #[test]
 fn a_new_frame_forgets_how_the_last_ended_and_nothing_else() {
     let mut seen = Seen::default();
-    seen.session_event(Session::Done);
-    seen.frame_event(Frame::Ready);
+    seen.said_done();
+    seen.frame_is_ready();
     assert_eq!(seen.ended(), Some(Ended::Ready));
     seen.start_frame();
     assert_eq!(seen.ended(), None);
@@ -108,27 +84,50 @@ fn a_new_frame_forgets_how_the_last_ended_and_nothing_else() {
 #[test]
 fn a_frame_ends_ready_resized_or_failed_with_the_reason() {
     let mut seen = Seen::default();
-    seen.frame_event(Frame::Ready);
+    seen.frame_is_ready();
     assert_eq!(seen.ended(), Some(Ended::Ready));
-    let failed = |reason| Frame::Failed {
-        reason: WEnum::Value(reason),
-    };
     // The buffer is not what the screen is now: it is made again.
-    seen.frame_event(failed(FailureReason::BufferConstraints));
+    seen.frame_has_failed(WEnum::Value(FailureReason::BufferConstraints));
     assert_eq!(seen.ended(), Some(Ended::Resized));
-    seen.frame_event(failed(FailureReason::Stopped));
+    seen.frame_has_failed(WEnum::Value(FailureReason::Stopped));
     assert!(matches!(seen.ended(), Some(Ended::Failed(reason)) if reason.contains("Stopped")));
-    seen.frame_event(failed(FailureReason::Unknown));
+    seen.frame_has_failed(WEnum::Value(FailureReason::Unknown));
     assert!(matches!(seen.ended(), Some(Ended::Failed(reason)) if reason.contains("Unknown")));
 }
 
+/// A session and a frame of a connection that nobody answers: the handler is given them but
+/// does not look at them.
+fn inert() -> (ExtImageCopyCaptureSessionV1, ExtImageCopyCaptureFrameV1) {
+    let (ours, _theirs) = UnixStream::pair().expect("a pair of sockets");
+    let connection = Connection::from_socket(ours).expect("a connection over the socket");
+    let backend = connection.backend().downgrade();
+    (
+        ExtImageCopyCaptureSessionV1::inert(backend.clone()),
+        ExtImageCopyCaptureFrameV1::inert(backend),
+    )
+}
+
 #[test]
-fn what_a_frame_says_that_is_not_how_it_ended_changes_nothing() {
+fn what_the_toolkit_hands_over_reaches_what_is_known_of_the_session_and_its_frame() {
+    let (session, frame) = inert();
     let mut seen = Seen::default();
-    seen.frame_event(Frame::Transform {
-        transform: WEnum::Value(Transform::Normal),
-    });
-    assert_eq!(seen.ended(), None);
+    ImageCopyCaptureHandler::buffer_size(&mut seen, &session, 640, 480);
+    ImageCopyCaptureHandler::dmabuf_device(&mut seen, &session, Some(7));
+    ImageCopyCaptureHandler::dmabuf_format(&mut seen, &session, 1, vec![0, 3]);
+    assert!(!seen.constraints_done());
+    ImageCopyCaptureHandler::session_done(&mut seen, &session);
+    assert!(seen.constraints_done());
+    assert_eq!(seen.buffer_size(), (640, 480));
+    assert_eq!(seen.device(), Some(7));
+    assert_eq!(seen.offers()[0].modifiers, [0, 3]);
+    assert!(!seen.session_stopped());
+    ImageCopyCaptureHandler::session_stopped(&mut seen, &session);
+    assert!(seen.session_stopped());
+    ImageCopyCaptureHandler::frame_ready(&mut seen, &frame);
+    assert_eq!(seen.ended(), Some(Ended::Ready));
+    let reason = WEnum::Value(FailureReason::BufferConstraints);
+    ImageCopyCaptureHandler::frame_failed(&mut seen, &frame, reason);
+    assert_eq!(seen.ended(), Some(Ended::Resized));
 }
 
 fn geometry(x: i32, y: i32) -> wl_output::Event {

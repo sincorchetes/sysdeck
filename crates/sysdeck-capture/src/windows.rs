@@ -2,11 +2,11 @@
 //! (`ext-foreign-toplevel-list`): what a capture of one is made from. What it says is untrusted:
 //! names are cut and the number of windows is bounded.
 
-use wayland_client::{Connection, Dispatch, QueueHandle, event_created_child};
-use wayland_protocols::ext::foreign_toplevel_list::v1::client::ext_foreign_toplevel_handle_v1::{
+use sysdeck_client_toolkit::reexports::client::{Connection, Dispatch, QueueHandle, event_created_child};
+use sysdeck_client_toolkit::reexports::protocols::ext::foreign_toplevel_list::v1::client::ext_foreign_toplevel_handle_v1::{
     self, ExtForeignToplevelHandleV1,
 };
-use wayland_protocols::ext::foreign_toplevel_list::v1::client::ext_foreign_toplevel_list_v1::{
+use sysdeck_client_toolkit::reexports::protocols::ext::foreign_toplevel_list::v1::client::ext_foreign_toplevel_list_v1::{
     self, ExtForeignToplevelListV1,
 };
 

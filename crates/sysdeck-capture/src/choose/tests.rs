@@ -1,9 +1,5 @@
 use super::*;
 
-fn bytes(numbers: &[u64]) -> Vec<u8> {
-    numbers.iter().flat_map(|n| n.to_ne_bytes()).collect()
-}
-
 #[test]
 fn the_four_formats_have_the_codes_of_drm() {
     let code = |name: &[u8; 4]| u32::from_le_bytes(*name);
@@ -11,35 +7,6 @@ fn the_four_formats_have_the_codes_of_drm() {
     assert_eq!(ARGB8888, code(b"AR24"));
     assert_eq!(XBGR8888, code(b"XB24"));
     assert_eq!(ABGR8888, code(b"AB24"));
-}
-
-#[test]
-fn modifiers_are_read_as_numbers() {
-    assert_eq!(
-        modifiers_of(&bytes(&[0, 7, u64::MAX])),
-        vec![0, 7, u64::MAX]
-    );
-    assert!(modifiers_of(&[]).is_empty());
-}
-
-#[test]
-fn a_list_that_is_not_whole_numbers_is_nothing() {
-    let mut broken = bytes(&[1, 2]);
-    broken.pop();
-    assert!(modifiers_of(&broken).is_empty());
-}
-
-#[test]
-fn the_modifiers_are_cut_at_the_most() {
-    let many: Vec<u64> = (0..(MOST_MODIFIERS as u64 + 10)).collect();
-    assert_eq!(modifiers_of(&bytes(&many)).len(), MOST_MODIFIERS);
-}
-
-#[test]
-fn a_device_is_eight_bytes() {
-    assert_eq!(device_of(&226u64.to_ne_bytes()), Some(226));
-    assert_eq!(device_of(&[1, 2, 3]), None);
-    assert_eq!(device_of(&[]), None);
 }
 
 #[test]

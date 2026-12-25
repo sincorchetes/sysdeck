@@ -1,9 +1,9 @@
 //! What the compositor says it can draw into, and which of it to ask the card for. All of it
 //! comes from outside: the lists are cut before they are read and a malformed one is nothing.
 
-/// The most formats and modifiers kept from what the compositor lists.
+/// The most formats kept from what the compositor lists. The modifiers of each are cut by the
+/// toolkit (`sysdeck_client_toolkit::image_copy_capture::MOST_MODIFIERS`).
 pub const MOST_FORMATS: usize = 64;
-pub const MOST_MODIFIERS: usize = 256;
 /// The most pixels a picture may have: 16384 by 16384 is far more than any screen.
 pub const MOST_PIXELS: u64 = 16_384 * 16_384;
 
@@ -21,25 +21,6 @@ const LIKED: [u32; 4] = [XRGB8888, XBGR8888, ARGB8888, ABGR8888];
 pub struct Offer {
     pub format: u32,
     pub modifiers: Vec<u64>,
-}
-
-/// The modifiers of one `dmabuf_format` event: an array of 64-bit numbers. A length that is
-/// not a whole number of them is a broken message, and gives none.
-pub fn modifiers_of(bytes: &[u8]) -> Vec<u64> {
-    if !bytes.len().is_multiple_of(8) {
-        return Vec::new();
-    }
-    let (numbers, _) = bytes.as_chunks::<8>();
-    numbers
-        .iter()
-        .take(MOST_MODIFIERS)
-        .map(|number| u64::from_ne_bytes(*number))
-        .collect()
-}
-
-/// The device of a `dmabuf_device` event: a `dev_t`, 8 bytes or nothing.
-pub fn device_of(bytes: &[u8]) -> Option<u64> {
-    Some(u64::from_ne_bytes(bytes.try_into().ok()?))
 }
 
 /// Adds an offer, as long as there is room and the format is not there already.

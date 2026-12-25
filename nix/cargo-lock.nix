@@ -3,5 +3,5 @@
 # of the `rev` in `Cargo.toml`); it changes with the `rev`, and in no other place.
 {
   lockFile = ../Cargo.lock;
-  outputHashes."sysdeck-client-toolkit-0.1.0" = "sha256-8+gQvmS+5T6geUY0P05kHUitQmUNcovlNu5MA+kcoOE=";
+  outputHashes."sysdeck-client-toolkit-0.1.0" = "sha256-GVZLjOl1tXzWOazw0eQOyjc42eNsLhWom7RKeu1ThS8=";
 }

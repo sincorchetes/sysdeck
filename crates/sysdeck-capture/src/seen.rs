@@ -1,26 +1,24 @@
 //! What the compositor has told this program: the screens, what a capture can be made of, and
 //! how the last frame ended. Every message is untrusted: names are cut and lists are bounded.
 
-use wayland_client::globals::{GlobalList, GlobalListContents};
-use wayland_client::protocol::wl_buffer::WlBuffer;
-use wayland_client::protocol::wl_output::{self, WlOutput};
-use wayland_client::protocol::wl_registry::WlRegistry;
-use wayland_client::{Connection, Dispatch, QueueHandle, WEnum, delegate_noop};
-use wayland_protocols::ext::image_capture_source::v1::client::ext_foreign_toplevel_image_capture_source_manager_v1::ExtForeignToplevelImageCaptureSourceManagerV1;
-use wayland_protocols::ext::image_capture_source::v1::client::ext_image_capture_source_v1::ExtImageCaptureSourceV1;
-use wayland_protocols::ext::image_capture_source::v1::client::ext_output_image_capture_source_manager_v1::ExtOutputImageCaptureSourceManagerV1;
-use wayland_protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_frame_v1::{
-    self, ExtImageCopyCaptureFrameV1, FailureReason,
+use sysdeck_client_toolkit::delegate_image_copy_capture;
+use sysdeck_client_toolkit::image_copy_capture::ImageCopyCaptureHandler;
+use sysdeck_client_toolkit::reexports::client::globals::{GlobalList, GlobalListContents};
+use sysdeck_client_toolkit::reexports::client::protocol::wl_buffer::WlBuffer;
+use sysdeck_client_toolkit::reexports::client::protocol::wl_output::{self, WlOutput};
+use sysdeck_client_toolkit::reexports::client::protocol::wl_registry::WlRegistry;
+use sysdeck_client_toolkit::reexports::client::{
+    Connection, Dispatch, QueueHandle, WEnum, delegate_noop,
 };
-use wayland_protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_manager_v1::ExtImageCopyCaptureManagerV1;
-use wayland_protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_session_v1::{
-    self, ExtImageCopyCaptureSessionV1,
+use sysdeck_client_toolkit::reexports::protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_frame_v1::{
+    ExtImageCopyCaptureFrameV1, FailureReason,
 };
-use wayland_protocols::wp::linux_dmabuf::zv1::client::zwp_linux_buffer_params_v1::ZwpLinuxBufferParamsV1;
-use wayland_protocols::wp::linux_dmabuf::zv1::client::zwp_linux_dmabuf_v1::ZwpLinuxDmabufV1;
+use sysdeck_client_toolkit::reexports::protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_session_v1::ExtImageCopyCaptureSessionV1;
+use sysdeck_client_toolkit::reexports::protocols::wp::linux_dmabuf::zv1::client::zwp_linux_buffer_params_v1::ZwpLinuxBufferParamsV1;
+use sysdeck_client_toolkit::reexports::protocols::wp::linux_dmabuf::zv1::client::zwp_linux_dmabuf_v1::ZwpLinuxDmabufV1;
 
 use super::Screen;
-use super::choose::{Offer, keep, modifiers_of};
+use super::choose::{Offer, keep};
 use super::windows::Windows;
 
 const MOST_SCREENS: usize = 16;
@@ -73,7 +71,7 @@ impl Place {
 #[derive(Default)]
 struct Constraints {
     size: (u32, u32),
-    device: Option<Vec<u8>>,
+    device: Option<u64>,
     offers: Vec<Offer>,
     done: bool,
     stopped: bool,
@@ -149,50 +147,85 @@ impl Seen {
         &self.session.offers
     }
 
-    pub fn device(&self) -> Option<Vec<u8>> {
-        self.session.device.clone()
+    pub fn device(&self) -> Option<u64> {
+        self.session.device
     }
 
     pub fn ended(&self) -> Option<Ended> {
         self.ended.clone()
     }
 
-    /// What a session of capture said.
-    fn session_event(&mut self, event: ext_image_copy_capture_session_v1::Event) {
+    /// The session said the size of the buffer it wants.
+    fn said_size(&mut self, width: u32, height: u32) {
         let session = &mut self.session;
-        match event {
-            ext_image_copy_capture_session_v1::Event::BufferSize { width, height } => {
-                // A new batch of what is allowed replaces the one before.
-                if session.done {
-                    *session = Constraints::default();
-                }
-                session.size = (width, height);
-            }
-            ext_image_copy_capture_session_v1::Event::DmabufDevice { device } => {
-                session.device = Some(device);
-            }
-            ext_image_copy_capture_session_v1::Event::DmabufFormat { format, modifiers } => {
-                keep(&mut session.offers, format, modifiers_of(&modifiers));
-            }
-            ext_image_copy_capture_session_v1::Event::Done => session.done = true,
-            ext_image_copy_capture_session_v1::Event::Stopped => session.stopped = true,
-            _ => {}
+        // A new batch of what is allowed replaces the one before.
+        if session.done {
+            *session = Constraints::default();
         }
+        session.size = (width, height);
     }
 
-    /// How the frame asked for ended.
-    fn frame_event(&mut self, event: ext_image_copy_capture_frame_v1::Event) {
-        match event {
-            ext_image_copy_capture_frame_v1::Event::Ready => self.ended = Some(Ended::Ready),
-            ext_image_copy_capture_frame_v1::Event::Failed { reason } => {
-                self.ended = Some(match reason {
-                    // What the buffer was made for is not what the screen is now.
-                    WEnum::Value(FailureReason::BufferConstraints) => Ended::Resized,
-                    other => Ended::Failed(format!("{other:?}")),
-                });
-            }
-            _ => {}
-        }
+    fn said_device(&mut self, device: Option<u64>) {
+        self.session.device = device;
+    }
+
+    fn said_format(&mut self, format: u32, modifiers: Vec<u64>) {
+        keep(&mut self.session.offers, format, modifiers);
+    }
+
+    fn said_done(&mut self) {
+        self.session.done = true;
+    }
+
+    fn said_stopped(&mut self) {
+        self.session.stopped = true;
+    }
+
+    fn frame_is_ready(&mut self) {
+        self.ended = Some(Ended::Ready);
+    }
+
+    fn frame_has_failed(&mut self, reason: WEnum<FailureReason>) {
+        self.ended = Some(match reason {
+            // What the buffer was made for is not what the screen is now.
+            WEnum::Value(FailureReason::BufferConstraints) => Ended::Resized,
+            other => Ended::Failed(format!("{other:?}")),
+        });
+    }
+}
+
+impl ImageCopyCaptureHandler for Seen {
+    fn buffer_size(&mut self, _: &ExtImageCopyCaptureSessionV1, width: u32, height: u32) {
+        self.said_size(width, height);
+    }
+
+    fn dmabuf_device(&mut self, _: &ExtImageCopyCaptureSessionV1, device: Option<u64>) {
+        self.said_device(device);
+    }
+
+    fn dmabuf_format(
+        &mut self,
+        _: &ExtImageCopyCaptureSessionV1,
+        format: u32,
+        modifiers: Vec<u64>,
+    ) {
+        self.said_format(format, modifiers);
+    }
+
+    fn session_done(&mut self, _: &ExtImageCopyCaptureSessionV1) {
+        self.said_done();
+    }
+
+    fn session_stopped(&mut self, _: &ExtImageCopyCaptureSessionV1) {
+        self.said_stopped();
+    }
+
+    fn frame_ready(&mut self, _: &ExtImageCopyCaptureFrameV1) {
+        self.frame_is_ready();
+    }
+
+    fn frame_failed(&mut self, _: &ExtImageCopyCaptureFrameV1, reason: WEnum<FailureReason>) {
+        self.frame_has_failed(reason);
     }
 }
 
@@ -200,7 +233,7 @@ impl Dispatch<WlRegistry, GlobalListContents> for Seen {
     fn event(
         _: &mut Self,
         _: &WlRegistry,
-        _: <WlRegistry as wayland_client::Proxy>::Event,
+        _: <WlRegistry as sysdeck_client_toolkit::reexports::client::Proxy>::Event,
         _: &GlobalListContents,
         _: &Connection,
         _: &QueueHandle<Self>,
@@ -223,38 +256,9 @@ impl Dispatch<WlOutput, usize> for Seen {
     }
 }
 
-impl Dispatch<ExtImageCopyCaptureSessionV1, ()> for Seen {
-    fn event(
-        seen: &mut Self,
-        _: &ExtImageCopyCaptureSessionV1,
-        event: ext_image_copy_capture_session_v1::Event,
-        _: &(),
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-        seen.session_event(event);
-    }
-}
-
-impl Dispatch<ExtImageCopyCaptureFrameV1, ()> for Seen {
-    fn event(
-        seen: &mut Self,
-        _: &ExtImageCopyCaptureFrameV1,
-        event: ext_image_copy_capture_frame_v1::Event,
-        _: &(),
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-        seen.frame_event(event);
-    }
-}
-
-delegate_noop!(Seen: ignore ExtImageCopyCaptureManagerV1);
-delegate_noop!(Seen: ignore ExtOutputImageCaptureSourceManagerV1);
-delegate_noop!(Seen: ignore ExtImageCaptureSourceV1);
+delegate_image_copy_capture!(Seen);
 delegate_noop!(Seen: ignore ZwpLinuxDmabufV1);
 delegate_noop!(Seen: ignore ZwpLinuxBufferParamsV1);
-delegate_noop!(Seen: ignore ExtForeignToplevelImageCaptureSourceManagerV1);
 delegate_noop!(Seen: ignore WlBuffer);
 
 #[cfg(test)]
