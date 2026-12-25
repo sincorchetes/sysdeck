@@ -1,14 +1,14 @@
 #![allow(clippy::unwrap_used)]
 
-use smithay::backend::drm::DrmNode;
-use smithay::output::{Mode, Output, PhysicalProperties, Subpixel};
-use smithay::reexports::calloop::EventLoop;
-use smithay::reexports::wayland_server::Display;
+use sysdeck_compositor::backend::drm::DrmNode;
+use sysdeck_compositor::output::{Mode, Output, PhysicalProperties, Subpixel};
+use sysdeck_compositor::reexports::calloop::EventLoop;
+use sysdeck_compositor::reexports::wayland_server::Display;
 
 use super::*;
 use crate::app::App;
 use crate::sync::ExplicitSync;
-use smithay::wayland::image_capture_source::ToplevelCaptureSourceHandler;
+use sysdeck_compositor::wayland::image_capture_source::ToplevelCaptureSourceHandler;
 use sysdeck_monitors::Folders;
 use sysdeck_wm_tree::WindowId;
 
@@ -244,7 +244,7 @@ fn a_window_is_the_pixels_of_its_size_on_the_screen_it_is_on() {
 
 #[test]
 fn a_source_made_of_a_window_is_that_window_while_it_is_there() {
-    use smithay::wayland::foreign_toplevel_list::ForeignToplevelHandle;
+    use sysdeck_compositor::wayland::foreign_toplevel_list::ForeignToplevelHandle;
     let mut state = compositor();
     let handle: ForeignToplevelHandle = state.toplevels.open(WindowId(3), "t".into(), "a".into());
     let source = ImageCaptureSource::new();
@@ -278,7 +278,7 @@ fn a_window_that_has_no_surface_has_no_pictures() {
 #[test]
 fn the_pointer_is_in_a_window_counted_from_its_corner_only_if_it_is_over_it() {
     use super::subject::pointer_in_window;
-    use smithay::utils::{Logical, Point, Size};
+    use sysdeck_compositor::utils::{Logical, Point, Size};
     let origin: Point<i32, Logical> = (100, 50).into();
     let size: Size<i32, Logical> = (200, 100).into();
     let at = |x: f64, y: f64| pointer_in_window((x, y).into(), origin, size);

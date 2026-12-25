@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-use smithay::backend::renderer::element::{
+use sysdeck_compositor::backend::renderer::element::{
     RenderElementPresentationState, RenderElementState, RenderingReason,
 };
 

@@ -22,9 +22,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use smithay::reexports::calloop::EventLoop;
-use smithay::reexports::wayland_server::Display;
-use smithay::utils::{Clock, Monotonic};
+use sysdeck_compositor::reexports::calloop::EventLoop;
+use sysdeck_compositor::reexports::wayland_server::Display;
+use sysdeck_compositor::utils::{Clock, Monotonic};
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::wl_compositor::WlCompositor;
 use wayland_client::protocol::wl_registry::{self, WlRegistry};

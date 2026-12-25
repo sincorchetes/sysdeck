@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
-use smithay::input::keyboard::ModifiersState;
+use sysdeck_compositor::input::keyboard::ModifiersState;
 
 use super::*;
 use crate::keys::{Action, action};

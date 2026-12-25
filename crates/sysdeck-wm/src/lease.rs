@@ -6,9 +6,9 @@
 
 use std::collections::HashMap;
 
-use smithay::backend::drm::{DrmDeviceFd, DrmNode, PlaneClaim};
-use smithay::reexports::drm::control::{connector, crtc};
-use smithay::wayland::drm_lease::{
+use sysdeck_compositor::backend::drm::{DrmDeviceFd, DrmNode, PlaneClaim};
+use sysdeck_compositor::reexports::drm::control::{connector, crtc};
+use sysdeck_compositor::wayland::drm_lease::{
     DrmLease, DrmLeaseBuilder, DrmLeaseHandler, DrmLeaseRequest, DrmLeaseState, LeaseRejected,
 };
 

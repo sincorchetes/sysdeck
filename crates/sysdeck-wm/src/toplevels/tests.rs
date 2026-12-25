@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used)]
 
-use smithay::reexports::calloop::EventLoop;
-use smithay::reexports::wayland_server::Display;
+use sysdeck_compositor::reexports::calloop::EventLoop;
+use sysdeck_compositor::reexports::wayland_server::Display;
 
 use super::*;
 use crate::app::App;

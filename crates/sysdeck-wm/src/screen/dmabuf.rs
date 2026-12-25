@@ -8,14 +8,14 @@ use std::mem;
 use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
 
-use smithay::backend::allocator::dmabuf::Dmabuf;
-use smithay::backend::allocator::format::FormatSet;
-use smithay::backend::drm::{DrmNode, DrmSurface, NodeType};
-use smithay::backend::egl::EGLDevice;
-use smithay::backend::renderer::ImportDma;
-use smithay::backend::renderer::gles::GlesRenderer;
-use smithay::reexports::wayland_protocols::wp::linux_dmabuf::zv1::server::zwp_linux_dmabuf_feedback_v1::TrancheFlags;
-use smithay::wayland::dmabuf::{
+use sysdeck_compositor::backend::allocator::dmabuf::Dmabuf;
+use sysdeck_compositor::backend::allocator::format::FormatSet;
+use sysdeck_compositor::backend::drm::{DrmNode, DrmSurface, NodeType};
+use sysdeck_compositor::backend::egl::EGLDevice;
+use sysdeck_compositor::backend::renderer::ImportDma;
+use sysdeck_compositor::backend::renderer::gles::GlesRenderer;
+use sysdeck_compositor::reexports::wayland_protocols::wp::linux_dmabuf::zv1::server::zwp_linux_dmabuf_feedback_v1::TrancheFlags;
+use sysdeck_compositor::wayland::dmabuf::{
     DmabufFeedback, DmabufFeedbackBuilder, DmabufGlobal, DmabufHandler, DmabufState,
     ImportNotifier,
 };

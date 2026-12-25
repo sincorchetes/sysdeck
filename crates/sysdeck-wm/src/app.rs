@@ -7,11 +7,11 @@ use std::os::fd::AsFd;
 use std::sync::Arc;
 use std::time::Duration;
 
-use smithay::reexports::calloop::generic::Generic;
-use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
-use smithay::reexports::calloop::{EventLoop, Interest, LoopHandle, Mode, PostAction};
-use smithay::reexports::wayland_server::Display;
-use smithay::wayland::socket::ListeningSocketSource;
+use sysdeck_compositor::reexports::calloop::generic::Generic;
+use sysdeck_compositor::reexports::calloop::timer::{TimeoutAction, Timer};
+use sysdeck_compositor::reexports::calloop::{EventLoop, Interest, LoopHandle, Mode, PostAction};
+use sysdeck_compositor::reexports::wayland_server::Display;
+use sysdeck_compositor::wayland::socket::ListeningSocketSource;
 use sysdeck_look::Watch;
 
 use crate::client::ClientState;

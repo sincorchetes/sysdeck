@@ -1,11 +1,11 @@
 //! What is under a point of the screen, in the order it is drawn: menus, floating windows,
 //! tiled windows and their titles.
 
-use smithay::desktop::space::SpaceElement;
-use smithay::desktop::utils::under_from_surface_tree;
-use smithay::desktop::{Window, WindowSurfaceType};
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::utils::{Logical, Point};
+use sysdeck_compositor::desktop::space::SpaceElement;
+use sysdeck_compositor::desktop::utils::under_from_surface_tree;
+use sysdeck_compositor::desktop::{Window, WindowSurfaceType};
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use sysdeck_compositor::utils::{Logical, Point};
 use sysdeck_wm_tree::WindowId;
 
 use crate::fitting::Fit;

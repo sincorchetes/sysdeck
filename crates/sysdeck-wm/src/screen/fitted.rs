@@ -1,15 +1,15 @@
 //! A fullscreen window that is not the size of its screen, drawn scaled and centered
 //! (`crate::fitting`); `crate::hit` tells the pointer the same.
 
-use smithay::backend::renderer::element::Kind;
-use smithay::backend::renderer::element::surface::{
+use sysdeck_compositor::backend::renderer::element::Kind;
+use sysdeck_compositor::backend::renderer::element::surface::{
     WaylandSurfaceRenderElement, render_elements_from_surface_tree,
 };
-use smithay::backend::renderer::element::utils::{
+use sysdeck_compositor::backend::renderer::element::utils::{
     Relocate, RelocateRenderElement, RescaleRenderElement,
 };
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::utils::{Physical, Point, Scale};
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use sysdeck_compositor::utils::{Physical, Point, Scale};
 
 use super::Draws;
 use super::converted::{Drawn, drawn};

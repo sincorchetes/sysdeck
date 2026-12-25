@@ -10,11 +10,13 @@
     clippy::indexing_slicing
 )]
 
-use smithay::backend::allocator::Fourcc;
-use smithay::backend::renderer::colorspace::{ColorSpace, Primaries, Transfer};
-use smithay::backend::renderer::gles::{GlesError, GlesTexture, software_renderer};
-use smithay::backend::renderer::{Bind, Color32F, ExportMem, Frame, ImportMem, Offscreen};
-use smithay::utils::Size;
+use sysdeck_compositor::backend::allocator::Fourcc;
+use sysdeck_compositor::backend::renderer::colorspace::{ColorSpace, Primaries, Transfer};
+use sysdeck_compositor::backend::renderer::gles::{GlesError, GlesTexture, software_renderer};
+use sysdeck_compositor::backend::renderer::{
+    Bind, Color32F, ExportMem, Frame, ImportMem, Offscreen,
+};
+use sysdeck_compositor::utils::Size;
 
 use super::*;
 

@@ -10,10 +10,10 @@ pub mod card;
 pub mod report;
 pub mod state;
 
-use smithay::backend::allocator::Fourcc;
-use smithay::backend::drm::compositor::FrameFlags;
-use smithay::backend::drm::hdr::{Eotf, HdrCapabilities, HdrOutput};
 use sysdeck_color::Display;
+use sysdeck_compositor::backend::allocator::Fourcc;
+use sysdeck_compositor::backend::drm::compositor::FrameFlags;
+use sysdeck_compositor::backend::drm::hdr::{Eotf, HdrCapabilities, HdrOutput};
 
 use crate::color_policy::{Mode, says_hdr10};
 

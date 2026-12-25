@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use smithay::backend::allocator::{Format, Fourcc, Modifier};
+use sysdeck_compositor::backend::allocator::{Format, Fourcc, Modifier};
 
 /// The formats the compositor draws in: all it needs to show a window and a bar.
 const DRAWN_IN: [Fourcc; 2] = [Fourcc::Argb8888, Fourcc::Xrgb8888];

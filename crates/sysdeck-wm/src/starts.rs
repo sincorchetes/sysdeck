@@ -2,7 +2,7 @@
 //! home page. They have a default and `wm.conf` can say another (`bind XF86Mail exec ...`), or
 //! turn it off (`unbind XF86Mail`). Behind the lock they do nothing.
 
-use smithay::input::keyboard::Keysym;
+use sysdeck_compositor::input::keyboard::Keysym;
 
 /// What a key starts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

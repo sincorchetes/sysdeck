@@ -2,13 +2,13 @@
 //! monitor carries out the events of its HDR state. The calls are the fork's (`use_max_bpc`,
 //! `use_hdr`); what is asked of them, and in which order, is `apply`'s and is tried there.
 
-use smithay::backend::allocator::Fourcc;
-use smithay::backend::allocator::gbm::GbmAllocator;
-use smithay::backend::drm::DrmDeviceFd;
-use smithay::backend::drm::compositor::DrmCompositor;
-use smithay::backend::drm::exporter::gbm::GbmFramebufferExporter;
-use smithay::backend::drm::hdr::HdrOutput;
-use smithay::desktop::utils::OutputPresentationFeedback;
+use sysdeck_compositor::backend::allocator::Fourcc;
+use sysdeck_compositor::backend::allocator::gbm::GbmAllocator;
+use sysdeck_compositor::backend::drm::DrmDeviceFd;
+use sysdeck_compositor::backend::drm::compositor::DrmCompositor;
+use sysdeck_compositor::backend::drm::exporter::gbm::GbmFramebufferExporter;
+use sysdeck_compositor::backend::drm::hdr::HdrOutput;
+use sysdeck_compositor::desktop::utils::OutputPresentationFeedback;
 
 use super::apply::{Hdr10Output, apply, leave};
 use super::state::{Event, State};

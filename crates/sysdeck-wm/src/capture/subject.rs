@@ -1,10 +1,10 @@
 //! What a session of capture looks at: a screen, or a window. A window is seen as it is drawn
 //! by the program, in the pixels of the screen it is on, and only it: nothing of what is around.
 
-use smithay::output::Output;
-use smithay::utils::{Logical, Point, Size};
-use smithay::wayland::foreign_toplevel_list::ForeignToplevelWeakHandle;
-use smithay::wayland::image_capture_source::ImageCaptureSource;
+use sysdeck_compositor::output::Output;
+use sysdeck_compositor::utils::{Logical, Point, Size};
+use sysdeck_compositor::wayland::foreign_toplevel_list::ForeignToplevelWeakHandle;
+use sysdeck_compositor::wayland::image_capture_source::ImageCaptureSource;
 use sysdeck_wm_tree::WindowId;
 
 use super::output_of;

@@ -3,15 +3,15 @@
 
 use std::collections::HashMap;
 
-use smithay::output::Output;
-use smithay::reexports::wayland_protocols::ext::workspace::v1::server::ext_workspace_group_handle_v1::{
+use sysdeck_compositor::output::Output;
+use sysdeck_compositor::reexports::wayland_protocols::ext::workspace::v1::server::ext_workspace_group_handle_v1::{
     ExtWorkspaceGroupHandleV1, GroupCapabilities,
 };
-use smithay::reexports::wayland_protocols::ext::workspace::v1::server::ext_workspace_handle_v1::{
+use sysdeck_compositor::reexports::wayland_protocols::ext::workspace::v1::server::ext_workspace_handle_v1::{
     ExtWorkspaceHandleV1, State as Shown, WorkspaceCapabilities,
 };
-use smithay::reexports::wayland_server::backend::InvalidId;
-use smithay::reexports::wayland_server::{Client, DisplayHandle, Resource};
+use sysdeck_compositor::reexports::wayland_server::backend::InvalidId;
+use sysdeck_compositor::reexports::wayland_server::{Client, DisplayHandle, Resource};
 use sysdeck_wm_tree::{OutputId, WORKSPACES, WorkspaceNumber};
 
 use super::{Group, Handle, List, Pane};
@@ -160,7 +160,7 @@ fn update(list: &mut List, wanted: &HashMap<OutputId, Vec<Shown>>) -> bool {
 
 /// The group of a screen and every workspace in it; their states follow with the next `done`.
 fn announce(
-    manager: &smithay::reexports::wayland_protocols::ext::workspace::v1::server::ext_workspace_manager_v1::ExtWorkspaceManagerV1,
+    manager: &sysdeck_compositor::reexports::wayland_protocols::ext::workspace::v1::server::ext_workspace_manager_v1::ExtWorkspaceManagerV1,
     display: &DisplayHandle,
     client: &Client,
     output: OutputId,

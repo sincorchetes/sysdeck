@@ -3,7 +3,7 @@
 //! `mod` is the main modifier of the shortcuts (Alt nested, Super on the bare screen);
 //! `ctrl`, `shift`, `alt` and `super` are those physical keys.
 
-use smithay::input::keyboard::{Keysym, ModifiersState, xkb};
+use sysdeck_compositor::input::keyboard::{Keysym, ModifiersState, xkb};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Combo {

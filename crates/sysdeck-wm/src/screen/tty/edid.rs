@@ -1,8 +1,8 @@
 //! What the monitor says of itself: its EDID, read from the property of its connector.
 
-use smithay::backend::drm::hdr::HdrCapabilities;
-use smithay::reexports::drm::control::{Device, connector};
 use sysdeck_color::{Display, parse_edid};
+use sysdeck_compositor::backend::drm::hdr::HdrCapabilities;
+use sysdeck_compositor::reexports::drm::control::{Device, connector};
 
 /// The most properties of a connector looked at: what the kernel says is not trusted either.
 const MOST_PROPERTIES: usize = 128;

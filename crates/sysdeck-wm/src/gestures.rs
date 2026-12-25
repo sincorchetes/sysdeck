@@ -2,16 +2,16 @@
 //! (`pointer-gestures`), except the swipes that are the compositor's (`swipe.rs`: out of the
 //! box, three fingers, which change the workspace), which no program sees.
 
-use smithay::backend::input::{
+use sysdeck_compositor::backend::input::{
     Event, GestureBeginEvent, GestureEndEvent, GesturePinchUpdateEvent, GestureSwipeUpdateEvent,
     InputBackend, InputEvent,
 };
-use smithay::input::pointer::{
+use sysdeck_compositor::input::pointer::{
     GestureHoldBeginEvent, GestureHoldEndEvent, GesturePinchBeginEvent, GesturePinchEndEvent,
     GesturePinchUpdateEvent as PinchUpdate, GestureSwipeBeginEvent, GestureSwipeEndEvent,
     GestureSwipeUpdateEvent as SwipeUpdate,
 };
-use smithay::utils::SERIAL_COUNTER;
+use sysdeck_compositor::utils::SERIAL_COUNTER;
 
 use sysdeck_wm_tree::{Direction, WorkspaceNumber};
 

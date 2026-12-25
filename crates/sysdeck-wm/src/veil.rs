@@ -68,8 +68,8 @@ mod tests {
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU32, Ordering};
 
-    use smithay::reexports::calloop::EventLoop;
-    use smithay::reexports::wayland_server::Display;
+    use sysdeck_compositor::reexports::calloop::EventLoop;
+    use sysdeck_compositor::reexports::wayland_server::Display;
     use sysdeck_monitors::Folders;
 
     use super::*;

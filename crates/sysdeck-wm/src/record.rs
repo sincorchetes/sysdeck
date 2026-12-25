@@ -6,7 +6,7 @@
 use std::env;
 use std::ffi::{OsStr, OsString};
 
-use smithay::reexports::wayland_server::Client;
+use sysdeck_compositor::reexports::wayland_server::Client;
 use sysdeck_monitors::{Folders, capture};
 
 use crate::client::ClientState;

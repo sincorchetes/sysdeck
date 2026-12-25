@@ -3,15 +3,15 @@
 //! turned the other way to find what it touches: the screen draws with the inverse of its
 //! transform (as `DrmCompositor` does), so the touch is found with the transform itself.
 
-use smithay::backend::input::{
+use std::collections::HashMap;
+use sysdeck_compositor::backend::input::{
     AbsolutePositionEvent, Device, DeviceCapability, Event, InputBackend, TouchEvent,
 };
-use smithay::input::touch::{DownEvent, MotionEvent, UpEvent};
-use std::collections::HashMap;
+use sysdeck_compositor::input::touch::{DownEvent, MotionEvent, UpEvent};
 
-use smithay::output::Output;
-use smithay::reexports::input;
-use smithay::utils::{Logical, Point, Rectangle, SERIAL_COUNTER, Size, Transform};
+use sysdeck_compositor::output::Output;
+use sysdeck_compositor::reexports::input;
+use sysdeck_compositor::utils::{Logical, Point, Rectangle, SERIAL_COUNTER, Size, Transform};
 use sysdeck_monitors::is_built_in;
 
 use crate::state::State;

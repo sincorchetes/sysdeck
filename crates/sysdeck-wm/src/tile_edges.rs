@@ -1,8 +1,8 @@
 //! The edges between tiled windows, taken with the pointer with no key held: the room around
 //! the windows is ours, so the pointer over it, and a pixel into each window, holds the edge.
 
-use smithay::input::pointer::{CursorIcon, CursorImageStatus};
-use smithay::utils::{Logical, Point};
+use sysdeck_compositor::input::pointer::{CursorIcon, CursorImageStatus};
+use sysdeck_compositor::utils::{Logical, Point};
 use sysdeck_wm_tree::{Direction, Rect, WindowId};
 
 use crate::floating::{Drag, DragKind};

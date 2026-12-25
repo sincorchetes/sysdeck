@@ -1,6 +1,6 @@
 //! The shortcuts: those of i3, with Alt as the modifier because the host keeps Super.
 
-use smithay::input::keyboard::{Keysym, ModifiersState};
+use sysdeck_compositor::input::keyboard::{Keysym, ModifiersState};
 use sysdeck_wm_tree::{Axis, Direction, Layout, WorkspaceNumber};
 
 use crate::marking::Marking;

@@ -6,9 +6,9 @@
 
 use std::sync::Arc;
 
-use smithay::reexports::calloop::LoopHandle;
-use smithay::reexports::wayland_server::{Client, DisplayHandle};
-use smithay::wayland::security_context::{
+use sysdeck_compositor::reexports::calloop::LoopHandle;
+use sysdeck_compositor::reexports::wayland_server::{Client, DisplayHandle};
+use sysdeck_compositor::wayland::security_context::{
     SecurityContext, SecurityContextHandler, SecurityContextListenerSource, SecurityContextState,
 };
 

@@ -5,19 +5,19 @@ use std::error::Error;
 use std::fmt::Display;
 use std::time::Duration;
 
-use smithay::backend::allocator::{Buffer as _, Fourcc};
-use smithay::backend::renderer::damage::OutputDamageTracker;
-use smithay::backend::renderer::element::Kind;
-use smithay::backend::renderer::element::surface::render_elements_from_surface_tree;
-use smithay::backend::renderer::gles::{GlesRenderer, GlesTexture};
-use smithay::backend::renderer::{Bind, ExportMem, Offscreen};
-use smithay::desktop::PopupManager;
-use smithay::output::Output;
-use smithay::utils::{
+use sysdeck_compositor::backend::allocator::{Buffer as _, Fourcc};
+use sysdeck_compositor::backend::renderer::damage::OutputDamageTracker;
+use sysdeck_compositor::backend::renderer::element::Kind;
+use sysdeck_compositor::backend::renderer::element::surface::render_elements_from_surface_tree;
+use sysdeck_compositor::backend::renderer::gles::{GlesRenderer, GlesTexture};
+use sysdeck_compositor::backend::renderer::{Bind, ExportMem, Offscreen};
+use sysdeck_compositor::desktop::PopupManager;
+use sysdeck_compositor::output::Output;
+use sysdeck_compositor::utils::{
     Buffer, Clock, Logical, Monotonic, Physical, Point, Rectangle, Scale, Size, Transform,
 };
-use smithay::wayland::dmabuf::get_dmabuf;
-use smithay::wayland::image_copy_capture::{CaptureFailureReason, Frame, SessionRef};
+use sysdeck_compositor::wayland::dmabuf::get_dmabuf;
+use sysdeck_compositor::wayland::image_copy_capture::{CaptureFailureReason, Frame, SessionRef};
 
 use sysdeck_wm_tree::WindowId;
 

@@ -1,15 +1,15 @@
 //! The clipboard, the middle-button selection and drag and drop: what a program may offer and take.
 
-use smithay::input::Seat;
-use smithay::input::dnd::{DnDGrab, DndGrabHandler, DndTarget, GrabType, Source};
-use smithay::input::pointer::Focus;
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::utils::{Logical, Point, Serial};
-use smithay::wayland::selection::data_device::{
+use sysdeck_compositor::input::Seat;
+use sysdeck_compositor::input::dnd::{DnDGrab, DndGrabHandler, DndTarget, GrabType, Source};
+use sysdeck_compositor::input::pointer::Focus;
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use sysdeck_compositor::utils::{Logical, Point, Serial};
+use sysdeck_compositor::wayland::selection::data_device::{
     DataDeviceHandler, DataDeviceState, WaylandDndGrabHandler,
 };
-use smithay::wayland::selection::primary_selection::clear_primary_selection;
-use smithay::wayland::selection::{SelectionHandler, SelectionSource, SelectionTarget};
+use sysdeck_compositor::wayland::selection::primary_selection::clear_primary_selection;
+use sysdeck_compositor::wayland::selection::{SelectionHandler, SelectionSource, SelectionTarget};
 
 use crate::state::State;
 

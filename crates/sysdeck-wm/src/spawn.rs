@@ -8,7 +8,7 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::thread;
 
-use smithay::reexports::wayland_server::Client;
+use sysdeck_compositor::reexports::wayland_server::Client;
 
 use crate::client::ClientState;
 use crate::state::State;

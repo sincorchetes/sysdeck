@@ -5,9 +5,9 @@
 use std::error::Error;
 use std::time::Duration;
 
-use smithay::output::Mode as OutputMode;
-use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
-use smithay::reexports::drm::control::{Device, Mode, ResourceHandles, connector, crtc};
+use sysdeck_compositor::output::Mode as OutputMode;
+use sysdeck_compositor::reexports::calloop::timer::{TimeoutAction, Timer};
+use sysdeck_compositor::reexports::drm::control::{Device, Mode, ResourceHandles, connector, crtc};
 
 use super::super::cursor::Cursor;
 use super::super::{Painter, Shows, dmabuf};

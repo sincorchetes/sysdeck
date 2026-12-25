@@ -3,12 +3,12 @@
 //! every program (the user's choice, `docs/design/compositor-protocols.md`): any of them can
 //! read what is copied or selected, but those of a sandbox (`sandbox.rs`).
 
-use smithay::reexports::wayland_server::DisplayHandle;
-use smithay::wayland::selection::ext_data_control as ext;
-use smithay::wayland::selection::primary_selection::PrimarySelectionState;
-use smithay::wayland::selection::wlr_data_control as wlr;
+use sysdeck_compositor::reexports::wayland_server::DisplayHandle;
+use sysdeck_compositor::wayland::selection::ext_data_control as ext;
+use sysdeck_compositor::wayland::selection::primary_selection::PrimarySelectionState;
+use sysdeck_compositor::wayland::selection::wlr_data_control as wlr;
 
-use smithay::reexports::wayland_server::Client;
+use sysdeck_compositor::reexports::wayland_server::Client;
 
 use crate::client::ClientState;
 use crate::sandbox::trusted;

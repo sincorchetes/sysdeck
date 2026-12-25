@@ -2,18 +2,18 @@
 //! screen, with all the workspaces in it, each said to be the one that screen shows, or empty
 //! and so not worth showing. The bar can ask for one to be shown on the screen of its group.
 
-use smithay::reexports::wayland_protocols::ext::workspace::v1::server::ext_workspace_group_handle_v1::{
+use sysdeck_compositor::reexports::wayland_protocols::ext::workspace::v1::server::ext_workspace_group_handle_v1::{
     self, ExtWorkspaceGroupHandleV1,
 };
-use smithay::reexports::wayland_protocols::ext::workspace::v1::server::ext_workspace_handle_v1::{
+use sysdeck_compositor::reexports::wayland_protocols::ext::workspace::v1::server::ext_workspace_handle_v1::{
     self, ExtWorkspaceHandleV1, State as Shown,
 };
-use smithay::reexports::wayland_protocols::ext::workspace::v1::server::ext_workspace_manager_v1::{
+use sysdeck_compositor::reexports::wayland_protocols::ext::workspace::v1::server::ext_workspace_manager_v1::{
     self, ExtWorkspaceManagerV1,
 };
-use smithay::reexports::wayland_server::backend::ClientId;
-use smithay::reexports::wayland_server::{Client, DataInit, DisplayHandle, New};
-use smithay::wayland::{Dispatch2, GlobalDispatch2};
+use sysdeck_compositor::reexports::wayland_server::backend::ClientId;
+use sysdeck_compositor::reexports::wayland_server::{Client, DataInit, DisplayHandle, New};
+use sysdeck_compositor::wayland::{Dispatch2, GlobalDispatch2};
 use sysdeck_wm_tree::{OutputId, WorkspaceNumber};
 
 use crate::layers::is_bar;
