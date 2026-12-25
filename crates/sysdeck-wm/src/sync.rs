@@ -1,6 +1,6 @@
 //! `linux-drm-syncobj` (explicit sync): a program names the point of a timeline that is
 //! reached when its picture is finished, and another for us to signal when we are done with
-//! it. A commit is held until the first is reached; smithay signals the second when the
+//! it. A commit is held until the first is reached; `sysdeck_compositor` signals the second when the
 //! buffer is replaced.
 
 use sysdeck_compositor::reexports::calloop::{LoopHandle, RegistrationToken};

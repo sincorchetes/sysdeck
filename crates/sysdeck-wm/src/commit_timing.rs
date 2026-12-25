@@ -1,4 +1,4 @@
-//! `commit-timing`: a program names the time a picture is to be shown, and `smithay` holds its
+//! `commit-timing`: a program names the time a picture is to be shown, and `sysdeck_compositor` holds its
 //! commit until we say that time has come. A frame that is drawn now is shown one refresh
 //! later, so what is let through when a frame goes out is what is due by then.
 

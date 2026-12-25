@@ -1,7 +1,7 @@
 //! `wp-security-context`: a sandbox (Flatpak, for one) makes a socket of its own for the program
 //! it runs, and what connects to it is a program of the sandbox: it is given none of the
 //! protocols that act on the others, and it cannot make a context of its own. The ones that
-//! `smithay` lets the compositor choose for are the clipboard of every program (`data-control`)
+//! `sysdeck_compositor` lets the compositor choose for are the clipboard of every program (`data-control`)
 //! and this one; the rest are as for any program, and say so in `docs/design/compositor-protocols.md`.
 
 use std::sync::Arc;

@@ -1,5 +1,5 @@
 //! Tearing, for the games that ask for it: `wp-tearing-control-v1` lets a program say that a
-//! surface may tear, and the page flips of a screen are then asynchronous (`smithay` with the
+//! surface may tear, and the page flips of a screen are then asynchronous (`sysdeck_compositor` with the
 //! change of `docs/design/compositor.md`, "Tearing"). Only ever for a window that fills the
 //! screen, with nothing locked: whatever else is on the screen is drawn as always.
 //!
