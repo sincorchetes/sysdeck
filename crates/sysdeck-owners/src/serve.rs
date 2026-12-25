@@ -77,13 +77,22 @@ fn answer(
     names: &[&str],
 ) -> Result<(), Denied> {
     if pid_of_descriptor(pidfd) != Some(pid) || has_exited(pidfd) {
-        return Err(Denied::Unknown);
+        return Err(gone(
+            pid,
+            "it is not the process that was asked about, or it exited before its file was read",
+        ));
     }
     let verdict = of_process(proc, pid, trusted, names);
     if has_exited(pidfd) {
-        return Err(Denied::Unknown);
+        return Err(gone(pid, "it exited while its file was read"));
     }
     verdict
+}
+
+/// A process that is not the one asked about or is gone, with why said on stderr.
+fn gone(pid: u32, why: &str) -> Denied {
+    eprintln!("sysdeck-owners: pid {pid} could not be told: {why}");
+    Denied::Unknown
 }
 
 /// The pid that the kernel says a process descriptor is of.
