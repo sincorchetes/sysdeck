@@ -1,0 +1,34 @@
+Third-party software in sysdeck
+===============================
+
+sysdeck is GPL-3.0-or-later (see LICENSE). It is built from the crates below, each under its own
+license, which is kept here with its notice. This file is written by `tools/third-party.sh`
+(cargo-about) from the lock files of the two workspaces; do not edit it by hand.
+
+Not listed: the crates of sysdeck itself (GPL-3.0-or-later), and `vendor/rustables`, a patched copy
+of a GPL-3.0-or-later crate (see vendor/README.md). The git dependencies are listed with the license
+of each part: `sysdeck-client-toolkit` (a fork of the client-toolkit of Smithay) and `sysdeck-compositor`
+(a fork of Smithay) are MIT for what
+comes from Smithay and GPL-3.0-or-later for what was written for them.
+
+{{#each overview}}
+{{#unless (eq id "GPL-3.0-or-later")}}
+{{{name}}}  ({{count}} crates)
+{{/unless}}
+{{/each}}
+
+{{#each licenses}}
+{{#unless (eq id "GPL-3.0-or-later")}}
+
+--------------------------------------------------------------------------------
+{{{name}}}  ({{id}})
+--------------------------------------------------------------------------------
+
+Used by:
+{{#each used_by}}
+  - {{crate.name}} {{crate.version}}{{#if crate.repository}}  {{crate.repository}}{{/if}}
+{{/each}}
+
+{{{text}}}
+{{/unless}}
+{{/each}}
