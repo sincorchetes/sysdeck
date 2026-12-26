@@ -23,6 +23,7 @@
     )
 )]
 
+pub mod activation;
 pub mod color;
 pub mod compositor;
 pub mod data_control;
