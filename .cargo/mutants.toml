@@ -135,6 +135,8 @@ exclude_re = [
     "sysdeck-shot/src/main.rs:.*replace (main|run) ",
     "sysdeck-polkit/src/screen/events.rs:.*impl LayerShellHandler",
     "sysdeck-overlay/src/screen/events.rs:.*<impl (LayerHandler|SeatHandler|KeyboardHandler|CompositorHandler|OutputHandler|Globals) for Screen>",
+    # The Wayland side of the lock screen (`nix/tests/lock.nix` types into it on a real compositor).
+    "sysdeck-lock/src/screen/handlers.rs:.*<impl (SessionLockHandler|OutputHandler|CompositorHandler|Globals) for Screen>",
     # The click on the pile of notifications, the token that is asked for it and the answer need a
     # `Screen` with a surface, a seat and a compositor; what decides what the click does
     # (`opens_program`) is tested, and `nix/tests/wm-session.nix` clicks a notification and reads

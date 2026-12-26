@@ -1,82 +1,55 @@
 //! What the compositor says to the lock screen.
 
 use sysdeck_canvas::scale_of;
-use sysdeck_client_toolkit::compositor::CompositorHandler;
-use sysdeck_client_toolkit::output::{OutputHandler, OutputState};
-use sysdeck_client_toolkit::reexports::client::protocol::{wl_output, wl_surface};
-use sysdeck_client_toolkit::reexports::client::{Connection, QueueHandle};
-use sysdeck_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
-use sysdeck_client_toolkit::seat::SeatState;
-use sysdeck_client_toolkit::session_lock::{
-    SessionLock, SessionLockHandler, SessionLockSurface, SessionLockSurfaceConfigure,
-};
-use sysdeck_client_toolkit::shm::{Shm, ShmHandler};
-use sysdeck_client_toolkit::{
+use sysdeck_wayland::compositor::CompositorHandler;
+use sysdeck_wayland::output::{Output, OutputHandler};
+use sysdeck_wayland::reexports::wayland_client::QueueHandle;
+use sysdeck_wayland::reexports::wayland_client::protocol::{wl_registry::WlRegistry, wl_surface};
+use sysdeck_wayland::registry::Globals;
+use sysdeck_wayland::session_lock::{Configure, SessionLockHandler};
+use sysdeck_wayland::{
     delegate_compositor, delegate_output, delegate_registry, delegate_session_lock, delegate_shm,
-    registry_handlers,
 };
 
-use super::{LARGEST, Screen};
+use super::{Screen, Tag};
 
 impl SessionLockHandler for Screen {
-    fn locked(&mut self, _: &Connection, _: &QueueHandle<Self>, _: SessionLock) {}
+    type Tag = Tag;
+
+    // The lock itself says whether it is locked: nothing is unlocked before.
+    fn locked(&mut self, _: &Tag) {}
 
     // Refused or taken away: there is nothing we may show.
-    fn finished(&mut self, _: &Connection, _: &QueueHandle<Self>, _: SessionLock) {
+    fn finished(&mut self, _: &Tag) {
         self.done = Some(false);
     }
 
-    fn configure(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        surface: SessionLockSurface,
-        configure: SessionLockSurfaceConfigure,
-        _serial: u32,
-    ) {
-        let (width, height) = configure.new_size;
+    // The size is cut by the library, and the answer to the compositor is already given.
+    fn configure(&mut self, tag: &Tag, configure: Configure) {
+        let Some(proxy) = tag else {
+            return;
+        };
         let ours = self
             .covered
             .iter_mut()
-            .find(|c| c.surface.wl_surface() == surface.wl_surface());
+            .find(|c| c.output.as_proxy() == proxy);
         if let Some(covered) = ours {
-            covered.size = Some((width.min(LARGEST), height.min(LARGEST)));
+            covered.size = Some(configure.size);
             self.draw_all();
         }
     }
 }
 
 impl OutputHandler for Screen {
-    fn output_state(&mut self) -> &mut OutputState {
-        &mut self.outputs
-    }
-
     // Surfaces are asked for as soon as a monitor is known: the compositor says locked only
     // when it has something to show.
-    fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, output: wl_output::WlOutput) {
+    fn new_output(&mut self, output: &Output) {
         self.cover(output);
-    }
-
-    fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
-
-    fn output_destroyed(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        output: wl_output::WlOutput,
-    ) {
-        self.covered.retain(|c| c.output != output);
     }
 }
 
 impl CompositorHandler for Screen {
-    fn scale_factor_changed(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        surface: &wl_surface::WlSurface,
-        said: i32,
-    ) {
+    fn scale_factor_changed(&mut self, surface: &wl_surface::WlSurface, said: i32) {
         let ours = self
             .covered
             .iter_mut()
@@ -87,51 +60,35 @@ impl CompositorHandler for Screen {
         }
     }
 
-    fn transform_changed(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: wl_output::Transform,
-    ) {
-    }
-
-    fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: u32) {}
-
-    fn surface_enter(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: &wl_output::WlOutput,
-    ) {
-    }
-
-    fn surface_leave(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: &wl_output::WlOutput,
-    ) {
-    }
+    fn frame(&mut self, _: &wl_surface::WlSurface, _: u32) {}
 }
 
-impl ShmHandler for Screen {
-    fn shm_state(&mut self) -> &mut Shm {
-        &mut self.shm
+impl Globals for Screen {
+    fn global_added(
+        &mut self,
+        registry: &WlRegistry,
+        name: u32,
+        interface: &str,
+        version: u32,
+        queue: &QueueHandle<Self>,
+    ) {
+        self.outputs
+            .added(registry, name, interface, version, queue);
+        self.seats.added(registry, name, interface, version, queue);
     }
-}
 
-impl ProvidesRegistryState for Screen {
-    fn registry(&mut self) -> &mut RegistryState {
-        &mut self.registry
+    fn global_removed(&mut self, name: u32, _: &QueueHandle<Self>) {
+        if let Some(output) = self.outputs.removed(name) {
+            self.covered.retain(|c| c.output != output);
+        }
+        if let Some(seat) = self.seats.removed(name) {
+            self.keyboard_of.retain(|(owner, _)| *owner != seat);
+        }
     }
-    registry_handlers![OutputState, SeatState];
 }
 
 delegate_compositor!(Screen);
 delegate_output!(Screen);
-delegate_session_lock!(Screen);
+delegate_session_lock!(Screen, tag: Tag);
 delegate_shm!(Screen);
 delegate_registry!(Screen);
