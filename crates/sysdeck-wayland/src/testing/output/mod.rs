@@ -17,6 +17,8 @@ use wayland_server::protocol::wl_buffer::WlBuffer;
 use wayland_server::protocol::wl_callback::WlCallback;
 use wayland_server::protocol::wl_compositor::WlCompositor;
 use wayland_server::protocol::wl_output::{self, Mode, Subpixel, Transform, WlOutput};
+use wayland_server::protocol::wl_pointer::WlPointer;
+use wayland_server::protocol::wl_seat::{self, WlSeat};
 use wayland_server::protocol::wl_surface::WlSurface;
 use wayland_server::{
     Client, DataInit, Dispatch, Display, DisplayHandle, GlobalDispatch, New, Resource,
@@ -31,16 +33,23 @@ struct Compositor {
     callbacks: Vec<(WlSurface, WlCallback)>,
     layers: Vec<ZwlrLayerSurfaceV1>,
     buffers: Vec<WlBuffer>,
+    seats: Vec<(usize, WlSeat)>,
+    seat_ids: Vec<Option<GlobalId>>,
+    capabilities: wl_seat::Capability,
+    pointers: Vec<WlPointer>,
+    focus: Option<WlSurface>,
     serial: u32,
 }
 
 mod layer;
 mod script;
+mod seat;
 mod shm;
 mod surfaces;
 
 pub use layer::Asked;
 pub use script::{Command, Control, Spec, Told};
+pub use seat::Move;
 pub use shm::Made;
 
 struct Named(String);
@@ -138,11 +147,17 @@ pub fn start_at(screens: Vec<Spec>, compositor: u32) -> (UnixStream, Control, Re
             callbacks: Vec::new(),
             layers: Vec::new(),
             buffers: Vec::new(),
+            seats: Vec::new(),
+            seat_ids: Vec::new(),
+            capabilities: wl_seat::Capability::empty(),
+            pointers: Vec::new(),
+            focus: None,
             serial: 0,
         }
     };
     let (told, heard) = mpsc::channel();
     state.told = told;
+    state.add_seat(&handle, 7);
     for spec in screens {
         add(&mut state, &handle, spec);
     }
@@ -172,6 +187,10 @@ fn apply(state: &mut Compositor, handle: &DisplayHandle, command: Command) {
         Command::Configure(layer, width, height) => state.layer_configure(layer, width, height),
         Command::Close(layer) => state.layer_close(layer),
         Command::Release(buffer) => state.buffer_released(buffer),
+        Command::AddSeat(version) => state.add_seat(handle, version),
+        Command::RemoveSeat(index) => state.remove_seat(handle, index),
+        Command::SeatsCan(bits) => state.seats_can(bits),
+        Command::Pointer(movement) => state.pointers_do(movement),
         Command::Enter(surface, output) => state.surface_enters(surface, output, true),
         Command::Leave(surface, output) => state.surface_enters(surface, output, false),
         Command::Prefer(surface, scale) => state.surface_prefers(surface, scale),

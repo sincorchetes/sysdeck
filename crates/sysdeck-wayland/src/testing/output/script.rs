@@ -57,6 +57,13 @@ pub enum Command {
     /// That layer (counting from 0) is told how big it is to be; and that layer is closed.
     Configure(usize, u32, u32),
     Close(usize),
+    /// A seat comes, at this version of `wl_seat`; the seat (counting from 0) goes.
+    AddSeat(u32),
+    RemoveSeat(usize),
+    /// What the seats can do now (the bits of `wl_seat.capability`: 1 pointer, 2 keyboard, 4 touch).
+    SeatsCan(u32),
+    /// What the pointers do.
+    Pointer(super::seat::Move),
     /// That buffer (counting from 0 among those not destroyed) is released.
     Release(usize),
     /// That screen is of another scale.
@@ -90,6 +97,9 @@ pub enum Told {
     Buffer(super::shm::Made),
     Attached(i32),
     BufferDestroyed(i32),
+    /// A seat, or a pointer, was let go.
+    SeatReleased,
+    PointerReleased,
 }
 
 /// How the test talks to the compositor.
