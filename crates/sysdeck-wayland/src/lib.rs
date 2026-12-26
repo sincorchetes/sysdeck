@@ -25,8 +25,10 @@
 
 pub mod color;
 pub mod data_control;
+pub mod foreign_toplevel_list;
 pub mod idle_notify;
 mod places;
+mod text;
 pub mod workspace;
 
 #[cfg(any(test, feature = "testing"))]

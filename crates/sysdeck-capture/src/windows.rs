@@ -1,11 +1,10 @@
 //! The windows of the compositor, as it lists them to the programs that may see the screen
-//! (`ext-foreign-toplevel-list`, the protocol itself being `sysdeck_client_toolkit`'s): what a
-//! capture of one is made from. What it says is untrusted: names are cut and the number of
+//! (`ext-foreign-toplevel-list`, the protocol itself being `sysdeck_wayland::foreign_toplevel_list`):
+//! what a capture of one is made from. What it says is untrusted: names are cut and the number of
 //! windows is bounded.
 
-use sysdeck_client_toolkit::delegate_foreign_toplevel_list;
-use sysdeck_client_toolkit::foreign_toplevel_list::ForeignToplevelListHandler;
-use sysdeck_client_toolkit::reexports::protocols::ext::foreign_toplevel_list::v1::client::ext_foreign_toplevel_handle_v1::ExtForeignToplevelHandleV1;
+use sysdeck_wayland::delegate_foreign_toplevel_list;
+use sysdeck_wayland::foreign_toplevel_list::{ForeignToplevelHandler, Toplevel};
 
 use super::seen::Seen;
 
@@ -58,7 +57,7 @@ struct Known<K> {
 
 /// The list. It is generic over what stands for a window so that what it does, which is what
 /// is tested, does not need a compositor to make one.
-pub struct Windows<K = ExtForeignToplevelHandleV1> {
+pub struct Windows<K = Toplevel> {
     list: Vec<Known<K>>,
 }
 
@@ -125,25 +124,26 @@ impl<K: PartialEq> Windows<K> {
     }
 }
 
-impl ForeignToplevelListHandler for Seen {
-    fn toplevel_added(&mut self, handle: ExtForeignToplevelHandleV1) {
-        self.windows.add(handle);
+// The library destroys the handle of a window right after it says it closed.
+impl ForeignToplevelHandler for Seen {
+    fn toplevel_added(&mut self, toplevel: &Toplevel) {
+        self.windows.add(toplevel.clone());
     }
 
-    fn title(&mut self, handle: &ExtForeignToplevelHandleV1, title: String) {
-        self.windows.said_title(handle, title);
+    fn title(&mut self, toplevel: &Toplevel, title: String) {
+        self.windows.said_title(toplevel, title);
     }
 
-    fn app_id(&mut self, handle: &ExtForeignToplevelHandleV1, app_id: String) {
-        self.windows.said_app_id(handle, app_id);
+    fn app_id(&mut self, toplevel: &Toplevel, app_id: String) {
+        self.windows.said_app_id(toplevel, app_id);
     }
 
-    fn identifier(&mut self, handle: &ExtForeignToplevelHandleV1, identifier: String) {
-        self.windows.said_identifier(handle, identifier);
+    fn identifier(&mut self, toplevel: &Toplevel, identifier: String) {
+        self.windows.said_identifier(toplevel, identifier);
     }
 
-    fn closed(&mut self, handle: &ExtForeignToplevelHandleV1) {
-        self.windows.said_closed(handle);
+    fn closed(&mut self, toplevel: &Toplevel) {
+        self.windows.said_closed(toplevel);
     }
 }
 

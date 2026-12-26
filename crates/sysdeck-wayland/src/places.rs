@@ -5,8 +5,8 @@
 //! descriptions being asked for, the workspaces it announces): a place is taken when one is kept
 //! and given back when it is dropped.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// How many places are taken, and how many there may be.
 #[derive(Clone)]
@@ -41,6 +41,29 @@ pub struct Place(Arc<AtomicUsize>);
 impl Drop for Place {
     fn drop(&mut self) {
         self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+/// What an object that a compositor made carries: the place it holds, if it was admitted. What is
+/// not admitted is destroyed and what it says is not looked at.
+#[derive(Default)]
+pub struct Admitted {
+    place: Mutex<Option<Place>>,
+}
+
+impl Admitted {
+    /// Keeps `place`, if there was one; says whether the object is admitted.
+    pub fn admit(&self, place: Option<Place>) -> bool {
+        let admitted = place.is_some();
+        *self.place.lock().unwrap_or_else(PoisonError::into_inner) = place;
+        admitted
+    }
+
+    pub fn is_admitted(&self) -> bool {
+        self.place
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_some()
     }
 }
 
