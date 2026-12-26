@@ -3,50 +3,29 @@
 
 //! What each object of the protocol carries with it (its user data).
 
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use wayland_protocols::wp::color_management::v1::client::wp_color_management_surface_v1::WpColorManagementSurfaceV1;
 
 use super::types::{Description, Subject, Supported};
+use crate::places::{Place, Places};
 
 /// The most descriptions that are asked for at once on one watch. A compositor that changes the
 /// preferred description faster than that is answered when it has caught up: it says again.
 pub(super) const MOST_IN_FLIGHT: usize = 8;
 
-/// A place among those that a watch may use at once; the place is given back when it is dropped.
-pub struct Place(Arc<AtomicUsize>);
-
-impl Place {
-    fn take(count: &Arc<AtomicUsize>) -> Option<Self> {
-        let before = count.fetch_add(1, Ordering::AcqRel);
-        if before < MOST_IN_FLIGHT {
-            Some(Self(Arc::clone(count)))
-        } else {
-            count.fetch_sub(1, Ordering::AcqRel);
-            None
-        }
-    }
-}
-
-impl Drop for Place {
-    fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::AcqRel);
-    }
-}
-
 /// What a watch of an output or of a surface carries: what the program calls it by, and how many
 /// descriptions are being asked for.
 pub struct Watch<T> {
     pub(super) tag: T,
-    in_flight: Arc<AtomicUsize>,
+    in_flight: Places,
 }
 
 impl<T: Clone> Watch<T> {
     pub fn new(tag: T) -> Self {
         Self {
             tag,
-            in_flight: Arc::default(),
+            in_flight: Places::new(MOST_IN_FLIGHT),
         }
     }
 
@@ -56,7 +35,7 @@ impl<T: Clone> Watch<T> {
             tag: self.tag.clone(),
             subject,
             then: Then::Read,
-            _place: Some(Place::take(&self.in_flight)?),
+            _place: Some(self.in_flight.take()?),
         })
     }
 }

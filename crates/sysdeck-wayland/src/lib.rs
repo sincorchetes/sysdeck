@@ -18,12 +18,15 @@
         clippy::unwrap_used,
         clippy::expect_used,
         clippy::panic,
-        clippy::indexing_slicing
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects
     )
 )]
 
 pub mod color;
 pub mod data_control;
+mod places;
+pub mod workspace;
 
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;

@@ -21,9 +21,7 @@ use sysdeck_client_toolkit::shell::wlr_layer::{
 };
 use sysdeck_client_toolkit::shm::Shm;
 use sysdeck_client_toolkit::shm::slot::SlotPool;
-use sysdeck_client_toolkit::reexports::protocols::ext::workspace::v1::client::ext_workspace_group_handle_v1::ExtWorkspaceGroupHandleV1;
-use sysdeck_client_toolkit::reexports::protocols::ext::workspace::v1::client::ext_workspace_handle_v1::ExtWorkspaceHandleV1;
-use sysdeck_client_toolkit::workspace::WorkspaceManagerState;
+use sysdeck_wayland::workspace::{Group, Workspace, WorkspaceState};
 
 use crate::battery::{self, Charge};
 use crate::capturing::{self, Capture};
@@ -61,8 +59,8 @@ pub struct Bar {
     /// One for each screen.
     strips: Vec<Strip>,
     /// To ask for a workspace; `None` where the compositor lists none.
-    manager: Option<WorkspaceManagerState>,
-    pub workspaces: Groups<ExtWorkspaceHandleV1, ExtWorkspaceGroupHandleV1, wl_output::WlOutput>,
+    manager: Option<WorkspaceState>,
+    pub workspaces: Groups<Workspace, Group, wl_output::WlOutput>,
     charge: Option<Charge>,
     /// What is playing, if anything.
     song: Option<String>,
@@ -111,7 +109,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         layer_shell: LayerShell::bind(&globals, &handle)?,
         queue: handle.clone(),
         strips: Vec::new(),
-        manager: WorkspaceManagerState::bind(&globals, &handle).ok(),
+        manager: WorkspaceState::bind(&globals, &handle).ok(),
         workspaces: Groups::default(),
         charge: None,
         song: None,

@@ -237,4 +237,10 @@ exclude_re = [
     # `follow_over`, which the tests run over a compositor of the test: only a session tells these two
     # lines apart (`nix/tests/wm-session.nix` runs the service).
     "sysdeck-clipboardd/src/watch.rs:.*replace follow -> Result<\\(\\), String> with Ok\\(\\(\\)\\)",
+    # The bar hands what the library tells of the workspaces to its table (`Groups`, tested): each
+    # handler is one line, and trying them needs a `Bar`, which needs the layer shell, the shm and the
+    # seat of a compositor. What the library does with the compositor is tested in `sysdeck-wayland`
+    # with a compositor of the test, and the bar shows the workspaces in `nix/tests/wm-session.nix`.
+    "sysdeck-bar/src/screen/workspace_events.rs:.*replace <impl WorkspaceHandler for Bar>",
+    "sysdeck-bar/src/screen/clicks.rs:.*replace Bar::show_workspace with \\(\\)",
 ]
