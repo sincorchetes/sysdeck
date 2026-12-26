@@ -7305,11 +7305,11 @@ dependencies = [
  "sys-locale",
  "sysdeck-canvas",
  "sysdeck-cli",
- "sysdeck-client-toolkit",
  "sysdeck-core",
  "sysdeck-look",
  "sysdeck-pam",
  "sysdeck-testutil",
+ "sysdeck-wayland",
 ]
 
 [[package]]

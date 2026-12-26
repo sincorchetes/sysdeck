@@ -1,10 +1,8 @@
 //! The keyboard of the lock screen.
 
-use sysdeck_client_toolkit::reexports::client::protocol::{wl_keyboard, wl_seat, wl_surface};
-use sysdeck_client_toolkit::reexports::client::{Connection, QueueHandle};
-use sysdeck_client_toolkit::seat::keyboard::{KeyEvent, KeyboardHandler, Keysym, Modifiers};
-use sysdeck_client_toolkit::seat::{Capability, SeatHandler, SeatState};
-use sysdeck_client_toolkit::{delegate_keyboard, delegate_seat};
+use sysdeck_wayland::seat::keyboard::{KeyEvent, KeyboardHandler, Keyboards, Keysym, Modifiers};
+use sysdeck_wayland::seat::{Capability, Seat, SeatHandler};
+use sysdeck_wayland::{delegate_keyboard, delegate_seat};
 
 use crate::prompt::Key;
 use crate::screen::Screen;
@@ -22,94 +20,35 @@ fn key(keysym: Keysym, text: Option<&str>, control: bool) -> Option<Key<'_>> {
 }
 
 impl SeatHandler for Screen {
-    fn seat_state(&mut self) -> &mut SeatState {
-        &mut self.seats
-    }
-
-    fn new_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat) {}
-
-    fn new_capability(
-        &mut self,
-        _: &Connection,
-        queue: &QueueHandle<Self>,
-        seat: wl_seat::WlSeat,
-        capability: Capability,
-    ) {
-        if capability == Capability::Keyboard
-            && let Err(error) = self.seats.get_keyboard(queue, &seat, None)
-        {
-            eprintln!("sysdeck-lock: no keyboard: {error}");
+    fn new_capability(&mut self, seat: &Seat, capability: Capability) {
+        if capability == Capability::Keyboard && !self.has_keyboard(seat) {
+            self.keyboard_of
+                .push((seat.clone(), seat.get_keyboard(&self.queue)));
         }
     }
 
-    fn remove_capability(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: wl_seat::WlSeat,
-        _: Capability,
-    ) {
+    fn remove_capability(&mut self, seat: &Seat, capability: Capability) {
+        if capability == Capability::Keyboard {
+            self.keyboard_of.retain(|(owner, _)| owner != seat);
+        }
     }
-
-    fn remove_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat) {}
 }
 
 impl KeyboardHandler for Screen {
-    fn enter(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_keyboard::WlKeyboard,
-        _: &wl_surface::WlSurface,
-        _: u32,
-        _: &[u32],
-        _: &[Keysym],
-    ) {
+    fn keyboards(&mut self) -> &mut Keyboards {
+        &mut self.keyboards
     }
 
-    fn leave(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_keyboard::WlKeyboard,
-        _: &wl_surface::WlSurface,
-        _: u32,
-    ) {
-    }
-
-    fn press_key(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_keyboard::WlKeyboard,
-        _: u32,
-        event: KeyEvent,
-    ) {
+    fn press_key(&mut self, _: &Seat, event: KeyEvent) {
         let control = self.control;
         if let Some(key) = key(event.keysym, event.utf8.as_deref(), control) {
             self.press(key);
         }
     }
 
-    fn release_key(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_keyboard::WlKeyboard,
-        _: u32,
-        _: KeyEvent,
-    ) {
-    }
+    fn release_key(&mut self, _: &Seat, _: KeyEvent) {}
 
-    fn update_modifiers(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_keyboard::WlKeyboard,
-        _: u32,
-        modifiers: Modifiers,
-        _layout: u32,
-    ) {
+    fn update_modifiers(&mut self, _: &Seat, modifiers: Modifiers) {
         self.control = modifiers.ctrl;
     }
 }
