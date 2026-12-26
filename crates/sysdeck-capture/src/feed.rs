@@ -91,7 +91,7 @@ impl Capturer {
             .ok_or("there is no such window")?;
         let source = self
             .capture
-            .create_window_source(handle, &qh)
+            .create_window_source(handle.as_proxy(), &qh)
             .ok_or("the compositor does not let this program see a window")?;
         self.open_source(source, pointer, stop)
     }

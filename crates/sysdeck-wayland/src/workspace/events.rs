@@ -13,18 +13,7 @@ use wayland_protocols::ext::workspace::v1::client::{
 use super::data::{Entry, ManagerData};
 use super::handler::{LONGEST_NAME, Status, WorkspaceHandler};
 use super::{Group, Workspace, WorkspaceState};
-
-/// `name` cut to at most `most` bytes, at the end of a letter.
-pub(super) fn cut(mut name: String, most: usize) -> String {
-    let end = name
-        .char_indices()
-        .map(|(start, letter)| start.saturating_add(letter.len_utf8()))
-        .take_while(|end| *end <= most)
-        .last()
-        .unwrap_or(0);
-    name.truncate(end);
-    name
-}
+use crate::text::cut;
 
 pub(super) fn status_of(state: WEnum<State>) -> Status {
     let state = match state {

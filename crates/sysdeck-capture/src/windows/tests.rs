@@ -1,3 +1,5 @@
+use sysdeck_wayland::testing::foreign_toplevel_list::{Script, Spec, start};
+
 use super::*;
 
 fn said(details: &mut Details, identifier: &str, title: &str, app_id: &str) {
@@ -136,34 +138,76 @@ fn the_list_is_bounded_and_those_that_closed_make_room() {
     assert_eq!(list.open().len(), MOST_WINDOWS);
 }
 
-/// A handle of a connection that nobody answers: the handler is given it, nobody looks at it.
-fn inert() -> ExtForeignToplevelHandleV1 {
-    use std::os::unix::net::UnixStream;
-    use sysdeck_client_toolkit::reexports::client::{Connection, Proxy};
+/// The windows that `seen` is told of by a compositor of the test that lists these.
+fn told_by_a_compositor(script: Script) -> Seen {
+    use sysdeck_wayland::foreign_toplevel_list::ForeignToplevelListState;
+    use sysdeck_wayland::reexports::wayland_client::Connection;
+    use sysdeck_wayland::reexports::wayland_client::globals::registry_queue_init;
 
-    let (ours, _theirs) = UnixStream::pair().expect("a pair of sockets");
-    let connection = Connection::from_socket(ours).expect("a connection over the socket");
-    ExtForeignToplevelHandleV1::inert(connection.backend().downgrade())
+    let (socket, _told) = start(script);
+    let connection = Connection::from_socket(socket).expect("a connection over the socket");
+    let (globals, mut queue) = registry_queue_init::<Seen>(&connection).expect("the globals");
+    let _list = ForeignToplevelListState::bind(&globals, &queue.handle()).expect("the list");
+    let mut seen = Seen::default();
+    for _ in 0..3 {
+        queue.roundtrip(&mut seen).expect("the compositor answers");
+    }
+    seen
+}
+
+fn window(identifier: &str, title: &str, app_id: &str) -> Spec {
+    Spec {
+        identifier: identifier.to_owned(),
+        title: title.to_owned(),
+        app_id: app_id.to_owned(),
+    }
 }
 
 #[test]
-fn what_the_toolkit_hands_over_reaches_the_list_of_windows() {
-    let handle = inert();
-    let mut seen = Seen::default();
-    ForeignToplevelListHandler::toplevel_added(&mut seen, handle.clone());
-    ForeignToplevelListHandler::title(&mut seen, &handle, "Terminal".to_owned());
-    ForeignToplevelListHandler::app_id(&mut seen, &handle, "foot".to_owned());
-    assert!(seen.windows.open().is_empty());
-    ForeignToplevelListHandler::identifier(&mut seen, &handle, "abc".to_owned());
+fn what_the_library_hands_over_reaches_the_list_of_windows() {
+    let seen = told_by_a_compositor(Script {
+        toplevels: vec![
+            window("abc", "Terminal", "foot"),
+            window("def", "Files", "files"),
+        ],
+        ..Script::default()
+    });
+    let mut open = seen.windows.open();
+    open.sort_by(|a, b| a.identifier.cmp(&b.identifier));
     assert_eq!(
-        seen.windows.open(),
-        [Window {
-            identifier: "abc".to_owned(),
-            title: "Terminal".to_owned(),
-            app_id: "foot".to_owned(),
-        }]
+        open,
+        [
+            Window {
+                identifier: "abc".to_owned(),
+                title: "Terminal".to_owned(),
+                app_id: "foot".to_owned(),
+            },
+            Window {
+                identifier: "def".to_owned(),
+                title: "Files".to_owned(),
+                app_id: "files".to_owned(),
+            },
+        ]
     );
-    assert_eq!(seen.windows.handle_of("abc"), Some(&handle));
-    ForeignToplevelListHandler::closed(&mut seen, &handle);
-    assert!(seen.windows.open().is_empty());
+    assert!(seen.windows.handle_of("abc").is_some());
+    assert!(seen.windows.handle_of("zzz").is_none());
+}
+
+#[test]
+fn a_window_that_closes_leaves_the_list() {
+    let seen = told_by_a_compositor(Script {
+        toplevels: vec![
+            window("abc", "Terminal", "foot"),
+            window("def", "Files", "files"),
+        ],
+        then_close_first: true,
+    });
+    let open: Vec<String> = seen
+        .windows
+        .open()
+        .into_iter()
+        .map(|w| w.identifier)
+        .collect();
+    assert_eq!(open, ["def"]);
+    assert!(seen.windows.handle_of("abc").is_none());
 }

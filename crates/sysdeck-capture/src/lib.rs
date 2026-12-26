@@ -17,11 +17,11 @@ use std::error::Error;
 use std::sync::atomic::AtomicBool;
 
 use sysdeck_client_toolkit::dmabuf::DmabufState;
-use sysdeck_client_toolkit::foreign_toplevel_list::ForeignToplevelListState;
 use sysdeck_client_toolkit::image_copy_capture::ImageCopyCaptureState;
 use sysdeck_client_toolkit::reexports::client::globals::registry_queue_init;
 use sysdeck_client_toolkit::reexports::client::protocol::wl_output::WlOutput;
 use sysdeck_client_toolkit::reexports::client::{Connection, EventQueue};
+use sysdeck_wayland::foreign_toplevel_list::ForeignToplevelListState;
 
 pub use choose::{ABGR8888, ARGB8888, XBGR8888, XRGB8888};
 
