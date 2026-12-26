@@ -6,16 +6,13 @@ use std::error::Error;
 use std::time::Duration;
 
 use sysdeck_canvas::Canvas;
-use sysdeck_client_toolkit::compositor::Region;
-use sysdeck_client_toolkit::reexports::calloop::RegistrationToken;
-use sysdeck_client_toolkit::reexports::calloop::timer::{TimeoutAction, Timer};
-use sysdeck_client_toolkit::reexports::client::protocol::{wl_output, wl_shm, wl_surface};
-use sysdeck_client_toolkit::shell::WaylandSurface;
-use sysdeck_client_toolkit::shell::wlr_layer::{
-    Anchor, KeyboardInteractivity, Layer, LayerSurface,
-};
+use sysdeck_wayland::layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerSurface};
+use sysdeck_wayland::reexports::calloop::RegistrationToken;
+use sysdeck_wayland::reexports::calloop::timer::{TimeoutAction, Timer};
+use sysdeck_wayland::reexports::wayland_client::protocol::{wl_output, wl_surface};
+use sysdeck_wayland::shm::PixelFormat;
 
-use super::Bar;
+use super::{Bar, Part};
 use crate::picture::{HEIGHT, SLOT, Tip as Said};
 use crate::{indicators, tray};
 use sysdeck_core::bar_indicators::Indicator;
@@ -187,41 +184,35 @@ impl Bar {
     }
 
     fn tip_layer(&self, output: &wl_output::WlOutput, size: (u32, u32), left: i32) -> LayerSurface {
-        let layer = self.layer_shell.create_layer_surface(
-            &self.queue,
+        let layer = self.layer_shell.create(
             self.compositor.create_surface(&self.queue),
-            Layer::Overlay,
-            Some("sysdeck-bar-tip"),
             Some(output),
+            Layer::Overlay,
+            "sysdeck-bar-tip",
+            Part::Tip,
+            &self.queue,
         );
-        layer.set_anchor(Anchor::TOP | Anchor::LEFT);
+        layer.set_anchor(Anchor::Top | Anchor::Left);
         layer.set_size(size.0, size.1);
         layer.set_margin(i32::try_from(HEIGHT).unwrap_or(0) + GAP, 0, 0, left);
         layer.set_keyboard_interactivity(KeyboardInteractivity::None);
         // An empty region: the pointer goes through to what is under.
-        if let Ok(region) = Region::new(&self.compositor) {
-            layer.set_input_region(Some(region.wl_region()));
-        }
+        let region = self.compositor.create_region(&self.queue);
+        layer.set_input_region(Some(&region));
         layer.commit();
         layer
     }
 
-    /// The compositor says the layer is there. Says whether it is the tooltip's.
-    pub fn tip_configured(&mut self, layer: &LayerSurface) -> bool {
-        let Some(shown) = self.tip.shown.as_mut().filter(|s| s.layer == *layer) else {
-            return false;
-        };
-        shown.ready = true;
-        self.dirty = true;
-        true
+    /// The compositor says the layer is there.
+    pub fn tip_configured(&mut self) {
+        if let Some(shown) = self.tip.shown.as_mut() {
+            shown.ready = true;
+            self.dirty = true;
+        }
     }
 
-    pub fn tip_closed(&mut self, layer: &LayerSurface) -> bool {
-        let is = self.tip.shown.as_ref().is_some_and(|s| s.layer == *layer);
-        if is {
-            self.tip.shown = None;
-        }
-        is
+    pub fn tip_closed(&mut self) {
+        self.tip.shown = None;
     }
 
     /// Draws the tooltip once the compositor has said it is there, and again when the colors
@@ -236,15 +227,16 @@ impl Bar {
             i32::try_from(width * scale)?,
             i32::try_from(height * scale)?,
         );
-        let (buffer, pixels) =
-            self.pool
-                .create_buffer(wide, high, wide * 4, wl_shm::Format::Argb8888)?;
-        let mut canvas = Canvas::scaled(pixels, width, scale);
+        let mut pixels = self
+            .pool
+            .canvas(wide, high, wide * 4, PixelFormat::Argb8888)?;
+        let mut canvas = Canvas::scaled(pixels.pixels_mut(), width, scale);
         self.painter
             .tip(&mut canvas, shown.size, tip_of(&shown.words));
+        let buffer = self.pool.submit(pixels, &self.queue)?;
         let surface = shown.layer.wl_surface();
         surface.set_buffer_scale(i32::try_from(scale)?);
-        buffer.attach_to(surface)?;
+        buffer.attach_to(surface);
         surface.damage_buffer(0, 0, wide, high);
         surface.commit();
         Ok(())

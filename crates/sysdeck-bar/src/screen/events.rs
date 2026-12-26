@@ -1,104 +1,69 @@
 //! What the compositor says to the bar.
 
 use sysdeck_canvas::scale_of;
-use sysdeck_client_toolkit::compositor::CompositorHandler;
-use sysdeck_client_toolkit::output::{OutputHandler, OutputState};
-use sysdeck_client_toolkit::reexports::client::protocol::{
-    wl_output, wl_pointer, wl_seat, wl_surface,
+use sysdeck_wayland::compositor::CompositorHandler;
+use sysdeck_wayland::layer_shell::{Configure, LayerHandler};
+use sysdeck_wayland::output::{Output, OutputHandler};
+use sysdeck_wayland::reexports::wayland_client::QueueHandle;
+use sysdeck_wayland::reexports::wayland_client::protocol::{wl_registry::WlRegistry, wl_surface};
+use sysdeck_wayland::registry::Globals;
+use sysdeck_wayland::seat::{
+    Capability, PointerEvent, PointerEventKind, PointerHandler, Seat, SeatHandler,
 };
-use sysdeck_client_toolkit::reexports::client::{Connection, QueueHandle};
-use sysdeck_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
-use sysdeck_client_toolkit::seat::pointer::{PointerEvent, PointerEventKind, PointerHandler};
-use sysdeck_client_toolkit::seat::{Capability, SeatHandler, SeatState};
-use sysdeck_client_toolkit::shell::wlr_layer::{
-    LayerShellHandler, LayerSurface, LayerSurfaceConfigure,
-};
-use sysdeck_client_toolkit::shm::{Shm, ShmHandler};
-use sysdeck_client_toolkit::{
-    delegate_compositor, delegate_keyboard, delegate_layer, delegate_output, delegate_pointer,
-    delegate_registry, delegate_seat, delegate_shm, registry_handlers,
+use sysdeck_wayland::{
+    delegate_compositor, delegate_keyboard, delegate_layer_shell, delegate_output,
+    delegate_pointer, delegate_registry, delegate_seat, delegate_shm,
 };
 
-use super::{Bar, keys};
+use super::{Bar, Part};
 
-impl LayerShellHandler for Bar {
-    fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface) {
-        if !self.menu_closed(layer) && !self.tip_closed(layer) {
-            self.taken_away(layer);
+impl LayerHandler for Bar {
+    type Tag = Part;
+
+    fn closed(&mut self, part: &Part) {
+        match part {
+            Part::Strip(output) => self.uncover(output),
+            Part::Menu => self.close_menu(),
+            Part::Tip => self.tip_closed(),
         }
     }
 
-    fn configure(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        layer: &LayerSurface,
-        configure: LayerSurfaceConfigure,
-        _serial: u32,
-    ) {
-        if !self.menu_configured(layer, configure.new_size) && !self.tip_configured(layer) {
-            self.resize(layer, configure.new_size.0);
+    fn configure(&mut self, part: &Part, configure: Configure) {
+        match part {
+            Part::Strip(output) => self.resize(output, configure.size.0),
+            Part::Menu => self.menu_configured(configure.size),
+            Part::Tip => self.tip_configured(),
         }
     }
 }
 
 impl SeatHandler for Bar {
-    fn seat_state(&mut self) -> &mut SeatState {
-        &mut self.seats
-    }
-
-    fn new_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat) {}
-
-    fn new_capability(
-        &mut self,
-        _: &Connection,
-        queue: &QueueHandle<Self>,
-        seat: wl_seat::WlSeat,
-        capability: Capability,
-    ) {
-        if capability == Capability::Pointer
-            && let Err(error) = self.seats.get_pointer(queue, &seat)
-        {
-            eprintln!("sysdeck-bar: no pointer: {error}");
+    fn new_capability(&mut self, seat: &Seat, capability: Capability) {
+        if capability == Capability::Pointer && !self.pointer_of.iter().any(|(s, _)| s == seat) {
+            self.pointer_of
+                .push((seat.clone(), seat.get_pointer(&self.queue)));
         }
         // Only the menu takes keys, while it is open.
-        if capability == Capability::Keyboard
-            && let Err(error) = self.seats.get_keyboard_with_repeat(
-                queue,
-                &seat,
-                None,
-                self.events.clone(),
-                Box::new(|bar, _, event| {
-                    if let Some(key) = keys::repeating(event.keysym) {
-                        bar.menu_key(key);
-                    }
-                }),
-            )
-        {
-            eprintln!("sysdeck-bar: no keyboard: {error}");
+        if capability == Capability::Keyboard && !self.keyboard_of.iter().any(|(s, _)| s == seat) {
+            self.keyboard_of
+                .push((seat.clone(), seat.get_keyboard(&self.queue)));
         }
     }
 
-    fn remove_capability(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: wl_seat::WlSeat,
-        _: Capability,
-    ) {
+    fn remove_capability(&mut self, seat: &Seat, capability: Capability) {
+        match capability {
+            Capability::Pointer => self.pointer_of.retain(|(owner, _)| owner != seat),
+            Capability::Keyboard => {
+                self.keyboard_of.retain(|(owner, _)| owner != seat);
+                self.repeat.stop(&self.events);
+            }
+            _ => {}
+        }
     }
-
-    fn remove_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat) {}
 }
 
 impl PointerHandler for Bar {
-    fn pointer_frame(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_pointer::WlPointer,
-        events: &[PointerEvent],
-    ) {
+    fn pointer_frame(&mut self, _: &Seat, events: &[PointerEvent]) {
         for event in events {
             if self.menu_pointer(&event.surface, &event.kind, event.position) {
                 continue;
@@ -120,85 +85,49 @@ impl PointerHandler for Bar {
 
 // Each strip has a fixed height.
 impl CompositorHandler for Bar {
-    fn scale_factor_changed(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        surface: &wl_surface::WlSurface,
-        said: i32,
-    ) {
+    fn scale_factor_changed(&mut self, surface: &wl_surface::WlSurface, said: i32) {
         if !self.menu_rescale(surface, scale_of(said)) {
             self.rescale(surface, said);
         }
     }
 
-    fn transform_changed(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: wl_output::Transform,
-    ) {
-    }
-
-    fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: u32) {}
-
-    fn surface_enter(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: &wl_output::WlOutput,
-    ) {
-    }
-
-    fn surface_leave(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: &wl_output::WlOutput,
-    ) {
-    }
+    fn frame(&mut self, _: &wl_surface::WlSurface, _: u32) {}
 }
 
 impl OutputHandler for Bar {
-    fn output_state(&mut self) -> &mut OutputState {
-        &mut self.outputs
-    }
-
-    fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, output: wl_output::WlOutput) {
+    fn new_output(&mut self, output: &Output) {
         self.cover(output);
     }
+}
 
-    fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
-
-    fn output_destroyed(
+impl Globals for Bar {
+    fn global_added(
         &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        output: wl_output::WlOutput,
+        registry: &WlRegistry,
+        name: u32,
+        interface: &str,
+        version: u32,
+        queue: &QueueHandle<Self>,
     ) {
-        self.uncover(&output);
+        self.outputs
+            .added(registry, name, interface, version, queue);
+        self.seats.added(registry, name, interface, version, queue);
     }
-}
 
-impl ShmHandler for Bar {
-    fn shm_state(&mut self) -> &mut Shm {
-        &mut self.shm
+    fn global_removed(&mut self, name: u32, _: &QueueHandle<Self>) {
+        if let Some(output) = self.outputs.removed(name) {
+            self.uncover(output.as_proxy());
+        }
+        if let Some(seat) = self.seats.removed(name) {
+            self.pointer_of.retain(|(owner, _)| *owner != seat);
+            self.keyboard_of.retain(|(owner, _)| *owner != seat);
+        }
     }
-}
-
-impl ProvidesRegistryState for Bar {
-    fn registry(&mut self) -> &mut RegistryState {
-        &mut self.registry
-    }
-    registry_handlers![OutputState, SeatState];
 }
 
 delegate_compositor!(Bar);
 delegate_output!(Bar);
-delegate_layer!(Bar);
+delegate_layer_shell!(Bar, tag: Part);
 delegate_seat!(Bar);
 delegate_pointer!(Bar);
 delegate_keyboard!(Bar);

@@ -3,11 +3,11 @@
 
 use std::error::Error;
 
-use sysdeck_client_toolkit::reexports::calloop::generic::Generic;
-use sysdeck_client_toolkit::reexports::calloop::{Interest, LoopHandle, Mode, PostAction};
 use sysdeck_core::bar_tray::{DEFAULT_OVERLAY_PERCENT, TrayPosition};
 use sysdeck_core::config::Store;
 use sysdeck_look::Watch;
+use sysdeck_wayland::reexports::calloop::generic::Generic;
+use sysdeck_wayland::reexports::calloop::{Interest, LoopHandle, Mode, PostAction};
 
 use super::Bar;
 use crate::indicators;

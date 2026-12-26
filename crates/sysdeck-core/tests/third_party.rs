@@ -7,8 +7,8 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The two forks of Smithay: MIT for what comes from it, so they are listed.
-const FORKS: [&str; 2] = ["sysdeck-client-toolkit ", "sysdeck-compositor "];
+/// The fork of Smithay: MIT for what comes from it, so it is listed.
+const FORKS: [&str; 1] = ["sysdeck-compositor "];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -72,7 +72,7 @@ fn the_notices_of_the_compositor_are_of_what_its_lock_has() {
 }
 
 #[test]
-fn the_crates_of_sysdeck_are_not_listed_as_third_party_but_for_its_two_forks_of_smithay() {
+fn the_crates_of_sysdeck_are_not_listed_as_third_party_but_for_its_fork_of_smithay() {
     for path in ["THIRD-PARTY", "crates/sysdeck-wm/THIRD-PARTY"] {
         let notices = fs::read_to_string(root().join(path)).unwrap();
         let ours: Vec<_> = listed(&notices)

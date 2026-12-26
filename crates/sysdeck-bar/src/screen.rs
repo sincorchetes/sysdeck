@@ -4,23 +4,22 @@ use std::error::Error;
 
 use jiff::ZonedDateTime;
 use sysdeck_canvas::scale_of;
-use sysdeck_client_toolkit::compositor::CompositorState;
-use sysdeck_client_toolkit::output::OutputState;
-use sysdeck_client_toolkit::reexports::calloop::channel::{self, Event};
-use sysdeck_client_toolkit::reexports::calloop::timer::{TimeoutAction, Timer};
-use sysdeck_client_toolkit::reexports::calloop::{EventLoop, LoopHandle};
-use sysdeck_client_toolkit::reexports::calloop_wayland_source::WaylandSource;
-use sysdeck_client_toolkit::reexports::client::globals::registry_queue_init;
-use sysdeck_client_toolkit::reexports::client::protocol::{wl_output, wl_surface};
-use sysdeck_client_toolkit::reexports::client::{Connection, QueueHandle};
-use sysdeck_client_toolkit::registry::RegistryState;
-use sysdeck_client_toolkit::seat::SeatState;
-use sysdeck_client_toolkit::shell::WaylandSurface;
-use sysdeck_client_toolkit::shell::wlr_layer::{
-    Anchor, KeyboardInteractivity, Layer, LayerShell, LayerSurface,
+use sysdeck_wayland::compositor::CompositorState;
+use sysdeck_wayland::layer_shell::{
+    Anchor, KeyboardInteractivity, Layer, LayerShellState, LayerSurface,
 };
-use sysdeck_client_toolkit::shm::Shm;
-use sysdeck_client_toolkit::shm::slot::SlotPool;
+use sysdeck_wayland::output::{Output, OutputState};
+use sysdeck_wayland::reexports::calloop::channel::{self, Event};
+use sysdeck_wayland::reexports::calloop::timer::{TimeoutAction, Timer};
+use sysdeck_wayland::reexports::calloop::{EventLoop, LoopHandle};
+use sysdeck_wayland::reexports::calloop_wayland_source::WaylandSource;
+use sysdeck_wayland::reexports::wayland_client::globals::registry_queue_init;
+use sysdeck_wayland::reexports::wayland_client::protocol::{wl_output, wl_surface};
+use sysdeck_wayland::reexports::wayland_client::{Connection, QueueHandle};
+use sysdeck_wayland::seat::keyboard::{Keyboard, Keyboards};
+use sysdeck_wayland::seat::pointer::Pointer;
+use sysdeck_wayland::seat::{Seat, SeatState};
+use sysdeck_wayland::shm::{Pool, ShmState};
 use sysdeck_wayland::workspace::{Group, Workspace, WorkspaceState};
 
 use crate::battery::{self, Charge};
@@ -46,16 +45,32 @@ const WIDEST: u32 = 16_384;
 /// The most screens with a strip.
 const SCREENS: usize = 8;
 
+/// What a layer of the bar is, which comes back with what the compositor says of it.
+#[derive(Clone, PartialEq, Eq)]
+pub enum Part {
+    /// The strip of a screen.
+    Strip(wl_output::WlOutput),
+    /// The menu of an app of the tray or of an indicator.
+    Menu,
+    /// The tooltip.
+    Tip,
+}
+
 pub struct Bar {
-    pub registry: RegistryState,
     pub outputs: OutputState,
     pub seats: SeatState,
-    pub shm: Shm,
-    pool: SlotPool,
+    /// The keymaps and the state of the keyboards, which are not for another thread.
+    pub keyboards: Keyboards,
+    /// The pointer and the keyboard of each seat that has one; dropping one lets it go.
+    pub pointer_of: Vec<(Seat, Pointer)>,
+    pub keyboard_of: Vec<(Seat, Keyboard)>,
+    /// The key of the menu that is held down, which goes on by itself.
+    pub repeat: keys::Repeat,
+    pool: Pool,
     pub(crate) painter: Painter,
     compositor: CompositorState,
-    layer_shell: LayerShell,
-    queue: QueueHandle<Bar>,
+    layer_shell: LayerShellState,
+    pub queue: QueueHandle<Bar>,
     /// One for each screen.
     strips: Vec<Strip>,
     /// To ask for a workspace; `None` where the compositor lists none.
@@ -74,7 +89,7 @@ pub struct Bar {
     /// The tooltip of the icon the pointer rests on.
     tip: tip::Tip,
     /// To go on with a key that is held down.
-    events: LoopHandle<'static, Bar>,
+    pub events: LoopHandle<'static, Bar>,
     pub(crate) indicators: Indicators,
     words: String,
     dirty: bool,
@@ -97,16 +112,18 @@ pub fn run() -> Result<(), Box<dyn Error>> {
 
     let (tell_menus, fetched) = channel::channel();
     let (tell_marks, marks_changed) = channel::channel();
-    let shm = Shm::bind(&globals, &handle)?;
+    let shm = ShmState::bind(&globals, &handle)?;
     let mut bar = Bar {
-        registry: RegistryState::new(&globals),
         outputs: OutputState::new(&globals, &handle),
         seats: SeatState::new(&globals, &handle),
-        pool: SlotPool::new(4096, &shm)?,
-        shm,
+        keyboards: Keyboards::new(),
+        pointer_of: Vec::new(),
+        keyboard_of: Vec::new(),
+        repeat: keys::Repeat::default(),
+        pool: shm.pool(4096, &handle)?,
         painter: Painter::new(sysdeck_look::current()),
         compositor: CompositorState::bind(&globals, &handle)?,
-        layer_shell: LayerShell::bind(&globals, &handle)?,
+        layer_shell: LayerShellState::bind(&globals, &handle)?,
         queue: handle.clone(),
         strips: Vec::new(),
         manager: WorkspaceState::bind(&globals, &handle).ok(),
@@ -185,36 +202,35 @@ impl Bar {
     }
 
     /// A screen is there: it gets a strip of its own.
-    pub fn cover(&mut self, output: wl_output::WlOutput) {
-        if self.strips.len() >= SCREENS || self.strips.iter().any(|s| s.output == output) {
+    pub fn cover(&mut self, output: &Output) {
+        let output = output.as_proxy();
+        if self.strips.len() >= SCREENS || self.strips.iter().any(|s| s.output == *output) {
             return;
         }
-        let layer = self.layer_shell.create_layer_surface(
-            &self.queue,
+        let layer = self.layer_shell.create(
             self.compositor.create_surface(&self.queue),
+            Some(output),
             Layer::Top,
-            Some("sysdeck-bar"),
-            Some(&output),
+            "sysdeck-bar",
+            Part::Strip(output.clone()),
+            &self.queue,
         );
-        layer.set_anchor(Anchor::TOP | Anchor::LEFT | Anchor::RIGHT);
+        layer.set_anchor(Anchor::Top | Anchor::Left | Anchor::Right);
         layer.set_size(0, HEIGHT);
         layer.set_exclusive_zone(i32::try_from(HEIGHT).unwrap_or(0));
         layer.set_keyboard_interactivity(KeyboardInteractivity::None);
         layer.commit();
         self.strips.push(Strip {
-            output,
+            output: output.clone(),
             layer,
             width: None,
             scale: 1,
         });
     }
 
+    /// A screen is gone, or its strip was taken away.
     pub fn uncover(&mut self, output: &wl_output::WlOutput) {
         self.strips.retain(|s| s.output != *output);
-    }
-
-    pub fn taken_away(&mut self, layer: &LayerSurface) {
-        self.strips.retain(|s| s.layer != *layer);
     }
 
     pub fn rescale(&mut self, surface: &wl_surface::WlSurface, said: i32) {
@@ -228,8 +244,8 @@ impl Bar {
         }
     }
 
-    pub fn resize(&mut self, layer: &LayerSurface, width: u32) {
-        if let Some(strip) = self.strips.iter_mut().find(|s| s.layer == *layer) {
+    pub fn resize(&mut self, output: &wl_output::WlOutput, width: u32) {
+        if let Some(strip) = self.strips.iter_mut().find(|s| s.output == *output) {
             strip.width = Some(width.clamp(1, WIDEST));
             self.dirty = true;
         }

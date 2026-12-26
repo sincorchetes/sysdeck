@@ -135,6 +135,14 @@ exclude_re = [
     "sysdeck-shot/src/main.rs:.*replace (main|run) ",
     "sysdeck-polkit/src/screen/events.rs:.*impl LayerShellHandler",
     "sysdeck-overlay/src/screen/events.rs:.*<impl (LayerHandler|SeatHandler|KeyboardHandler|CompositorHandler|OutputHandler|Globals) for Screen>",
+    # The Wayland side of the bar needs a `Bar`, which holds a connection, layers and a pool: the strip,
+    # the menu, the tooltip, the clicks, the keys and the fetching of menus. `nix/tests/wm-session.nix` and
+    # `wm-indicators.nix` run them on a real compositor (what a key means, the repetition of the arrows and
+    # the menus themselves are tested in `keys.rs` and `menu`). No test ever built a `Bar`.
+    "sysdeck-bar/src/screen/(clicks|draw|popup|tip|popup/fetch|popup/indicator).rs:.*(Bar::|Menus::|replace tip_of|replace follow)",
+    "sysdeck-bar/src/screen/popup.rs:26:",
+    "sysdeck-bar/src/screen/keys.rs:.*<impl KeyboardHandler for Bar>",
+    "sysdeck-bar/src/screen/colors.rs:.*(replace tray_look|replace follow|in follow)",
     # The Wayland side of the lock screen (`nix/tests/lock.nix` types into it on a real compositor).
     "sysdeck-lock/src/screen/handlers.rs:.*<impl (SessionLockHandler|OutputHandler|CompositorHandler|Globals) for Screen>",
     # The click on the pile of notifications, the token that is asked for it and the answer need a

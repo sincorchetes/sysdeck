@@ -3,10 +3,10 @@
 
 use std::{thread, time::Duration};
 
-use sysdeck_client_toolkit::reexports::client::protocol::wl_output;
 use sysdeck_core::bar_indicators::Indicator;
 use sysdeck_indicators::State;
 use sysdeck_tray::Entry;
+use sysdeck_wayland::reexports::wayland_client::protocol::wl_output;
 
 use super::{Bar, Fetched, Local};
 use crate::indicators;

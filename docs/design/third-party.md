@@ -5,7 +5,7 @@
 ## What is where
 
 - `THIRD-PARTY` (root): the crates of the main workspace (`Cargo.lock`), grouped by license, each with the crates that use it and the full text. `crates/sysdeck-wm/THIRD-PARTY`: the same for the compositor, a workspace of its own with its own lock.
-- Not listed: the crates of sysdeck itself, and `vendor/rustables`, a patched copy of a GPL-3.0-or-later crate (`vendor/README.md`). Listed, on purpose: the two forks of Smithay (`sysdeck-client-toolkit`, `sysdeck-compositor`), which are MIT for what comes from Smithay and GPL-3.0-or-later for what was written for them. `sysdeck-client-toolkit` goes away when the clients no longer stand on it (`wayland-client.md`, "Decision: the toolkit is retired").
+- Not listed: the crates of sysdeck itself, and `vendor/rustables`, a patched copy of a GPL-3.0-or-later crate (`vendor/README.md`). Listed, on purpose: the fork of Smithay `sysdeck-compositor`, which is MIT for what comes from Smithay and GPL-3.0-or-later for what was written for it. The other fork, `sysdeck-client-toolkit`, is retired: no client stands on it (`wayland-client.md`).
 - `about.toml` (the licenses it accepts, the same as `deny.toml`; build and test dependencies are not distributed, so they are left out), `about.hbs` (the template) and `tools/third-party.sh` (writes both files, or with `--check` says whether they are current).
 
 ## How to keep it current
@@ -22,7 +22,7 @@
 
 This file puts the notices in order; it does **not** close the licensing of sysdeck. Left open, to be done before sysdeck is given to others:
 
-- **A legal review** of the MIT/GPL mixture that is still in `sysdeck-client-toolkit` (the base from Smithay: shm, seat, compositor, layer shell, and the `dmabuf` file that was changed in it) while it is being retired, and of the same mixture in `sysdeck-compositor`, which stays. By someone qualified in free software licenses; an assistant is not.
+- **A legal review** of the MIT/GPL mixture that was in `sysdeck-client-toolkit` (the base from Smithay: shm, seat, compositor, layer shell, and the `dmabuf` file that was changed in it), now retired and to be archived, and of the same mixture in `sysdeck-compositor`, which stays. By someone qualified in free software licenses; an assistant is not.
 - **The authorship of code written by an assistant** (most of this repository is): whether and to whom it belongs varies by country and is not settled. The commits carry `Co-Authored-By`; that is transparency, not an answer.
 - **That no line of the new `sysdeck-wayland` resembles the toolkit** cannot be certified: the toolkit was read while the first versions were written (`wayland-client.md`, "Origin and licenses").
 - **Nix, deb and Arch packages** do not carry the notices yet (above).
