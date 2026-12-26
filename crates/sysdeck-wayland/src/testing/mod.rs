@@ -13,6 +13,7 @@
     clippy::arithmetic_side_effects
 )]
 
+pub mod activation;
 pub mod data_control;
 pub mod dmabuf;
 pub mod foreign_toplevel_list;
