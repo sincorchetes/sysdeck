@@ -4,16 +4,13 @@
 
 use std::error::Error;
 use std::io;
-use std::os::fd::AsFd;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use rustix::event::{PollFd, PollFlags, poll};
 use rustix::fs::Timespec;
-use sysdeck_client_toolkit::reexports::client::Proxy;
-use sysdeck_client_toolkit::reexports::client::backend::WaylandError;
-use sysdeck_client_toolkit::reexports::client::protocol::wl_buffer::WlBuffer;
-use sysdeck_client_toolkit::reexports::protocols::wp::linux_dmabuf::zv1::client::zwp_linux_buffer_params_v1::Flags;
+use sysdeck_wayland::dmabuf::Buffer as DmabufBuffer;
 use sysdeck_wayland::image_copy_capture::{Session, Source};
+use sysdeck_wayland::reexports::wayland_client::backend::WaylandError;
 
 use super::choose::best;
 use super::gpu::{Buffer, Card};
@@ -71,13 +68,13 @@ impl Drop for Flushing<'_> {
 }
 
 pub struct Feed<'c> {
-    // The order is the order they are let go: the session before its source, and the capturer, which
-    // sends it all, last.
+    // The order is the order they are let go: the buffer of the compositor, the session before its
+    // source, the memory of the card, and the capturer, which sends it all, last.
+    wl_buffer: DmabufBuffer,
     session: Session,
     /// Kept until the feed ends, as before: what the session was made of.
     _source: Source,
     buffer: Buffer,
-    wl_buffer: WlBuffer,
     /// The channel the pixels come through, and the number of the buffer in it, when the
     /// compositor reads the buffer back because it cannot be read here.
     remote: Option<(PixelChannel, u32)>,
@@ -141,26 +138,11 @@ impl Capturer {
             .device()
             .ok_or("the compositor did not say which card draws")?;
         let buffer = Card::open(device)?.make_for(width, height, offer, self.pixels.is_some())?;
-        let params = self.seen.dmabuf.create_params(&qh)?;
-        params.add(
-            buffer.fd.as_fd(),
-            0,
-            buffer.offset,
-            buffer.stride,
-            buffer.modifier,
-        );
-        let (wl_buffer, params) = params.create_immed(
-            i32::try_from(width)?,
-            i32::try_from(height)?,
-            buffer.format,
-            Flags::empty(),
-            &qh,
-        );
-        params.destroy();
+        let wl_buffer = self.make_dmabuf(&buffer, &qh)?;
         let remote = self.pixels.clone().filter(|_| buffer.remote);
         let remote = match remote {
             Some(channel) => {
-                let id = wl_buffer.id().protocol_id();
+                let id = wl_buffer.id();
                 channel.want(id)?;
                 Some((channel, id))
             }
@@ -248,7 +230,7 @@ impl Feed<'_> {
         self.capturer.seen.start_frame();
         let frame = self
             .session
-            .capture(&self.wl_buffer, (width, height), (), &qh);
+            .capture(self.wl_buffer.as_proxy(), (width, height), (), &qh);
         let finished = self
             .capturer
             .dispatch_until(|seen| seen.ended().is_some(), stop);
@@ -282,7 +264,6 @@ impl Drop for Feed<'_> {
             channel.forget(*id);
         }
         // The rest is let go field by field, in order, and the capturer sends it (`Flushing`).
-        self.wl_buffer.destroy();
     }
 }
 
@@ -294,6 +275,7 @@ fn patient(result: Result<(), WaylandError>) -> Result<(), WaylandError> {
     }
 }
 
+mod make;
 mod ready;
 
 #[cfg(test)]
