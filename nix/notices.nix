@@ -9,4 +9,11 @@
     install -Dm0644 LICENSE $out/share/licenses/${pname}/LICENSE
     install -Dm0644 THIRD-PARTY $out/share/licenses/${pname}/THIRD-PARTY
   '';
+
+  # For a package whose notices are not those of the main workspace: the compositor is a workspace
+  # of its own, with its own lock file and its own `THIRD-PARTY`. Takes the file as a path.
+  installFrom = pname: notices: ''
+    install -Dm0644 ${../LICENSE} $out/share/licenses/${pname}/LICENSE
+    install -Dm0644 ${notices} $out/share/licenses/${pname}/THIRD-PARTY
+  '';
 }
