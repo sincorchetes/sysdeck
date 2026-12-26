@@ -88,6 +88,25 @@ pkgs.testers.runNixOSTest {
     machine.wait_for_file("/tmp/pasted", timeout=20)
     machine.screenshot("pasted")
 
+    # `sysdeck-clipboardd` follows the selection through `wlr-data-control` (the toolkit's
+    # `data_control`) and keeps it. It is asked as one of sysdeck's own programs: a copy of `busctl`
+    # named `sysdeck`, in a folder that only root writes.
+    machine.succeed("mkdir -p /opt/owner && chmod 755 /opt/owner && install -m755 $(readlink -f $(command -v busctl)) /opt/owner/sysdeck")
+    history = (
+        f"su alice -c '{runtime} /opt/owner/sysdeck --user call org.sysdeck.Clipboard1 "
+        "/org/sysdeck/Clipboard1 org.sysdeck.Clipboard1 List u 10'"
+    )
+    machine.wait_until_succeeds(f"{history} | grep -F 'touch /tmp/pasted'", timeout=30)
+    # An image is kept as one, with its size.
+    machine.succeed(
+        "echo iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg== "
+        "| base64 -d > /tmp/one-pixel.png && chmod 644 /tmp/one-pixel.png"
+    )
+    machine.succeed(f"su alice -c '{runtime} wl-copy --type image/png < /tmp/one-pixel.png >/dev/null 2>&1'")
+    machine.wait_until_succeeds(f"{history} | grep -F IMAGE", timeout=30)
+    # The text that was there before is still there.
+    machine.succeed(f"{history} | grep -F 'touch /tmp/pasted'")
+
     # What ordinary programs expect is announced.
     announced = machine.succeed(f"su alice -c '{runtime} wayland-info'")
     for wanted in [
@@ -109,6 +128,10 @@ pkgs.testers.runNixOSTest {
     machine.wait_until_succeeds(
         f"su alice -c '{runtime} timeout 10 wl-paste --primary' | grep -qx middle", timeout=30
     )
+    # ...and the clipboard keeper is told of it, but does not keep it: it changes with every text
+    # that is selected.
+    machine.sleep(3)
+    machine.fail(f"{history} | grep -F middle")
 
     # The pointer takes the shapes of the cursor theme: over the terminal, that of text.
     machine.succeed(f"su alice -c '{runtime} wayland-info' | grep -q wp_cursor_shape_manager_v1")

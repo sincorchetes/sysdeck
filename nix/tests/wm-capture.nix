@@ -354,5 +354,32 @@ pkgs.testers.runNixOSTest {
     machine.succeed(alice("pw-dump | grep -q sysdeck-screen"))
     machine.succeed(alice(f"busctl --user call {name} {many} org.freedesktop.impl.portal.Session Close"))
     machine.wait_until_fails(alice("pw-dump | grep -q sysdeck-screen"), timeout=30)
+
+    # The list of windows goes on growing once the portal is running (the capturer holds the list
+    # of the toolkit for as long as it lives; dropped, it would ask the compositor to stop). A
+    # terminal opened now, long after the portal started, is on the list: it is the last item,
+    # after the screen and the windows there were.
+    windows = int(machine.succeed("pgrep -u alice -x foot | wc -l"))
+    machine.send_key("meta_l-ret")
+    machine.wait_until_succeeds(f"test $(pgrep -u alice -x foot | wc -l) -eq {windows + 1}", timeout=30)
+    machine.sleep(8)
+    later = "/org/freedesktop/portal/desktop/session/test/4"
+    machine.succeed(alice(f"{call} CreateSession 'oosa{{sv}}' {request}10 {later} test.app 0"))
+    machine.succeed(alice(f"{call} SelectSources 'oosa{{sv}}' {request}11 {later} test.app 1 types u 3"))
+    machine.execute(
+        alice(f"{call} Start 'oossa{{sv}}' {request}12 {later} test.app \"\" 0 > /tmp/started4 2>&1 &")
+    )
+    machine.sleep(5)
+    machine.screenshot("choosing-the-new-window")
+    machine.send_key(str(windows + 2))
+    machine.send_key("ret")
+    try:
+        machine.wait_until_succeeds("grep -q streams /tmp/started4", timeout=60)
+    finally:
+        print(machine.execute("cat /tmp/started4")[1])
+        journal()
+    machine.succeed("grep -q 'source_type\" u 2' /tmp/started4")
+    machine.succeed(alice(f"busctl --user call {name} {later} org.freedesktop.impl.portal.Session Close"))
+    machine.wait_until_fails(alice("pw-dump | grep -q sysdeck-screen"), timeout=30)
   '';
 }
