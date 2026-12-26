@@ -6,8 +6,9 @@ license.workspace = true
 description = "The custody of the key of the system backups: a key made from the system's random bytes, sealed with systemd-creds (TPM2, or the key of the host as a fallback, never a plain file), the recovery key (8 groups of 5 base32 characters, shown once) and the record that it was confirmed. No D-Bus, no privileges of its own, no unsafe"
 
 [dependencies]
-# Only the types of the repository (its id); not the library that opens one.
-sysdeck-backup-repo = { workspace = true, default-features = false }
+# Only the types of the repository (its id) are used. No `default-features = false` here: the workspace
+# dependency does not say it, so cargo ignores the flag in a member, and cargo 1.97 refuses it.
+sysdeck-backup-repo.workspace = true
 zeroize = "1"
 
 [dev-dependencies]
