@@ -2,7 +2,7 @@
 //! comes from outside: the lists are cut before they are read and a malformed one is nothing.
 
 /// The most formats kept from what the compositor lists. The modifiers of each are cut by the
-/// toolkit (`sysdeck_client_toolkit::image_copy_capture::MOST_MODIFIERS`).
+/// library (`sysdeck_wayland::image_copy_capture::MOST_MODIFIERS`).
 pub const MOST_FORMATS: usize = 64;
 /// The most pixels a picture may have: 16384 by 16384 is far more than any screen.
 pub const MOST_PIXELS: u64 = 16_384 * 16_384;

@@ -30,44 +30,6 @@ use wayland_server::{
     Client, DataInit, Dispatch, Display, DisplayHandle, GlobalDispatch, New, Resource, WEnum,
 };
 
-/// What every session of the compositor says it can give.
-#[derive(Debug, Clone, Default)]
-pub struct Script {
-    pub size: (u32, u32),
-    pub device: Option<u64>,
-    pub formats: Vec<(u32, Vec<u64>)>,
-    /// The compositor does not offer the sources of windows.
-    pub no_windows: bool,
-    /// After the first round it says a second one, with this size.
-    pub then_resize: Option<(u32, u32)>,
-    /// The session stops after it said what it can give.
-    pub then_stop: bool,
-    /// After it stopped it says `stopped` again, and a round of what it can give.
-    pub after_stop: bool,
-    /// It does not say the size of the picture, though it says that it is done.
-    pub no_size: bool,
-    /// Raw bytes for the device of a session, instead of eight: what is wrong is told as it is.
-    pub device_bytes: Option<Vec<u8>>,
-}
-
-/// What a source is of.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Of {
-    Output,
-    Window(String),
-}
-
-/// What the test is told.
-#[derive(Debug, PartialEq, Eq)]
-pub enum Told {
-    /// A session was made: of what, and whether it paints the cursor.
-    Session(Of, bool),
-    SessionDestroyed,
-    SourceDestroyed(Of),
-    /// One of the three managers was let go.
-    ManagerDestroyed,
-}
-
 struct Compositor {
     script: Script,
     told: Sender<Told>,
@@ -78,7 +40,10 @@ struct Compositor {
 
 struct Kind(Of);
 
+mod frames;
+mod script;
 mod windows;
+pub use script::{Answer, Of, Reason, Script, Told};
 use windows::Window;
 
 fn say(session: &Session, size: (u32, u32), script: &Script) {
@@ -245,10 +210,16 @@ impl Dispatch<Session, ()> for Compositor {
         request: session::Request,
         _: &(),
         _: &DisplayHandle,
-        _: &mut DataInit<'_, Self>,
+        data: &mut DataInit<'_, Self>,
     ) {
-        if matches!(request, session::Request::Destroy) {
-            let _ = state.told.send(Told::SessionDestroyed);
+        match request {
+            session::Request::CreateFrame { frame } => {
+                data.init(frame, frames::Asked::default());
+            }
+            session::Request::Destroy => {
+                let _ = state.told.send(Told::SessionDestroyed);
+            }
+            _ => {}
         }
     }
 }
@@ -268,6 +239,7 @@ pub fn start(script: Script) -> (UnixStream, Receiver<Told>) {
         handle.create_global::<Compositor, windows::List, _>(1, ());
     }
     handle.create_global::<Compositor, WlOutput, _>(4, ());
+    handle.create_global::<Compositor, wayland_server::protocol::wl_shm::WlShm, _>(1, ());
     handle.insert_client(server, Arc::new(NoData)).unwrap();
     let (told, heard) = mpsc::channel();
     std::thread::spawn(move || {

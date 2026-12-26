@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Álvaro Castillo
 
+use std::os::fd::AsFd;
 use std::sync::mpsc::Receiver;
 
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
-use wayland_client::protocol::{wl_output::WlOutput, wl_registry::WlRegistry};
+use wayland_client::protocol::{
+    wl_buffer::WlBuffer,
+    wl_output::WlOutput,
+    wl_registry::WlRegistry,
+    wl_shm::{self, WlShm},
+    wl_shm_pool::WlShmPool,
+};
 use wayland_client::{Connection, Dispatch, EventQueue, QueueHandle};
 
 use super::*;
@@ -18,6 +25,8 @@ struct App {
     constraints: Vec<(&'static str, Constraints)>,
     stopped: Vec<&'static str>,
     toplevels: Vec<Toplevel>,
+    ready: Vec<&'static str>,
+    failed: Vec<(&'static str, FrameFailure)>,
 }
 
 impl ImageCopyCaptureHandler for App {
@@ -29,6 +38,14 @@ impl ImageCopyCaptureHandler for App {
 
     fn stopped(&mut self, tag: &&'static str) {
         self.stopped.push(tag);
+    }
+
+    fn frame_ready(&mut self, tag: &&'static str) {
+        self.ready.push(tag);
+    }
+
+    fn frame_failed(&mut self, tag: &&'static str, failure: FrameFailure) {
+        self.failed.push((tag, failure));
     }
 }
 
@@ -45,6 +62,9 @@ impl ForeignToplevelHandler for App {
 crate::delegate_image_copy_capture!(App, tag: &'static str);
 delegate_foreign_toplevel_list!(App);
 wayland_client::delegate_noop!(App: ignore WlOutput);
+wayland_client::delegate_noop!(App: ignore WlShm);
+wayland_client::delegate_noop!(App: ignore WlShmPool);
+wayland_client::delegate_noop!(App: ignore WlBuffer);
 
 impl Dispatch<WlRegistry, GlobalListContents> for App {
     fn event(
@@ -63,11 +83,29 @@ struct Setup {
     queue: EventQueue<App>,
     state: Option<ImageCopyCaptureState>,
     output: WlOutput,
+    shm: WlShm,
     _list: Option<ForeignToplevelListState>,
     told: Receiver<Told>,
 }
 
 impl Setup {
+    /// A buffer of the size of the picture: the compositor of the test does not look into it.
+    fn buffer(&self, width: i32, height: i32) -> WlBuffer {
+        let (ours, _theirs) = std::os::unix::net::UnixStream::pair().unwrap();
+        let handle = self.queue.handle();
+        let size = width.saturating_mul(height).saturating_mul(4);
+        let pool = self.shm.create_pool(ours.as_fd(), size, &handle, ());
+        pool.create_buffer(
+            0,
+            width,
+            height,
+            width * 4,
+            wl_shm::Format::Argb8888,
+            &handle,
+            (),
+        )
+    }
+
     fn state(&self) -> &ImageCopyCaptureState {
         self.state.as_ref().unwrap()
     }
@@ -99,6 +137,7 @@ fn setup(script: Script) -> Setup {
     let (globals, mut queue) = registry_queue_init::<App>(&connection).unwrap();
     let handle = queue.handle();
     let output: WlOutput = globals.bind(&handle, 1..=4, ()).unwrap();
+    let shm: WlShm = globals.bind(&handle, 1..=1, ()).unwrap();
     let state = ImageCopyCaptureState::bind(&globals, &handle).unwrap();
     let list = windows.then(|| ForeignToplevelListState::bind(&globals, &handle).unwrap());
     let mut app = App::default();
@@ -110,6 +149,7 @@ fn setup(script: Script) -> Setup {
         queue,
         state: Some(state),
         output,
+        shm,
         _list: list,
         told,
     }
@@ -213,3 +253,5 @@ fn a_session_that_stops_is_told_once_and_what_it_said_before_is_kept() {
 }
 
 mod edges;
+
+mod frames;
