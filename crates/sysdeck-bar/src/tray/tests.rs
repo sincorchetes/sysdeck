@@ -42,7 +42,7 @@ fn a_passive_item_is_kept_but_not_shown() {
 
 #[test]
 fn each_button_asks_for_its_own_thing() {
-    use sysdeck_client_toolkit::seat::pointer::{BTN_LEFT, BTN_MIDDLE, BTN_RIGHT};
+    use sysdeck_wayland::seat::pointer::{BTN_LEFT, BTN_MIDDLE, BTN_RIGHT};
     assert_eq!(action_of(BTN_LEFT), Some(Action::Activate));
     assert_eq!(action_of(BTN_MIDDLE), Some(Action::SecondaryActivate));
     assert_eq!(action_of(BTN_RIGHT), Some(Action::ContextMenu));

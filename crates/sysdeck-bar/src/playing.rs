@@ -5,8 +5,8 @@
 use std::thread;
 
 use futures_lite::future::block_on;
-use sysdeck_client_toolkit::reexports::calloop::channel::Sender;
 use sysdeck_mpris::{Event, Song, Status};
+use sysdeck_wayland::reexports::calloop::channel::Sender;
 use zbus::Connection;
 
 /// The most players kept.

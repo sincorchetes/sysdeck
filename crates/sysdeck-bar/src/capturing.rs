@@ -5,9 +5,9 @@ use std::error::Error;
 
 use rust_i18n::t;
 
-use sysdeck_client_toolkit::reexports::calloop::generic::Generic;
-use sysdeck_client_toolkit::reexports::calloop::{Interest, LoopHandle, Mode, PostAction};
 use sysdeck_monitors::{Folders, Watch, capture};
+use sysdeck_wayland::reexports::calloop::generic::Generic;
+use sysdeck_wayland::reexports::calloop::{Interest, LoopHandle, Mode, PostAction};
 
 use crate::screen::Bar;
 

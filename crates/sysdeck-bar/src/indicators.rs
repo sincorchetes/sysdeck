@@ -3,14 +3,14 @@
 
 use std::error::Error;
 
-use sysdeck_client_toolkit::reexports::calloop::LoopHandle;
-use sysdeck_client_toolkit::reexports::calloop::channel::{Channel, Event, Sender};
 use sysdeck_core::bar_indicators::{BarIndicators, Indicator};
 use sysdeck_core::config::Store;
 use sysdeck_indicators::{
     BACKUPS, BLUEZ, Bank, CLIPBOARD, COMPOSITOR, ETHERNET, Icon, KEYRING, MPRIS, Make,
     NETWORK_MANAGER, PIPEWIRE, POWER_DAEMON, PRINTING, Power, Server, Source, State, VPN, Watcher,
 };
+use sysdeck_wayland::reexports::calloop::LoopHandle;
+use sysdeck_wayland::reexports::calloop::channel::{Channel, Event, Sender};
 
 use crate::screen::Bar;
 

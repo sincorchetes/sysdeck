@@ -6,17 +6,15 @@
 use std::error::Error;
 
 use sysdeck_canvas::Canvas;
-use sysdeck_client_toolkit::reexports::calloop::channel::Sender;
-use sysdeck_client_toolkit::reexports::client::protocol::{wl_output, wl_shm, wl_surface};
-use sysdeck_client_toolkit::seat::pointer::PointerEventKind;
-use sysdeck_client_toolkit::shell::WaylandSurface;
-use sysdeck_client_toolkit::shell::wlr_layer::{
-    Anchor, KeyboardInteractivity, Layer, LayerSurface,
-};
 use sysdeck_core::bar_indicators::Indicator;
 use sysdeck_tray::Address;
+use sysdeck_wayland::layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerSurface};
+use sysdeck_wayland::reexports::calloop::channel::Sender;
+use sysdeck_wayland::reexports::wayland_client::protocol::{wl_output, wl_surface};
+use sysdeck_wayland::seat::pointer::PointerEventKind;
+use sysdeck_wayland::shm::PixelFormat;
 
-use super::Bar;
+use super::{Bar, Part};
 use crate::menu::{Hit, Key, Open, Outcome, Shape};
 
 mod fetch;
@@ -81,14 +79,15 @@ impl Menus {
 
 impl Bar {
     fn show_menu(&mut self, output: &wl_output::WlOutput, anchor: f32, open: Open) {
-        let layer = self.layer_shell.create_layer_surface(
-            &self.queue,
+        let layer = self.layer_shell.create(
             self.compositor.create_surface(&self.queue),
-            Layer::Overlay,
-            Some("sysdeck-bar-menu"),
             Some(output),
+            Layer::Overlay,
+            "sysdeck-bar-menu",
+            Part::Menu,
+            &self.queue,
         );
-        layer.set_anchor(Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
+        layer.set_anchor(Anchor::Top | Anchor::Bottom | Anchor::Left | Anchor::Right);
         layer.set_size(0, 0);
         layer.set_exclusive_zone(-1);
         layer.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
@@ -109,22 +108,13 @@ impl Bar {
         self.menu.local = None;
     }
 
-    /// The compositor says how large the menu's layer is. Says whether it is that layer.
-    pub fn menu_configured(&mut self, layer: &LayerSurface, size: (u32, u32)) -> bool {
-        let Some(shown) = self.menu.shown.as_mut().filter(|s| s.layer == *layer) else {
-            return false;
+    /// The compositor says how large the menu's layer is.
+    pub fn menu_configured(&mut self, size: (u32, u32)) {
+        let Some(shown) = self.menu.shown.as_mut() else {
+            return;
         };
         shown.size = Some((size.0.clamp(1, WIDEST), size.1.clamp(1, WIDEST)));
         self.dirty = true;
-        true
-    }
-
-    pub fn menu_closed(&mut self, layer: &LayerSurface) -> bool {
-        let is = self.menu.shown.as_ref().is_some_and(|s| s.layer == *layer);
-        if is {
-            self.close_menu();
-        }
-        is
     }
 
     pub fn menu_rescale(&mut self, surface: &wl_surface::WlSurface, scale: u32) -> bool {
@@ -158,17 +148,18 @@ impl Bar {
             i32::try_from(width * scale)?,
             i32::try_from(height * scale)?,
         );
-        let (buffer, pixels) =
-            self.pool
-                .create_buffer(wide, high, wide * 4, wl_shm::Format::Argb8888)?;
-        let mut canvas = Canvas::scaled(pixels, width, scale);
+        let mut pixels = self
+            .pool
+            .canvas(wide, high, wide * 4, PixelFormat::Argb8888)?;
+        let mut canvas = Canvas::scaled(pixels.pixels_mut(), width, scale);
         let screen = (width as f32, height as f32);
         shown.shape = self
             .painter
             .menu(&mut canvas, &shown.open, screen, shown.anchor);
+        let buffer = self.pool.submit(pixels, &self.queue)?;
         let surface = shown.layer.wl_surface();
         surface.set_buffer_scale(i32::try_from(scale)?);
-        buffer.attach_to(surface)?;
+        buffer.attach_to(surface);
         surface.damage_buffer(0, 0, wide, high);
         surface.commit();
         Ok(())

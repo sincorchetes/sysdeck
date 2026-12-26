@@ -7,8 +7,6 @@ description = "The bar of sysdeck-wm: workspaces, what is playing, clock and bat
 
 [dependencies]
 sysdeck-cli.workspace = true
-# The client side of `layer-shell`: MIT, already in the build through winit.
-sysdeck-client-toolkit.workspace = true
 sysdeck-wayland.workspace = true
 # Local time: Unlicense or MIT, already in the build.
 jiff = "1.1.0"

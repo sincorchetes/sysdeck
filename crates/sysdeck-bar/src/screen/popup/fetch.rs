@@ -5,11 +5,11 @@ use std::error::Error;
 use std::thread;
 
 use futures_lite::future::block_on;
-use sysdeck_client_toolkit::reexports::calloop::LoopHandle;
-use sysdeck_client_toolkit::reexports::calloop::channel::{self, Event};
-use sysdeck_client_toolkit::reexports::client::protocol::wl_output;
 use sysdeck_core::bar_indicators::Indicator;
 use sysdeck_tray::{Action, Address, Entry};
+use sysdeck_wayland::reexports::calloop::LoopHandle;
+use sysdeck_wayland::reexports::calloop::channel::{self, Event};
+use sysdeck_wayland::reexports::wayland_client::protocol::wl_output;
 
 use super::{Bar, Pending};
 use crate::menu::{Open, Outcome, Pins};

@@ -37,7 +37,7 @@ rustPlatform.buildRustPackage {
   buildNoDefaultFeatures = panels != null && builtins.elem "sysdeck" crates;
   buildFeatures = lib.optionals (panels != null) (map (name: "sysdeck/${name}") panels);
 
-  # rustables generates its netlink bindings with bindgen at build time; `sysdeck-clipboardd` (sysdeck-client-toolkit)
+  # rustables generates its netlink bindings with bindgen at build time; `sysdeck-wayland` (the keyboard of its clients)
   # asks pkg-config for xkbcommon, found by building the clipboard for real.
   nativeBuildInputs = [ rustPlatform.bindgenHook pkg-config ];
 

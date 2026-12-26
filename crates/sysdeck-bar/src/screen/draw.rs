@@ -3,8 +3,7 @@
 use std::error::Error;
 
 use sysdeck_canvas::Canvas;
-use sysdeck_client_toolkit::reexports::client::protocol::wl_shm;
-use sysdeck_client_toolkit::shell::WaylandSurface;
+use sysdeck_wayland::shm::PixelFormat;
 
 use super::Bar;
 use crate::picture::{Button, HEIGHT, Said};
@@ -24,9 +23,9 @@ impl Bar {
             i32::try_from(HEIGHT.saturating_mul(scale))?,
         );
         let stride = wide.checked_mul(4).ok_or("too wide")?;
-        let (buffer, canvas) =
-            self.pool
-                .create_buffer(wide, high, stride, wl_shm::Format::Argb8888)?;
+        let mut pixels = self
+            .pool
+            .canvas(wide, high, stride, PixelFormat::Argb8888)?;
         let buttons: Vec<_> = self
             .workspaces
             .of(&strip.output)
@@ -37,7 +36,7 @@ impl Bar {
                 active: workspace.active,
             })
             .collect();
-        let mut canvas = Canvas::scaled(canvas, width, scale);
+        let mut canvas = Canvas::scaled(pixels.pixels_mut(), width, scale);
         let song = self.song.as_deref();
         let notice = self.capturing.words();
         let icons: Vec<_> = self.tray.shown().map(tray::icon_of).collect();
@@ -50,9 +49,10 @@ impl Bar {
             marks: &marks,
         };
         self.painter.paint(&mut canvas, &buttons, said);
+        let buffer = self.pool.submit(pixels, &self.queue)?;
         let surface = strip.layer.wl_surface();
         surface.set_buffer_scale(i32::try_from(scale)?);
-        buffer.attach_to(surface)?;
+        buffer.attach_to(surface);
         surface.damage_buffer(0, 0, wide, high);
         surface.commit();
         Ok(())
