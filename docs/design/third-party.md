@@ -18,11 +18,22 @@
 
 `packaging/rpm/sysdeck.spec` installs `THIRD-PARTY` with `LICENSE` in each package (`%license`). **Not done:** the derivations of Nix (`nix/*-package.nix`) do not install `LICENSE` or `THIRD-PARTY` either, and the deb and Arch packaging (`packaging/deb`, `packaging/arch`) were not looked at. A binary that is distributed from there needs the notice with it.
 
+## After the toolkit (all six clients moved)
+
+**What is ours and what is not.** `sysdeck-wayland` is written from the XML of each protocol and every file of it is GPL-3.0-or-later (`// SPDX-License-Identifier: GPL-3.0-or-later`). What it stands on is a dependency, unmodified, and listed in `THIRD-PARTY`: `wayland-client`, `wayland-protocols`, `wayland-protocols-wlr` and `wayland-server` (tests only), `calloop` and `calloop-wayland-source` (re-exported to the clients), and `xkbcommon` with `default-features = false` (the keyboard); all MIT. The upstream `smithay-client-toolkit` is still in the build, MIT, but as a dependency of `winit` (`sysdeck-window`), not of our code. The compositor still stands on the fork `sysdeck-compositor`.
+
+**What is not closed by this**, and is not claimed:
+
+- **The legal review** below was **not done**. It now covers the history: the toolkit fork (to be archived by the user on GitHub, not by an assistant) keeps the MIT code it had, and the same mixture is in `sysdeck-compositor`.
+- **Resemblance:** the toolkit was read while the first modules of `sysdeck-wayland` were written; that no line resembles it cannot be certified (`wayland-client.md`, "Origin and licenses").
+- **What no virtual machine reaches** (none of it has been in a real session; `wm-checks.md`, section 8): `linux-dmabuf` v5 on the Intel Arc laptop and the HDR television; the bar on two real screens; a held arrow repeating in the bar (the VMs press no key for long); the six clients together in one real session; hostile keymaps against the C parser of `libxkbcommon`; dead keys and layouts with several keysyms in one key; the cost of the copy to shared memory through a client.
+- **The RPM** (`%license`, the build with no network after the pin of the fork went from the spec) was not built; the **Nix, deb and Arch** packages carry no notices.
+
 ## Open, on purpose (written as it was decided)
 
 This file puts the notices in order; it does **not** close the licensing of sysdeck. Left open, to be done before sysdeck is given to others:
 
-- **A legal review** of the MIT/GPL mixture that was in `sysdeck-client-toolkit` (the base from Smithay: shm, seat, compositor, layer shell, and the `dmabuf` file that was changed in it), now retired and to be archived, and of the same mixture in `sysdeck-compositor`, which stays. By someone qualified in free software licenses; an assistant is not.
+- **A legal review** of the MIT/GPL mixture that was in `sysdeck-client-toolkit` (the base from Smithay: shm, seat, compositor, layer shell, and the `dmabuf` file that was changed in it), now retired, and of the same mixture in `sysdeck-compositor`, which stays. By someone qualified in free software licenses; an assistant is not.
 - **The authorship of code written by an assistant** (most of this repository is): whether and to whom it belongs varies by country and is not settled. The commits carry `Co-Authored-By`; that is transparency, not an answer.
 - **That no line of the new `sysdeck-wayland` resembles the toolkit** cannot be certified: the toolkit was read while the first versions were written (`wayland-client.md`, "Origin and licenses").
 - **Nix, deb and Arch packages** do not carry the notices yet (above).
