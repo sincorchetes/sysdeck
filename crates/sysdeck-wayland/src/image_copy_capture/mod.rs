@@ -2,15 +2,17 @@
 // Copyright (C) 2026 Álvaro Castillo
 
 //! `ext-image-copy-capture-v1` with the sources of `ext-image-capture-source-v1`: pictures of a
-//! screen or of a window of the compositor (`docs/design/screencast.md`). This part makes a session and
-//! tells what pictures it can give (`Constraints`); the frames are the next part.
+//! screen or of a window of the compositor (`docs/design/screencast.md`): a session says what pictures it
+//! can give (`Constraints`), and a frame asks for one of them (`Session::capture`).
 
 mod data;
 mod events;
+mod frame;
 mod handler;
 mod types;
 
 pub use data::SessionData;
+pub use frame::{Frame, FrameData, FrameFailure};
 pub use handler::ImageCopyCaptureHandler;
 pub use types::{Constraints, Format, MOST_FORMATS, MOST_MODIFIERS};
 
@@ -144,6 +146,7 @@ macro_rules! delegate_image_copy_capture {
     ($state:ty, tag: $tag:ty) => {
         $crate::delegate_image_copy_capture!(@one $state, ext::image_copy_capture::v1::client::ext_image_copy_capture_manager_v1::ExtImageCopyCaptureManagerV1, ());
         $crate::delegate_image_copy_capture!(@one $state, ext::image_copy_capture::v1::client::ext_image_copy_capture_session_v1::ExtImageCopyCaptureSessionV1, $crate::image_copy_capture::SessionData<$tag>);
+        $crate::delegate_image_copy_capture!(@one $state, ext::image_copy_capture::v1::client::ext_image_copy_capture_frame_v1::ExtImageCopyCaptureFrameV1, $crate::image_copy_capture::FrameData<$tag>);
         $crate::delegate_image_copy_capture!(@one $state, ext::image_capture_source::v1::client::ext_image_capture_source_v1::ExtImageCaptureSourceV1, ());
         $crate::delegate_image_copy_capture!(@one $state, ext::image_capture_source::v1::client::ext_output_image_capture_source_manager_v1::ExtOutputImageCaptureSourceManagerV1, ());
         $crate::delegate_image_copy_capture!(@one $state, ext::image_capture_source::v1::client::ext_foreign_toplevel_image_capture_source_manager_v1::ExtForeignToplevelImageCaptureSourceManagerV1, ());

@@ -1,19 +1,15 @@
 //! What the compositor has told this program: the screens, what a capture can be made of, and
 //! how the last frame ended. Every message is untrusted: names are cut and lists are bounded.
 
-use sysdeck_client_toolkit::delegate_image_copy_capture;
 use sysdeck_client_toolkit::dmabuf::DmabufState;
-use sysdeck_client_toolkit::image_copy_capture::ImageCopyCaptureHandler;
 use sysdeck_client_toolkit::reexports::client::globals::{GlobalList, GlobalListContents};
 use sysdeck_client_toolkit::reexports::client::protocol::wl_output::{self, WlOutput};
 use sysdeck_client_toolkit::reexports::client::protocol::wl_registry::WlRegistry;
-use sysdeck_client_toolkit::reexports::client::{
-    Connection, Dispatch, QueueHandle, WEnum,
+use sysdeck_client_toolkit::reexports::client::{Connection, Dispatch, QueueHandle};
+use sysdeck_wayland::delegate_image_copy_capture;
+use sysdeck_wayland::image_copy_capture::{
+    Constraints as Said, FrameFailure, ImageCopyCaptureHandler,
 };
-use sysdeck_client_toolkit::reexports::protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_frame_v1::{
-    ExtImageCopyCaptureFrameV1, FailureReason,
-};
-use sysdeck_client_toolkit::reexports::protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_session_v1::ExtImageCopyCaptureSessionV1;
 
 use super::Screen;
 use super::choose::{Offer, keep};
@@ -155,26 +151,21 @@ impl Seen {
         self.ended.clone()
     }
 
-    /// The session said the size of the buffer it wants.
-    fn said_size(&mut self, width: u32, height: u32) {
-        let session = &mut self.session;
-        // A new batch of what is allowed replaces the one before.
-        if session.done {
-            *session = Constraints::default();
+    /// What a session said of the pictures it can give, all of it: it replaces what the last
+    /// round said (a new round comes when the screen changes), and it was said at `done`.
+    fn said_constraints(&mut self, said: Said) {
+        let mut offers = Vec::new();
+        for format in said.formats {
+            keep(&mut offers, format.code, format.modifiers);
         }
-        session.size = (width, height);
-    }
-
-    fn said_device(&mut self, device: Option<u64>) {
-        self.session.device = device;
-    }
-
-    fn said_format(&mut self, format: u32, modifiers: Vec<u64>) {
-        keep(&mut self.session.offers, format, modifiers);
-    }
-
-    fn said_done(&mut self) {
-        self.session.done = true;
+        let stopped = self.session.stopped;
+        self.session = Constraints {
+            size: said.size,
+            device: said.device,
+            offers,
+            done: true,
+            stopped,
+        };
     }
 
     fn said_stopped(&mut self) {
@@ -185,49 +176,37 @@ impl Seen {
         self.ended = Some(Ended::Ready);
     }
 
-    fn frame_has_failed(&mut self, reason: WEnum<FailureReason>) {
-        self.ended = Some(match reason {
+    fn frame_has_failed(&mut self, failure: FrameFailure) {
+        self.ended = Some(match failure {
             // What the buffer was made for is not what the screen is now.
-            WEnum::Value(FailureReason::BufferConstraints) => Ended::Resized,
+            FrameFailure::BufferConstraints => Ended::Resized,
             other => Ended::Failed(format!("{other:?}")),
         });
     }
 }
 
+/// There is one session and one frame at a time, so what is told needs no name: the tag is nothing.
 impl ImageCopyCaptureHandler for Seen {
-    fn buffer_size(&mut self, _: &ExtImageCopyCaptureSessionV1, width: u32, height: u32) {
-        self.said_size(width, height);
+    type Tag = ();
+
+    fn constraints(&mut self, _: &(), constraints: Said) {
+        self.said_constraints(constraints);
     }
 
-    fn dmabuf_device(&mut self, _: &ExtImageCopyCaptureSessionV1, device: Option<u64>) {
-        self.said_device(device);
-    }
-
-    fn dmabuf_format(
-        &mut self,
-        _: &ExtImageCopyCaptureSessionV1,
-        format: u32,
-        modifiers: Vec<u64>,
-    ) {
-        self.said_format(format, modifiers);
-    }
-
-    fn session_done(&mut self, _: &ExtImageCopyCaptureSessionV1) {
-        self.said_done();
-    }
-
-    fn session_stopped(&mut self, _: &ExtImageCopyCaptureSessionV1) {
+    fn stopped(&mut self, _: &()) {
         self.said_stopped();
     }
 
-    fn frame_ready(&mut self, _: &ExtImageCopyCaptureFrameV1) {
+    fn frame_ready(&mut self, _: &()) {
         self.frame_is_ready();
     }
 
-    fn frame_failed(&mut self, _: &ExtImageCopyCaptureFrameV1, reason: WEnum<FailureReason>) {
-        self.frame_has_failed(reason);
+    fn frame_failed(&mut self, _: &(), failure: FrameFailure) {
+        self.frame_has_failed(failure);
     }
 }
+
+delegate_image_copy_capture!(Seen, tag: ());
 
 impl Dispatch<WlRegistry, GlobalListContents> for Seen {
     fn event(
@@ -256,7 +235,6 @@ impl Dispatch<WlOutput, usize> for Seen {
     }
 }
 
-delegate_image_copy_capture!(Seen);
 mod buffers;
 
 #[cfg(test)]

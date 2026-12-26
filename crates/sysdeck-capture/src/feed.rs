@@ -9,14 +9,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use rustix::event::{PollFd, PollFlags, poll};
 use rustix::fs::Timespec;
-use sysdeck_client_toolkit::image_copy_capture::ImageCopyCaptureState;
 use sysdeck_client_toolkit::reexports::client::Proxy;
 use sysdeck_client_toolkit::reexports::client::backend::WaylandError;
 use sysdeck_client_toolkit::reexports::client::protocol::wl_buffer::WlBuffer;
-use sysdeck_client_toolkit::reexports::protocols::ext::image_capture_source::v1::client::ext_image_capture_source_v1::ExtImageCaptureSourceV1;
-use sysdeck_client_toolkit::reexports::protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_manager_v1::Options;
-use sysdeck_client_toolkit::reexports::protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_session_v1::ExtImageCopyCaptureSessionV1;
 use sysdeck_client_toolkit::reexports::protocols::wp::linux_dmabuf::zv1::client::zwp_linux_buffer_params_v1::Flags;
+use sysdeck_wayland::image_copy_capture::{Session, Source};
 
 use super::choose::best;
 use super::gpu::{Buffer, Card};
@@ -48,10 +45,37 @@ pub struct Spec {
     pub stride: u32,
 }
 
+/// The capturer that a feed works over; once the feed has let go of everything it made, what was
+/// told the compositor is sent (so a share that is closed does not linger).
+struct Flushing<'c>(&'c mut Capturer);
+
+impl std::ops::Deref for Flushing<'_> {
+    type Target = Capturer;
+
+    fn deref(&self) -> &Capturer {
+        self.0
+    }
+}
+
+impl std::ops::DerefMut for Flushing<'_> {
+    fn deref_mut(&mut self) -> &mut Capturer {
+        self.0
+    }
+}
+
+impl Drop for Flushing<'_> {
+    fn drop(&mut self) {
+        // Only fails if the connection is gone, and then there is nothing to tell.
+        let _ = self.0.queue.flush();
+    }
+}
+
 pub struct Feed<'c> {
-    capturer: &'c mut Capturer,
-    source: ExtImageCaptureSourceV1,
-    session: ExtImageCopyCaptureSessionV1,
+    // The order is the order they are let go: the session before its source, and the capturer, which
+    // sends it all, last.
+    session: Session,
+    /// Kept until the feed ends, as before: what the session was made of.
+    _source: Source,
     buffer: Buffer,
     wl_buffer: WlBuffer,
     /// The channel the pixels come through, and the number of the buffer in it, when the
@@ -59,6 +83,7 @@ pub struct Feed<'c> {
     remote: Option<(PixelChannel, u32)>,
     /// What reading each picture from the card costs (`SYSDECK_CAPTURE_TIMINGS`).
     reading: Probe,
+    capturer: Flushing<'c>,
 }
 
 impl Capturer {
@@ -71,7 +96,7 @@ impl Capturer {
     ) -> Result<Feed<'_>, Box<dyn Error>> {
         let qh = self.queue.handle();
         let output = self.seen.output(screen).ok_or("there is no such screen")?;
-        let source = self.capture.create_output_source(output, &qh);
+        let source = self.capture.source_of_output(output, &qh);
         self.open_source(source, pointer, stop)
     }
 
@@ -91,25 +116,20 @@ impl Capturer {
             .ok_or("there is no such window")?;
         let source = self
             .capture
-            .create_window_source(handle.as_proxy(), &qh)
+            .source_of_window(handle, &qh)
             .ok_or("the compositor does not let this program see a window")?;
         self.open_source(source, pointer, stop)
     }
 
     fn open_source(
         &mut self,
-        source: ExtImageCaptureSourceV1,
+        source: Source,
         pointer: bool,
         stop: &AtomicBool,
     ) -> Result<Feed<'_>, Box<dyn Error>> {
         let qh = self.queue.handle();
-        // Asked of the compositor, which draws it where it is the one that draws the pointer.
-        let options = if pointer {
-            Options::PaintCursors
-        } else {
-            Options::empty()
-        };
-        let session = self.capture.create_session(&source, options, &qh);
+        // The pointer is asked of the compositor, which draws it where it is the one that draws it.
+        let session = self.capture.create_session(&source, pointer, (), &qh);
         self.seen.start_session();
         if !self.dispatch_until(Seen::constraints_done, stop)? {
             return Err("the capture was stopped".into());
@@ -147,13 +167,13 @@ impl Capturer {
             None => None,
         };
         Ok(Feed {
-            capturer: self,
-            source,
             session,
+            _source: source,
             buffer,
             wl_buffer,
             remote,
             reading: Probe::new("read from the card"),
+            capturer: Flushing(self),
         })
     }
 
@@ -226,14 +246,13 @@ impl Feed<'_> {
             i32::try_from(self.buffer.height)?,
         );
         self.capturer.seen.start_frame();
-        let frame = ImageCopyCaptureState::create_frame(&self.session, &qh);
-        frame.attach_buffer(&self.wl_buffer);
-        frame.damage_buffer(0, 0, width, height);
-        frame.capture();
+        let frame = self
+            .session
+            .capture(&self.wl_buffer, (width, height), (), &qh);
         let finished = self
             .capturer
             .dispatch_until(|seen| seen.ended().is_some(), stop);
-        frame.destroy();
+        drop(frame);
         if !finished? {
             return Ok(Next::Stopped);
         }
@@ -262,11 +281,8 @@ impl Drop for Feed<'_> {
         if let Some((channel, id)) = &self.remote {
             channel.forget(*id);
         }
+        // The rest is let go field by field, in order, and the capturer sends it (`Flushing`).
         self.wl_buffer.destroy();
-        self.session.destroy();
-        self.source.destroy();
-        // Only fails if the connection is gone, and then there is nothing to tell.
-        let _ = self.capturer.queue.flush();
     }
 }
 

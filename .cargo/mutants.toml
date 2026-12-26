@@ -243,4 +243,8 @@ exclude_re = [
     # with a compositor of the test, and the bar shows the workspaces in `nix/tests/wm-session.nix`.
     "sysdeck-bar/src/screen/workspace_events.rs:.*replace <impl WorkspaceHandler for Bar>",
     "sysdeck-bar/src/screen/clicks.rs:.*replace Bar::show_workspace with \\(\\)",
+    # What a feed tells the compositor when it ends is sent by the capturer it works over; to see it
+    # a feed is needed, which needs a card. `nix/tests/wm-capture.nix` starts and stops recordings and
+    # shares with the compositor, but does not look at what the compositor keeps after they end.
+    "sysdeck-capture/src/feed.rs:.*replace <impl Drop for Flushing<'_>>::drop with \\(\\)",
 ]
