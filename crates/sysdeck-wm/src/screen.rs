@@ -23,7 +23,7 @@ use sysdeck_compositor::utils::{Clock, Monotonic};
 use sysdeck_look::Rgb;
 
 use crate::app::App;
-use crate::color_management::undescribed_on;
+use crate::color_management::{Target, undescribed_on};
 use crate::color_policy::Draw;
 use crate::monitors::{id_of, percent_of};
 use crate::scaling::tell_scale;
@@ -175,6 +175,17 @@ impl Painter {
         state: &State,
         output: &Output,
     ) -> Result<Vec<Element<R>>, R::Error> {
+        self.elements_for(renderer, state, output, Target::Screen)
+    }
+
+    /// What is drawn for `output`, for the screen itself or for a picture of it.
+    fn elements_for<R: Draws>(
+        &mut self,
+        renderer: &mut R,
+        state: &State,
+        output: &Output,
+        target: Target,
+    ) -> Result<Vec<Element<R>>, R::Error> {
         // The titles of every screen, so that those of the others are not forgotten.
         let all: Vec<_> = state
             .space
@@ -189,7 +200,7 @@ impl Painter {
         let screen = id_of(output).map_or(0, |id| id.0);
         let solids = self.solids.entry(screen).or_default();
         let scene = state.scene_of(output);
-        compose(renderer, state, output, &scene, &titles, solids)
+        compose(renderer, state, output, &scene, &titles, solids, target)
     }
 
     fn took(&mut self, since: Instant) {
@@ -198,7 +209,11 @@ impl Painter {
 }
 
 fn background(state: &State, output: &Output) -> [f32; 4] {
-    let how = undescribed_on(&state.compat.color, output);
+    background_for(state, output, Target::Screen)
+}
+
+fn background_for(state: &State, output: &Output, target: Target) -> [f32; 4] {
+    let how = undescribed_on(&state.compat.color, output, target);
     backdrop(state.lock.is_locked(), state.colors.base, how)
 }
 

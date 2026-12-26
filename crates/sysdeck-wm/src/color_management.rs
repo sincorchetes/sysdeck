@@ -22,7 +22,9 @@ use sysdeck_compositor::reexports::wayland_protocols::wp::color_management::v1::
     Primaries, TransferFunction,
 };
 
-use crate::color_policy::{Draw, Mode, Panel, draw, output_description, supported};
+use crate::color_policy::{
+    Draw, Mode, Panel, draw, output_description, picture_description, supported,
+};
 use crate::state::State;
 
 /// How far, in x and in y, the corners of a panel may be from a standard set to be called by its
@@ -102,14 +104,37 @@ impl State {
 
 /// How a surface is drawn on `output` (`color_policy::draw`). The description of a surface is the one of
 /// its root: what a subsurface says of itself is not looked at yet.
-pub fn draw_on(color: &ColorManagement, surface: &WlSurface, output: &Output) -> Draw {
-    draw_when(color.mode, || described(surface), || description_on(output))
+pub fn draw_on(
+    color: &ColorManagement,
+    surface: &WlSurface,
+    output: &Output,
+    target: Target,
+) -> Draw {
+    draw_when(color.mode, || described(surface), || target.of(output))
 }
 
 /// How what says nothing of its color is drawn on `output`: the surfaces that never described
 /// themselves, the pictures and the solid colors of the compositor itself.
-pub fn undescribed_on(color: &ColorManagement, output: &Output) -> Draw {
-    draw_when(color.mode, || None, || description_on(output))
+pub fn undescribed_on(color: &ColorManagement, output: &Output, target: Target) -> Draw {
+    draw_when(color.mode, || None, || target.of(output))
+}
+
+/// What a frame of an output is drawn for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Target {
+    /// The screen itself: what its monitor is shown.
+    Screen,
+    /// A picture of it for a program (`picture_description`): sRGB on an HDR screen.
+    Picture,
+}
+
+impl Target {
+    fn of(self, output: &Output) -> ImageDescription {
+        match self {
+            Self::Screen => description_on(output),
+            Self::Picture => picture_description(&description_on(output)),
+        }
+    }
 }
 
 /// The same, with the two descriptions read only if the mode is on: off, nothing is looked at.

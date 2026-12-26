@@ -20,7 +20,7 @@ use sysdeck_compositor::reexports::wayland_protocols::wp::color_management::v1::
 use sysdeck_compositor::wayland::color_management::{ImageDescription, Supported};
 use sysdeck_color::Display;
 
-pub use draw::{Draw, draw};
+pub use draw::{Draw, draw, picture_description};
 
 /// The variable that asks for it.
 pub const ASKED_FOR: &str = "SYSDECK_WM_HDR";
