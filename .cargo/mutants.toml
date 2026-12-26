@@ -233,4 +233,8 @@ exclude_re = [
     # `WriteFile | IoctlDev` are two flags of different bits: `^` gives the same value, so no test can
     # tell the two apart.
     "sysdeck-confine/src/lib.rs:.*replace \\| with \\^ in Place<'_>::rights",
+    # Connects to the compositor of the session from the environment, and hands the connection to
+    # `follow_over`, which the tests run over a compositor of the test: only a session tells these two
+    # lines apart (`nix/tests/wm-session.nix` runs the service).
+    "sysdeck-clipboardd/src/watch.rs:.*replace follow -> Result<\\(\\), String> with Ok\\(\\(\\)\\)",
 ]

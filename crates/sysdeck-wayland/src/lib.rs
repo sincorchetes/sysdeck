@@ -23,10 +23,15 @@
 )]
 
 pub mod color;
+pub mod data_control;
+
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 
 /// The crates of Wayland that the macros of this one name, so that a program does not need them to use
 /// them.
 pub mod reexports {
     pub use wayland_client;
     pub use wayland_protocols as protocols;
+    pub use wayland_protocols_wlr as protocols_wlr;
 }
