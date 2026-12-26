@@ -27,6 +27,7 @@ pub mod color;
 pub mod data_control;
 pub mod foreign_toplevel_list;
 pub mod idle_notify;
+pub mod image_copy_capture;
 mod places;
 mod text;
 pub mod workspace;

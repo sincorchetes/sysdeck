@@ -15,4 +15,5 @@
 pub mod data_control;
 pub mod foreign_toplevel_list;
 pub mod idle_notify;
+pub mod image_copy_capture;
 pub mod workspace;
