@@ -47,6 +47,8 @@ stage() {
     chmod 0755 "$root"
     make -C packaging "$@" DESTDIR="$root" TARGET="${CARGO_TARGET_DIR:-$top/target}/release"
     install -Dm0644 LICENSE "$root/usr/share/doc/${root##*/}/copyright"
+    # The notices of the crates built into it, which the licenses of most of them ask to travel with it.
+    install -Dm0644 THIRD-PARTY "$root/usr/share/doc/${root##*/}/THIRD-PARTY"
 }
 
 # Packs the folder of package $1; its fields of dependencies and description come on stdin.

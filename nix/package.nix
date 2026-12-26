@@ -19,6 +19,8 @@ rustPlatform.buildRustPackage {
     fileset = lib.fileset.unions [
       ../Cargo.toml
       ../Cargo.lock
+      ../LICENSE
+      ../THIRD-PARTY
       # Not the compositor: a workspace of its own, with a large `target/` where it was built.
       # Nor the fuzz targets of the client of libvirtd: outside the workspace, with a `target/` of
       # their own where they were run.
@@ -50,6 +52,8 @@ rustPlatform.buildRustPackage {
 
   # The integration tests start their own dbus-daemon; CI and `t-int` run them.
   doCheck = false;
+
+  postInstall = (import ./notices.nix).install "sysdeck";
 
   meta = {
     description = "sysdeck terminal dashboard and its system service (sysdeckd)";
