@@ -20,7 +20,7 @@ use super::converted::{ColorDraws, Drawn, Picture, drawn};
 use super::fitted::{self, Fitted};
 use super::solids::Solids;
 use super::{Draws, solid};
-use crate::color_management::{draw_on, undescribed_on};
+use crate::color_management::{Target, draw_on, undescribed_on};
 use crate::color_policy::Draw;
 use crate::fitting::Fit;
 use crate::monitors::id_of;
@@ -52,6 +52,7 @@ pub fn compose<R: Draws>(
     scene: &Scene,
     titles: &[(Title, MemoryRenderBuffer)],
     solids: &mut Solids,
+    target: Target,
 ) -> Result<Vec<Element<R>>, R::Error> {
     solids.restart();
     let corner = state.space.output_geometry(output).map(|area| area.loc);
@@ -63,7 +64,8 @@ pub fn compose<R: Draws>(
         scale: output.current_scale().fractional_scale().into(),
         titles,
         solids,
-        undescribed: undescribed_on(&state.compat.color, output),
+        undescribed: undescribed_on(&state.compat.color, output, target),
+        target,
         elements: Vec::new(),
     };
     if state.lock.is_locked() {
@@ -140,6 +142,8 @@ struct Frame<'a, R: Draws> {
     scale: Scale<f64>,
     titles: &'a [(Title, MemoryRenderBuffer)],
     solids: &'a mut Solids,
+    /// What it is drawn for: the screen, or a picture of it.
+    target: Target,
     /// How what says nothing of its color is drawn on this screen: the solids and the titles.
     undescribed: Draw,
     elements: Vec<Element<R>>,
@@ -181,7 +185,7 @@ impl<R: Draws> Frame<'_, R> {
             return self.surfaces(surface, at);
         };
         let (at, origin) = (self.pixels(at), self.pixels(fit.corner.to_i32_round()));
-        let how = draw_on(&self.state.compat.color, surface, self.output);
+        let how = draw_on(&self.state.compat.color, surface, self.output, self.target);
         let scaled = fitted::surfaces(self.renderer, how, surface, at, self.scale, &fit, origin);
         self.elements.extend(scaled.into_iter().map(Element::from));
     }
@@ -218,7 +222,7 @@ impl<R: Draws> Frame<'_, R> {
             1.0,
             Kind::Unspecified,
         );
-        let how = draw_on(&self.state.compat.color, surface, self.output);
+        let how = draw_on(&self.state.compat.color, surface, self.output, self.target);
         let tree = drawn::<_, _, Drawn<R>>(self.renderer, how, tree);
         self.elements.extend(tree.into_iter().map(Element::from));
     }

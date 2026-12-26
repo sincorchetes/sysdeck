@@ -48,3 +48,42 @@ fn on_an_hdr_screen_a_color_is_not_left_as_it_is() {
     let color = Rgb(40, 90, 200);
     assert_ne!(solid(on_hdr(), color), solid(Draw::AsIs, color));
 }
+
+fn compositor() -> crate::state::State {
+    use crate::app::App;
+    use crate::sync::ExplicitSync;
+    use sysdeck_compositor::reexports::calloop::EventLoop;
+    use sysdeck_compositor::reexports::wayland_server::Display;
+    let events: EventLoop<'static, App> = EventLoop::try_new().unwrap();
+    let display: Display<crate::state::State> = Display::new().unwrap();
+    let sync = ExplicitSync::new(events.handle());
+    crate::state::State::new(
+        &display.handle(),
+        events.get_signal(),
+        "unused".into(),
+        sync,
+        events.handle(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn the_background_of_a_screen_and_of_a_picture_of_it_is_the_base_color_of_the_profile() {
+    use super::{Target, background, background_for};
+    use sysdeck_compositor::output::{Output, PhysicalProperties, Subpixel};
+    let state = compositor();
+    let output = Output::new(
+        "BG-1".to_owned(),
+        PhysicalProperties {
+            size: (600, 340).into(),
+            subpixel: Subpixel::Unknown,
+            make: "test".into(),
+            model: "test".into(),
+            serial_number: String::new(),
+        },
+    );
+    let base = solid(Draw::AsIs, state.colors.base);
+    assert_eq!(background(&state, &output), base);
+    assert_eq!(background_for(&state, &output, Target::Screen), base);
+    assert_eq!(background_for(&state, &output, Target::Picture), base);
+}

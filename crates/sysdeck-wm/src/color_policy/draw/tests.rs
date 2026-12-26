@@ -132,3 +132,28 @@ fn the_conversion_is_the_one_of_the_two_descriptions() {
         Draw::Convert(wanted)
     );
 }
+
+#[test]
+fn a_picture_of_an_hdr_screen_is_made_for_srgb() {
+    assert_eq!(picture_description(&hdr10()), srgb());
+}
+
+#[test]
+fn a_picture_of_a_screen_that_is_not_hdr_is_made_for_what_the_screen_is() {
+    let wide = named(Primaries::DisplayP3, TransferFunction::Gamma22);
+    let gamma = named(Primaries::Srgb, TransferFunction::Gamma22);
+    let hlg = named(Primaries::Bt2020, TransferFunction::Hlg);
+    for output in [srgb(), gamma, wide, hlg] {
+        assert_eq!(picture_description(&output), output);
+    }
+}
+
+#[test]
+fn what_is_converted_for_an_hdr_screen_is_not_for_a_picture_of_it() {
+    let gamma = named(Primaries::Srgb, TransferFunction::Gamma22);
+    for surface in [None, Some(&gamma)] {
+        assert!(is_convert(draw(Mode::On, surface, &hdr10())));
+        let picture = picture_description(&hdr10());
+        assert_eq!(draw(Mode::On, surface, &picture), Draw::AsIs);
+    }
+}

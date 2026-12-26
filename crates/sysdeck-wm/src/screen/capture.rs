@@ -23,9 +23,10 @@ use sysdeck_wm_tree::WindowId;
 
 use super::cursor::Cursor;
 use super::elements::Element;
-use super::{Painter, background};
+use super::{Painter, background_for};
 use crate::capture::pixels::give_if_wanted;
 use crate::capture::{Subject, pointer_in_window, subject_of};
+use crate::color_management::Target;
 use crate::state::State;
 
 /// Takes the shot that was asked for, if one was.
@@ -103,7 +104,7 @@ fn draw_into(
             &mut target,
             0,
             &elements,
-            background(state, &output),
+            background_for(state, &output, Target::Picture),
         )
         .map_err(failed)?;
     // The program reads it as soon as it is told: the card has to be done.
@@ -124,7 +125,11 @@ fn screen_elements(
         Some(cursor) => cursor.over(renderer, state, output).map_err(failed)?,
         None => Vec::new(),
     };
-    elements.extend(painter.elements(renderer, state, output).map_err(failed)?);
+    elements.extend(
+        painter
+            .elements_for(renderer, state, output, Target::Picture)
+            .map_err(failed)?,
+    );
     Ok(elements)
 }
 
@@ -210,7 +215,7 @@ fn compose(
     let (width, height) = crate::monitors::pixels_of(output).ok_or("there is no screen")?;
     let size: Size<i32, Buffer> = (width, height).into();
     let scale = output.current_scale().fractional_scale();
-    let elements = painter.elements(renderer, state, output)?;
+    let elements = painter.elements_for(renderer, state, output, Target::Picture)?;
     let mut target: GlesTexture = renderer.create_buffer(Fourcc::Abgr8888, size)?;
     let mut framebuffer = renderer.bind(&mut target)?;
     OutputDamageTracker::new((width, height), scale, Transform::Normal).render_output(
@@ -218,7 +223,7 @@ fn compose(
         &mut framebuffer,
         0,
         &elements,
-        background(state, output),
+        background_for(state, output, Target::Picture),
     )?;
     let mapping =
         renderer.copy_framebuffer(&framebuffer, Rectangle::from_size(size), Fourcc::Abgr8888)?;

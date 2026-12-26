@@ -64,6 +64,18 @@ pub fn draw(mode: Mode, surface: Option<&ImageDescription>, output: &ImageDescri
         .map_or(Draw::AsIs, Draw::Convert)
 }
 
+/// What a picture of an output (a screenshot, a recording, a shared screen) is made for: the output's
+/// own description, except on an HDR output, where it is sRGB. A program that takes a picture reads sRGB
+/// unless it says otherwise, and PQ codes in eight bits would look washed out and say nothing of what
+/// they are (`docs/design/color.md`, "The client side").
+pub fn picture_description(output: &ImageDescription) -> ImageDescription {
+    if is_hdr(output) {
+        ImageDescription::srgb()
+    } else {
+        *output
+    }
+}
+
 fn only_the_sdr_curve_differs(from: &ColorSpace, to: &ColorSpace) -> bool {
     let sdr_curve = |transfer| matches!(transfer, Transfer::Srgb | Transfer::Gamma22);
     from.primaries == to.primaries && sdr_curve(from.transfer) && sdr_curve(to.transfer)

@@ -80,4 +80,9 @@ exclude_re = [
     # to try it a test would change the environment of whoever runs it. Which commands there are,
     # and when none, are tested (`tell_session_display_with`).
     "src/xwayland/rest.rs:.*replace State::tell_session_display with \\(\\)",
+    # The frame of a screen is made of the surfaces of clients and drawn by a renderer: what is
+    # drawn for each (`Draw`, `Target::of`, `picture_description`) is tested with tables, and the
+    # frames are seen in the virtual machine (`nix/tests/wm-capture.nix`, `wm-session.nix`).
+    "src/screen.rs:.*replace Painter::elements(_for)? ->",
+    "src/screen/elements.rs:.*(replace compose ->|Frame<'_, R>::surfaces(_fitted)? with)",
 ]

@@ -171,3 +171,18 @@ fn the_environment_decides_what_the_screens_that_come_and_go_announce() {
         );
     }
 }
+
+#[test]
+fn a_picture_of_a_screen_driven_in_hdr_is_made_for_srgb_and_the_screen_for_hdr10() {
+    let output = screen("HDR-5");
+    describe_screen_for(&output, Some(&hdr_monitor()), Mode::On, true);
+    assert_eq!(Target::Screen.of(&output), ImageDescription::hdr10());
+    assert_eq!(Target::Picture.of(&output), ImageDescription::srgb());
+}
+
+#[test]
+fn a_picture_of_a_screen_that_is_not_hdr_is_made_for_the_screen() {
+    let output = screen("P3-5");
+    describe_screen_for(&output, Some(&p3()), Mode::On, false);
+    assert_eq!(Target::Picture.of(&output), Target::Screen.of(&output));
+}
