@@ -18,8 +18,8 @@ pipewire = { version = "0.9", features = ["v0_3_34"] }
 # PNG of the screenshot: MIT or Apache-2.0, already in the build through the screenshots.
 png = "0.18"
 rust-i18n.workspace = true
-# The client side of `layer-shell` and the keyboard: MIT, already in the build through winit.
-sysdeck-client-toolkit.workspace = true
+# The client side of Wayland, written for sysdeck (`docs/design/wayland-client.md`).
+sysdeck-wayland.workspace = true
 sys-locale = "0.3.2"
 sysdeck-canvas.workspace = true
 sysdeck-capture.workspace = true

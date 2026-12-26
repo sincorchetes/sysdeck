@@ -10,7 +10,7 @@ use std::error::Error;
 use std::sync::mpsc;
 use std::thread;
 
-use sysdeck_client_toolkit::reexports::calloop::channel;
+use sysdeck_wayland::reexports::calloop::channel;
 use wayland_client::Connection;
 
 use crate::beat::Beat;

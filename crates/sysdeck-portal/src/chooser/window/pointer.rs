@@ -1,22 +1,13 @@
 //! The pointer over the window: the left button clicks a line of the list.
 
-use sysdeck_client_toolkit::delegate_pointer;
-use sysdeck_client_toolkit::reexports::client::protocol::wl_pointer;
-use sysdeck_client_toolkit::reexports::client::{Connection, QueueHandle};
-use sysdeck_client_toolkit::seat::pointer::{
-    BTN_LEFT, PointerEvent, PointerEventKind, PointerHandler,
-};
+use sysdeck_wayland::delegate_pointer;
+use sysdeck_wayland::seat::pointer::BTN_LEFT;
+use sysdeck_wayland::seat::{PointerEvent, PointerEventKind, PointerHandler, Seat};
 
 use super::Window;
 
 impl PointerHandler for Window {
-    fn pointer_frame(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_pointer::WlPointer,
-        events: &[PointerEvent],
-    ) {
+    fn pointer_frame(&mut self, _: &Seat, events: &[PointerEvent]) {
         for event in events {
             if let PointerEventKind::Press { button, .. } = event.kind
                 && button == BTN_LEFT

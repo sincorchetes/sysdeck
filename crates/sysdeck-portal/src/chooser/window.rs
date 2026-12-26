@@ -7,22 +7,17 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use sysdeck_canvas::{Writer, scale_of};
-use sysdeck_client_toolkit::compositor::CompositorState;
-use sysdeck_client_toolkit::output::OutputState;
-use sysdeck_client_toolkit::reexports::calloop::channel::{self, Event};
-use sysdeck_client_toolkit::reexports::calloop::{EventLoop, LoopHandle, RegistrationToken};
-use sysdeck_client_toolkit::reexports::calloop_wayland_source::WaylandSource;
-use sysdeck_client_toolkit::reexports::client::globals::registry_queue_init;
-use sysdeck_client_toolkit::reexports::client::protocol::wl_shm;
-use sysdeck_client_toolkit::reexports::client::{Connection, QueueHandle};
-use sysdeck_client_toolkit::registry::RegistryState;
-use sysdeck_client_toolkit::seat::SeatState;
-use sysdeck_client_toolkit::shell::WaylandSurface;
-use sysdeck_client_toolkit::shell::wlr_layer::{
-    KeyboardInteractivity, Layer, LayerShell, LayerSurface,
-};
-use sysdeck_client_toolkit::shm::Shm;
-use sysdeck_client_toolkit::shm::slot::SlotPool;
+use sysdeck_wayland::compositor::CompositorState;
+use sysdeck_wayland::layer_shell::{KeyboardInteractivity, Layer, LayerShellState, LayerSurface};
+use sysdeck_wayland::output::OutputState;
+use sysdeck_wayland::reexports::calloop::channel::{self, Event};
+use sysdeck_wayland::reexports::calloop::{EventLoop, LoopHandle, RegistrationToken};
+use sysdeck_wayland::reexports::calloop_wayland_source::WaylandSource;
+use sysdeck_wayland::reexports::wayland_client::globals::registry_queue_init;
+use sysdeck_wayland::reexports::wayland_client::{Connection, QueueHandle};
+use sysdeck_wayland::seat::keyboard::{Keyboard, Keyboards};
+use sysdeck_wayland::seat::{Pointer, Seat, SeatState};
+use sysdeck_wayland::shm::{PixelFormat, Pool, ShmState};
 
 use super::Ask;
 use super::choice::{Choice, Key, Verdict};
@@ -47,13 +42,16 @@ struct Current {
 }
 
 pub struct Window {
-    pub registry: RegistryState,
     pub outputs: OutputState,
     pub seats: SeatState,
-    pub shm: Shm,
+    /// The keymaps and the state of the keyboards.
+    pub keyboards: Keyboards,
+    /// The keyboard and the pointer of each seat that has one; dropping one lets it go.
+    keyboard_of: Vec<(Seat, Keyboard)>,
+    pointer_of: Vec<(Seat, Pointer)>,
     compositor: CompositorState,
-    layer_shell: LayerShell,
-    pool: SlotPool,
+    layer_shell: LayerShellState,
+    pool: Pool,
     writer: Writer,
     current: Option<Current>,
     surface: Option<LayerSurface>,
@@ -77,15 +75,16 @@ pub fn run(
     let (globals, queue) = registry_queue_init::<Window>(connection)?;
     let handle = queue.handle();
     let mut events: EventLoop<'static, Window> = EventLoop::try_new()?;
-    let shm = Shm::bind(&globals, &handle)?;
+    let shm = ShmState::bind(&globals, &handle)?;
     let mut window = Window {
-        registry: RegistryState::new(&globals),
         outputs: OutputState::new(&globals, &handle),
         seats: SeatState::new(&globals, &handle),
+        keyboards: Keyboards::new(),
+        keyboard_of: Vec::new(),
+        pointer_of: Vec::new(),
         compositor: CompositorState::bind(&globals, &handle)?,
-        layer_shell: LayerShell::bind(&globals, &handle)?,
-        pool: SlotPool::new(4096, &shm)?,
-        shm,
+        layer_shell: LayerShellState::bind(&globals, &handle)?,
+        pool: shm.pool(4096, &handle)?,
         writer: Writer::monospace(),
         current: None,
         surface: None,
@@ -240,14 +239,19 @@ impl Window {
             i32::try_from(WIDTH.saturating_mul(scale))?,
             i32::try_from(height.saturating_mul(scale))?,
         );
-        let (buffer, canvas) =
-            self.pool
-                .create_buffer(wide, high, wide * 4, wl_shm::Format::Argb8888)?;
-        sheet.draw(&mut self.writer, (canvas, scale), sysdeck_look::current());
+        let mut canvas = self
+            .pool
+            .canvas(wide, high, wide * 4, PixelFormat::Argb8888)?;
+        sheet.draw(
+            &mut self.writer,
+            (canvas.pixels_mut(), scale),
+            sysdeck_look::current(),
+        );
+        let buffer = self.pool.submit(canvas, &self.queue)?;
         surface.set_size(WIDTH, height);
         let wl_surface = surface.wl_surface();
         wl_surface.set_buffer_scale(i32::try_from(scale)?);
-        buffer.attach_to(wl_surface)?;
+        buffer.attach_to(wl_surface);
         wl_surface.damage_buffer(0, 0, wide, high);
         wl_surface.commit();
         Ok(())
@@ -255,12 +259,13 @@ impl Window {
 
     /// With no anchor the compositor puts it in the middle.
     fn open(&self, height: u32) -> LayerSurface {
-        let surface = self.layer_shell.create_layer_surface(
-            &self.queue,
+        let surface = self.layer_shell.create(
             self.compositor.create_surface(&self.queue),
-            Layer::Overlay,
-            Some("sysdeck-portal"),
             None,
+            Layer::Overlay,
+            "sysdeck-portal",
+            (),
+            &self.queue,
         );
         surface.set_size(WIDTH, height);
         surface.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
