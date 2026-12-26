@@ -31,6 +31,9 @@ exclude_globs = [
     "crates/sysdeck-notifyd/src/main.rs",
     "crates/sysdeck-notifyd/src/screen.rs",
     "crates/sysdeck-notifyd/src/screen/events.rs",
+    # The Wayland side of the box of the password windows: `nix/tests/keyring-prompt.nix` runs it on a
+    # real compositor and types into it (what the keys mean, `keys`, is tested in `events.rs`).
+    "crates/sysdeck-overlay/src/screen.rs",
     # The Wayland side and the agent of the password window, run by `nix/tests/wm-session.nix`.
     "crates/sysdeck-polkit/src/main.rs",
     "crates/sysdeck-polkit/src/screen.rs",
@@ -124,6 +127,7 @@ exclude_re = [
     "sysdeck-clipboard/src/lib.rs:.*replace keep ->",
     "sysdeck-shot/src/main.rs:.*replace (main|run) ",
     "sysdeck-polkit/src/screen/events.rs:.*impl LayerShellHandler",
+    "sysdeck-overlay/src/screen/events.rs:.*<impl (LayerHandler|SeatHandler|KeyboardHandler|CompositorHandler|OutputHandler|Globals) for Screen>",
     # The click on the pile of notifications, the token that is asked for it and the answer need a
     # `Screen` with a surface, a seat and a compositor; what decides what the click does
     # (`opens_program`) is tested, and `nix/tests/wm-session.nix` clicks a notification and reads

@@ -1,25 +1,20 @@
 //! What the compositor says to us, the keys among it.
 
-use sysdeck_client_toolkit::compositor::CompositorHandler;
-use sysdeck_client_toolkit::output::{OutputHandler, OutputState};
-use sysdeck_client_toolkit::reexports::client::protocol::{
-    wl_keyboard, wl_output, wl_seat, wl_surface,
-};
-use sysdeck_client_toolkit::reexports::client::{Connection, QueueHandle};
-use sysdeck_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
-use sysdeck_client_toolkit::seat::keyboard::{KeyEvent, KeyboardHandler, Keysym, Modifiers};
-use sysdeck_client_toolkit::seat::{Capability, SeatHandler, SeatState};
-use sysdeck_client_toolkit::shell::wlr_layer::{
-    LayerShellHandler, LayerSurface, LayerSurfaceConfigure,
-};
-use sysdeck_client_toolkit::shm::{Shm, ShmHandler};
-use sysdeck_client_toolkit::{
-    delegate_compositor, delegate_keyboard, delegate_layer, delegate_output, delegate_registry,
-    delegate_seat, delegate_shm, registry_handlers,
+use sysdeck_wayland::compositor::CompositorHandler;
+use sysdeck_wayland::layer_shell::{Configure, LayerHandler};
+use sysdeck_wayland::output::{Output, OutputHandler};
+use sysdeck_wayland::reexports::wayland_client::QueueHandle;
+use sysdeck_wayland::reexports::wayland_client::protocol::{wl_registry::WlRegistry, wl_surface};
+use sysdeck_wayland::registry::Globals;
+use sysdeck_wayland::seat::keyboard::{KeyEvent, KeyboardHandler, Keyboards, Keysym, Modifiers};
+use sysdeck_wayland::seat::{Capability, Seat, SeatHandler};
+use sysdeck_wayland::{
+    delegate_compositor, delegate_keyboard, delegate_layer_shell, delegate_output,
+    delegate_registry, delegate_seat, delegate_shm,
 };
 
 use super::Screen;
-use crate::{Content, Key};
+use crate::Key;
 
 /// What a key means to the prompt, and the characters it types.
 fn keys(keysym: Keysym, text: Option<&str>) -> Vec<Key> {
@@ -39,191 +34,94 @@ fn keys(keysym: Keysym, text: Option<&str>) -> Vec<Key> {
     }
 }
 
-impl<C: Content> LayerShellHandler for Screen<C> {
-    // The screen it was on is gone. It is drawn again once the screen is known to be gone.
-    fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &LayerSurface) {
-        self.taken_away();
+impl LayerHandler for Screen {
+    type Tag = ();
+
+    fn configure(&mut self, _: &(), _: Configure) {
+        self.configure();
     }
 
-    fn configure(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &LayerSurface,
-        _: LayerSurfaceConfigure,
-        _serial: u32,
-    ) {
-        self.configure();
+    // The screen it was on is gone. It is drawn again once the screen is known to be gone.
+    fn closed(&mut self, _: &()) {
+        self.taken_away();
     }
 }
 
-impl<C: Content> SeatHandler for Screen<C> {
-    fn seat_state(&mut self) -> &mut SeatState {
-        &mut self.seats
-    }
-
-    fn new_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat) {}
-
-    fn new_capability(
-        &mut self,
-        _: &Connection,
-        queue: &QueueHandle<Self>,
-        seat: wl_seat::WlSeat,
-        capability: Capability,
-    ) {
-        if capability == Capability::Keyboard
-            && let Err(error) = self.seats.get_keyboard(queue, &seat, None)
-        {
-            eprintln!("{}: no keyboard: {error}", C::NAMESPACE);
+impl SeatHandler for Screen {
+    fn new_capability(&mut self, seat: &Seat, capability: Capability) {
+        if capability == Capability::Keyboard && !self.has_keyboard(seat) {
+            self.keyboard_of
+                .push((seat.clone(), seat.get_keyboard(&self.queue)));
         }
     }
 
-    fn remove_capability(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: wl_seat::WlSeat,
-        _: Capability,
-    ) {
+    fn remove_capability(&mut self, seat: &Seat, capability: Capability) {
+        if capability == Capability::Keyboard {
+            self.keyboard_of.retain(|(owner, _)| owner != seat);
+        }
     }
-
-    fn remove_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat) {}
 }
 
-impl<C: Content> KeyboardHandler for Screen<C> {
-    fn enter(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_keyboard::WlKeyboard,
-        _: &wl_surface::WlSurface,
-        _: u32,
-        _: &[u32],
-        _: &[Keysym],
-    ) {
+impl KeyboardHandler for Screen {
+    fn keyboards(&mut self) -> &mut Keyboards {
+        &mut self.keyboards
     }
 
-    fn leave(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_keyboard::WlKeyboard,
-        _: &wl_surface::WlSurface,
-        _: u32,
-    ) {
-    }
-
-    fn press_key(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_keyboard::WlKeyboard,
-        _: u32,
-        event: KeyEvent,
-    ) {
+    fn press_key(&mut self, _: &Seat, event: KeyEvent) {
         for key in keys(event.keysym, event.utf8.as_deref()) {
             self.press(key);
         }
     }
 
-    fn release_key(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_keyboard::WlKeyboard,
-        _: u32,
-        _: KeyEvent,
-    ) {
-    }
+    fn release_key(&mut self, _: &Seat, _: KeyEvent) {}
 
-    fn update_modifiers(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_keyboard::WlKeyboard,
-        _: u32,
-        _: Modifiers,
-        _layout: u32,
-    ) {
-    }
+    fn update_modifiers(&mut self, _: &Seat, _: Modifiers) {}
 }
 
-impl<C: Content> CompositorHandler for Screen<C> {
-    fn scale_factor_changed(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        said: i32,
-    ) {
+impl CompositorHandler for Screen {
+    fn scale_factor_changed(&mut self, _: &wl_surface::WlSurface, said: i32) {
         self.rescale(said);
     }
 
-    fn transform_changed(
+    fn frame(&mut self, _: &wl_surface::WlSurface, _: u32) {}
+}
+
+impl OutputHandler for Screen {
+    fn new_output(&mut self, _: &Output) {}
+}
+
+impl Globals for Screen {
+    fn global_added(
         &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: wl_output::Transform,
+        registry: &WlRegistry,
+        name: u32,
+        interface: &str,
+        version: u32,
+        queue: &QueueHandle<Self>,
     ) {
+        self.outputs
+            .added(registry, name, interface, version, queue);
+        self.seats.added(registry, name, interface, version, queue);
     }
 
-    fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: u32) {}
-
-    fn surface_enter(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: &wl_output::WlOutput,
-    ) {
-    }
-
-    fn surface_leave(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: &wl_output::WlOutput,
-    ) {
+    fn global_removed(&mut self, name: u32, _: &QueueHandle<Self>) {
+        // A question being asked moves to another screen.
+        if self.outputs.removed(name).is_some() {
+            self.screen_gone();
+        }
+        if let Some(seat) = self.seats.removed(name) {
+            self.keyboard_of.retain(|(owner, _)| *owner != seat);
+        }
     }
 }
 
-impl<C: Content> OutputHandler for Screen<C> {
-    fn output_state(&mut self) -> &mut OutputState {
-        &mut self.outputs
-    }
-
-    fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
-
-    fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
-
-    // A question being asked moves to another screen.
-    fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {
-        self.screen_gone();
-    }
-}
-
-impl<C: Content> ShmHandler for Screen<C> {
-    fn shm_state(&mut self) -> &mut Shm {
-        &mut self.shm
-    }
-}
-
-impl<C: Content> ProvidesRegistryState for Screen<C> {
-    fn registry(&mut self) -> &mut RegistryState {
-        &mut self.registry
-    }
-    registry_handlers![OutputState, SeatState];
-}
-
-delegate_compositor!(@<C: Content> Screen<C>);
-delegate_output!(@<C: Content> Screen<C>);
-delegate_layer!(@<C: Content> Screen<C>);
-delegate_seat!(@<C: Content> Screen<C>);
-delegate_keyboard!(@<C: Content> Screen<C>);
-delegate_shm!(@<C: Content> Screen<C>);
-delegate_registry!(@<C: Content> Screen<C>);
+delegate_compositor!(Screen);
+delegate_output!(Screen);
+delegate_layer_shell!(Screen, tag: ());
+delegate_seat!(Screen);
+delegate_keyboard!(Screen);
+delegate_shm!(Screen);
+delegate_registry!(Screen);
 
 #[cfg(test)]
 mod tests {
