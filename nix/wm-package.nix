@@ -38,6 +38,8 @@ rustPlatform.buildRustPackage {
   buildInputs = [ libxkbcommon libgbm libinput seatd udev ];
   doCheck = false;
 
+  postInstall = (import ./notices.nix).installFrom "sysdeck-wm" ../crates/sysdeck-wm/THIRD-PARTY;
+
   # Loaded when it runs.
   postFixup = ''
     ${patchelf}/bin/patchelf --add-rpath ${lib.makeLibraryPath [ libxkbcommon libGL wayland libgbm libinput seatd udev ]} $out/bin/sysdeck-wm
