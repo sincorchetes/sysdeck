@@ -13,6 +13,7 @@ use wayland_protocols_wlr::layer_shell::v1::server::{
     zwlr_layer_shell_v1::ZwlrLayerShellV1, zwlr_layer_surface_v1::ZwlrLayerSurfaceV1,
 };
 use wayland_server::backend::GlobalId;
+use wayland_server::protocol::wl_buffer::WlBuffer;
 use wayland_server::protocol::wl_callback::WlCallback;
 use wayland_server::protocol::wl_compositor::WlCompositor;
 use wayland_server::protocol::wl_output::{self, Mode, Subpixel, Transform, WlOutput};
@@ -20,90 +21,6 @@ use wayland_server::protocol::wl_surface::WlSurface;
 use wayland_server::{
     Client, DataInit, Dispatch, Display, DisplayHandle, GlobalDispatch, New, Resource,
 };
-
-/// A screen of the compositor of the test.
-#[derive(Debug, Clone)]
-pub struct Spec {
-    pub name: String,
-    pub description: String,
-    pub make: String,
-    pub model: String,
-    pub scale: i32,
-    pub position: (i32, i32),
-    pub millimeters: (i32, i32),
-    /// The version of `wl_output` that the compositor offers.
-    pub version: u32,
-    /// Every mode it says, with whether it is the current one.
-    pub modes: Vec<(i32, i32, i32, bool)>,
-}
-
-impl Spec {
-    /// A screen of this name with a mode of 1920 by 1080.
-    pub fn named(name: &str) -> Self {
-        Self {
-            name: name.to_owned(),
-            description: format!("the screen {name}"),
-            make: "make".to_owned(),
-            model: "model".to_owned(),
-            scale: 1,
-            position: (0, 0),
-            millimeters: (600, 340),
-            version: 4,
-            modes: vec![(1920, 1080, 60_000, true)],
-        }
-    }
-}
-
-/// What the test asks of the compositor while it runs.
-#[derive(Debug)]
-pub enum Command {
-    /// A screen is plugged in.
-    Add(Spec),
-    /// The screen that was added in this place (counting from 0) is plugged out.
-    Remove(usize),
-    /// That surface (counting from 0) enters that screen, or leaves it.
-    Enter(usize, usize),
-    Leave(usize, usize),
-    /// The compositor says that this is the scale that suits that surface (version 6).
-    Prefer(usize, i32),
-    /// The frame callbacks of that surface are answered, at this time.
-    FrameDone(usize, u32),
-    /// That layer (counting from 0) is told how big it is to be; and that layer is closed.
-    Configure(usize, u32, u32),
-    Close(usize),
-    /// That screen is of another scale.
-    Rescale(usize, i32),
-}
-
-/// What the test is told.
-#[derive(Debug, PartialEq, Eq)]
-pub enum Told {
-    /// The program let a screen go (`release`): its name.
-    Released(String),
-    /// A surface was told to be drawn at this scale of buffer.
-    BufferScale(i32),
-    /// A region was given this rectangle, and was let go.
-    RegionAdded(i32, i32, i32, i32),
-    RegionDestroyed,
-    /// What was asked of a layer.
-    Layer(layer::Asked),
-    /// The layer shell itself was let go.
-    LayerShellDestroyed,
-    /// A surface was committed, or let go.
-    Committed,
-    /// A surface was given an input region (or the whole of it again).
-    InputRegion(bool),
-    SurfaceDestroyed,
-}
-
-/// How the test talks to the compositor.
-pub struct Control(Sender<Command>);
-
-impl Control {
-    pub fn send(&self, command: Command) {
-        self.0.send(command).unwrap();
-    }
-}
 
 struct Compositor {
     told: Sender<Told>,
@@ -113,13 +30,18 @@ struct Compositor {
     surfaces: Vec<WlSurface>,
     callbacks: Vec<(WlSurface, WlCallback)>,
     layers: Vec<ZwlrLayerSurfaceV1>,
+    buffers: Vec<WlBuffer>,
     serial: u32,
 }
 
 mod layer;
+mod script;
+mod shm;
 mod surfaces;
 
 pub use layer::Asked;
+pub use script::{Command, Control, Spec, Told};
+pub use shm::Made;
 
 struct Named(String);
 
@@ -204,6 +126,7 @@ pub fn start_at(screens: Vec<Spec>, compositor: u32) -> (UnixStream, Control, Re
     let handle = display.handle();
     handle.create_global::<Compositor, WlCompositor, _>(compositor, ());
     handle.create_global::<Compositor, ZwlrLayerShellV1, _>(4, ());
+    handle.create_global::<Compositor, wayland_server::protocol::wl_shm::WlShm, _>(1, ());
     let mut state = {
         let (told, _) = mpsc::channel();
         Compositor {
@@ -214,6 +137,7 @@ pub fn start_at(screens: Vec<Spec>, compositor: u32) -> (UnixStream, Control, Re
             surfaces: Vec::new(),
             callbacks: Vec::new(),
             layers: Vec::new(),
+            buffers: Vec::new(),
             serial: 0,
         }
     };
@@ -247,6 +171,7 @@ fn apply(state: &mut Compositor, handle: &DisplayHandle, command: Command) {
         Command::Add(spec) => add(state, handle, spec),
         Command::Configure(layer, width, height) => state.layer_configure(layer, width, height),
         Command::Close(layer) => state.layer_close(layer),
+        Command::Release(buffer) => state.buffer_released(buffer),
         Command::Enter(surface, output) => state.surface_enters(surface, output, true),
         Command::Leave(surface, output) => state.surface_enters(surface, output, false),
         Command::Prefer(surface, scale) => state.surface_prefers(surface, scale),

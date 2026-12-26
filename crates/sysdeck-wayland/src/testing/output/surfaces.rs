@@ -68,6 +68,11 @@ impl Dispatch<WlSurface, ()> for Compositor {
             wl_surface::Request::SetBufferScale { scale } => {
                 let _ = state.told.send(Told::BufferScale(scale));
             }
+            wl_surface::Request::Attach { buffer, .. } => {
+                let at = buffer
+                    .and_then(|buffer| buffer.data::<super::shm::Placed>().map(|placed| placed.0));
+                let _ = state.told.send(Told::Attached(at.unwrap_or(-1)));
+            }
             wl_surface::Request::Commit => {
                 let _ = state.told.send(Told::Committed);
             }
