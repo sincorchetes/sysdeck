@@ -34,6 +34,7 @@ pub mod layer_shell;
 pub mod output;
 mod places;
 pub mod registry;
+pub mod shm;
 mod text;
 pub mod workspace;
 
