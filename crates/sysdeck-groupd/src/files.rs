@@ -12,6 +12,7 @@ use std::{
 };
 
 use rustix::fs::{FlockOperation, OFlags, flock};
+use sysdeck_confine::{Confined, Place, confine_places, say_allowed};
 use sysdeck_core::group_file::{self, Edit, Person, Refusal};
 
 /// Where the copies of the files are kept, from the root of the system.
@@ -76,6 +77,32 @@ impl Disk {
 
     fn state(&self) -> PathBuf {
         self.root.join(STATE)
+    }
+
+    /// From now on this process can write no file but the group files that are there and its own
+    /// folder of copies (Landlock, `sysdeck-confine`): what `ProtectSystem=strict` gave, with no mount
+    /// over `/etc/gshadow`, which SELinux does not let systemd do. **A kernel with no Landlock is an
+    /// error**: nothing else holds the disk back, so the service does not run without it.
+    pub fn confine(&self) -> Result<String, Box<dyn std::error::Error>> {
+        let state = self.state();
+        fs::create_dir_all(&state)?;
+        let files: Vec<PathBuf> = FILES
+            .iter()
+            .map(|name| self.etc(name))
+            .filter(|path| path.exists())
+            .collect();
+        let mut places: Vec<Place<'_>> = files.iter().map(|path| Place::File(path)).collect();
+        places.push(Place::Folder(&state));
+        let result = confine_places(&places);
+        if matches!(result, Ok(Confined::Not)) {
+            return Err(
+                "this kernel has no Landlock: the disk would be open to this service".into(),
+            );
+        }
+        Ok(say_allowed(
+            &result,
+            "it can write only the group files and its own folder",
+        ))
     }
 
     /// The people of `/etc/passwd`: what the rules need to know who may be put in a group.
@@ -268,3 +295,6 @@ fn forget(state: &Path) {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod confine_tests;

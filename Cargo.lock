@@ -7088,6 +7088,7 @@ dependencies = [
  "sysdeck-audit",
  "sysdeck-authz",
  "sysdeck-cli",
+ "sysdeck-confine",
  "sysdeck-core",
  "sysdeck-testutil",
  "tokio",
