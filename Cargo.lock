@@ -8164,6 +8164,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-wayland"
+version = "0.1.0"
+dependencies = [
+ "wayland-client",
+ "wayland-protocols",
+ "wayland-server",
+]
+
+[[package]]
 name = "sysdeck-wifi"
 version = "0.1.0"
 dependencies = [

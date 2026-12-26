@@ -1,0 +1,27 @@
+[package]
+name = "sysdeck-wayland"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The client side of the Wayland protocols that the programs of sysdeck use, written for them: typed, bounded, no panics"
+
+[dependencies]
+# The connection and its queue (MIT): what every client of Wayland stands on.
+wayland-client = "0.31"
+# The generated protocols (MIT): `wp_color_management_v1` is in its `staging` set.
+wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
+
+[dev-dependencies]
+# A compositor of the test, in this process, that answers the client over a socket pair.
+wayland-protocols = { version = "0.32.13", features = ["client", "server", "staging"] }
+wayland-server = "0.31"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+arithmetic_side_effects = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+unwrap_used = "deny"
