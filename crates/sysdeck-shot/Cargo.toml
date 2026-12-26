@@ -10,10 +10,8 @@ description = "Takes a screenshot of sysdeck-wm: chooses an area, saves it and c
 png = "0.18"
 # Local time for the name of the file: Unlicense or MIT, already in the build.
 jiff = "1.1.0"
-# The client side of `layer-shell`: MIT, already in the build through winit.
-sysdeck-client-toolkit.workspace = true
-# The client side of `viewporter`: MIT, already in the build.
-wayland-protocols = { version = "0.32.13", features = ["client"] }
+# The client side of Wayland, written for sysdeck (`docs/design/wayland-client.md`).
+sysdeck-wayland.workspace = true
 futures-lite = "2.6"
 rust-i18n.workspace = true
 sysdeck-cli.workspace = true
