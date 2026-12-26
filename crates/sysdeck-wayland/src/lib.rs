@@ -36,6 +36,7 @@ pub mod output;
 mod places;
 pub mod registry;
 pub mod seat;
+pub mod session_lock;
 pub mod shm;
 mod text;
 pub mod workspace;
