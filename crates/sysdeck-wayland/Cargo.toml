@@ -24,6 +24,10 @@ rustix = { workspace = true, features = ["fs"] }
 # The keymap and the state of the keyboard: a safe wrapper of libxkbcommon (MIT; `docs/design/wayland-client.md`,
 # "The keyboard"). Without its `wayland` feature, which maps memory and has an `unsafe fn` that is not used.
 xkbcommon = { version = "0.7", default-features = false }
+# The event loop that the clients run the connection in, and what joins the two (both MIT, already in the
+# build through the toolkit that is being retired): re-exported, so that a client has one place to ask.
+calloop = "0.13"
+calloop-wayland-source = "0.3"
 
 [dev-dependencies]
 # A compositor of the test, in this process, that answers the client over a socket pair.

@@ -7471,11 +7471,11 @@ dependencies = [
  "futures-lite",
  "sysdeck-canvas",
  "sysdeck-cli",
- "sysdeck-client-toolkit",
  "sysdeck-core",
  "sysdeck-look",
  "sysdeck-mpris",
  "sysdeck-testutil",
+ "sysdeck-wayland",
  "tokio",
  "zbus",
 ]
@@ -8166,6 +8166,8 @@ dependencies = [
 name = "sysdeck-wayland"
 version = "0.1.0"
 dependencies = [
+ "calloop",
+ "calloop-wayland-source",
  "rustix 1.1.6",
  "wayland-client",
  "wayland-protocols",

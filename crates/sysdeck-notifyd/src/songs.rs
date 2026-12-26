@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use sysdeck_client_toolkit::reexports::calloop::channel::Sender;
 use sysdeck_mpris::{Event, Song};
+use sysdeck_wayland::reexports::calloop::channel::Sender;
 use zbus::Connection;
 
 use crate::bus::Request;

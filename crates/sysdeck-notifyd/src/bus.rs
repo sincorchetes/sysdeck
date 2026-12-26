@@ -7,7 +7,7 @@ use std::sync::mpsc::Receiver;
 use std::thread;
 
 use futures_lite::future::block_on;
-use sysdeck_client_toolkit::reexports::calloop::channel::Sender;
+use sysdeck_wayland::reexports::calloop::channel::Sender;
 use zbus::fdo::RequestNameFlags;
 use zbus::{Connection, OwnedVariant, interface};
 

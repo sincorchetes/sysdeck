@@ -1,43 +1,22 @@
 //! Letting the program of a clicked notification come forward (`xdg-activation`): the
 //! compositor gives a token for the click, and the program is handed it with the action.
 
-use sysdeck_client_toolkit::activation::{ActivationHandler, RequestDataExt};
-use sysdeck_client_toolkit::delegate_activation;
-use sysdeck_client_toolkit::reexports::client::protocol::{wl_seat, wl_surface};
-use sysdeck_client_toolkit::shell::WaylandSurface;
+use sysdeck_wayland::activation::{ActivationHandler, Request};
+use sysdeck_wayland::delegate_activation;
+use sysdeck_wayland::reexports::wayland_client::protocol::wl_surface;
+use sysdeck_wayland::seat::Seat;
 
 use super::{Place, Screen};
 use crate::bus::Outcome;
 use crate::paint;
 use crate::store::Why;
 
-/// Which notification a token was asked for, and the click that asked.
-pub struct Click {
-    pub id: u32,
-    pub seat_and_serial: Option<(wl_seat::WlSeat, u32)>,
-    pub surface: wl_surface::WlSurface,
-}
-
-impl RequestDataExt for Click {
-    fn app_id(&self) -> Option<&str> {
-        None
-    }
-
-    fn seat_and_serial(&self) -> Option<(&wl_seat::WlSeat, u32)> {
-        let (seat, serial) = self.seat_and_serial.as_ref()?;
-        Some((seat, *serial))
-    }
-
-    fn surface(&self) -> Option<&wl_surface::WlSurface> {
-        Some(&self.surface)
-    }
-}
-
 impl Screen {
     /// A click at `y` on the pile closes the box there. Only a click that `go_to_program` (the
     /// left button) tells the program, so that it comes forward; the other one only closes it.
     pub fn click(
         &mut self,
+        seat: &Seat,
         surface: &wl_surface::WlSurface,
         y: f64,
         serial: u32,
@@ -54,12 +33,12 @@ impl Screen {
         };
         if self.store.remove(id) {
             if opens_program(clickable, go_to_program) {
-                let seat = self.seats.seats().next();
-                self.clicked(Click {
-                    id,
-                    seat_and_serial: seat.map(|seat| (seat, serial)),
-                    surface: surface.clone(),
-                });
+                let request = Request {
+                    app_id: None,
+                    seat_and_serial: Some((seat.as_proxy().clone(), serial)),
+                    surface: Some(surface.clone()),
+                };
+                self.clicked(id, request);
             } else {
                 self.tell(Outcome::Closed(id, Why::Dismissed));
             }
@@ -69,10 +48,13 @@ impl Screen {
 
     /// A notification with something to do was clicked: its program is told, with a token if
     /// the compositor gives one, and then that it is gone.
-    pub fn clicked(&mut self, click: Click) {
-        match &self.activation {
-            Some(activation) => activation.request_token_with_data(&self.queue, click),
-            None => self.acted(click.id, None),
+    pub fn clicked(&mut self, id: u32, request: Request) {
+        let asked = self
+            .activation
+            .as_ref()
+            .map(|activation| activation.request_token(request, id, &self.queue));
+        if !matches!(asked, Some(Ok(()))) {
+            self.acted(id, None);
         }
     }
 
@@ -83,10 +65,10 @@ impl Screen {
 }
 
 impl ActivationHandler for Screen {
-    type RequestData = Click;
+    type Tag = u32;
 
-    fn new_token(&mut self, token: String, data: &Click) {
-        self.acted(data.id, Some(token));
+    fn token(&mut self, id: &u32, token: Option<String>) {
+        self.acted(*id, token);
     }
 }
 
@@ -96,7 +78,7 @@ fn opens_program(clickable: bool, left_button: bool) -> bool {
     clickable && left_button
 }
 
-delegate_activation!(Screen, Click);
+delegate_activation!(Screen, tag: u32);
 
 #[cfg(test)]
 mod tests {
