@@ -4,22 +4,19 @@ use std::error::Error;
 
 use rust_i18n::t;
 use sysdeck_canvas::{Canvas, Writer, color};
-use sysdeck_client_toolkit::compositor::CompositorState;
-use sysdeck_client_toolkit::output::OutputState;
-use sysdeck_client_toolkit::reexports::client::globals::registry_queue_init;
-use sysdeck_client_toolkit::reexports::client::protocol::wl_shm;
-use sysdeck_client_toolkit::reexports::client::{Connection, QueueHandle};
-use sysdeck_client_toolkit::registry::RegistryState;
-use sysdeck_client_toolkit::seat::SeatState;
-use sysdeck_client_toolkit::shell::WaylandSurface;
-use sysdeck_client_toolkit::shell::wlr_layer::{
-    Anchor, KeyboardInteractivity, Layer, LayerShell, LayerSurface,
-};
-use sysdeck_client_toolkit::shm::Shm;
-use sysdeck_client_toolkit::shm::slot::SlotPool;
 use sysdeck_look::Rgb;
-use wayland_protocols::wp::viewporter::client::wp_viewport::WpViewport;
-use wayland_protocols::wp::viewporter::client::wp_viewporter::WpViewporter;
+use sysdeck_wayland::compositor::{CompositorState, request_frame};
+use sysdeck_wayland::layer_shell::{
+    Anchor, KeyboardInteractivity, Layer, LayerShellState, LayerSurface,
+};
+use sysdeck_wayland::output::OutputState;
+use sysdeck_wayland::reexports::protocols::wp::viewporter::client::wp_viewport::WpViewport;
+use sysdeck_wayland::reexports::protocols::wp::viewporter::client::wp_viewporter::WpViewporter;
+use sysdeck_wayland::reexports::wayland_client::globals::registry_queue_init;
+use sysdeck_wayland::reexports::wayland_client::{Connection, QueueHandle};
+use sysdeck_wayland::seat::keyboard::{Keyboard, Keyboards};
+use sysdeck_wayland::seat::{Pointer, Seat, SeatState};
+use sysdeck_wayland::shm::{PixelFormat, Pool, ShmState};
 
 use crate::image::{Area, Image};
 use crate::select::{Selection, paint, pixel};
@@ -27,11 +24,14 @@ use crate::select::{Selection, paint, pixel};
 mod events;
 
 pub struct Chooser {
-    pub registry: RegistryState,
     pub outputs: OutputState,
     pub seats: SeatState,
-    pub shm: Shm,
-    pool: SlotPool,
+    /// The keymaps and the state of the keyboards.
+    pub keyboards: Keyboards,
+    /// The keyboard and the pointer of each seat that has one; dropping one lets it go.
+    keyboard_of: Vec<(Seat, Keyboard)>,
+    pointer_of: Vec<(Seat, Pointer)>,
+    pool: Pool,
     layer: LayerSurface,
     writer: Writer,
     image: Image,
@@ -56,27 +56,29 @@ pub fn choose(image: &Image) -> Result<Option<Area>, Box<dyn Error>> {
     let (globals, mut events) = registry_queue_init::<Chooser>(&connection)?;
     let queue = events.handle();
     let surface = CompositorState::bind(&globals, &queue)?.create_surface(&queue);
-    let layer = LayerShell::bind(&globals, &queue)?.create_layer_surface(
-        &queue,
+    let layer = LayerShellState::bind(&globals, &queue)?.create(
         surface,
-        Layer::Overlay,
-        Some("sysdeck-shot"),
         None,
+        Layer::Overlay,
+        "sysdeck-shot",
+        (),
+        &queue,
     );
-    layer.set_anchor(Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
+    layer.set_anchor(Anchor::Top | Anchor::Bottom | Anchor::Left | Anchor::Right);
     // Over the bar too, which keeps its strip from others.
     layer.set_exclusive_zone(-1);
     layer.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
     layer.commit();
     let viewporter: WpViewporter = globals.bind(&queue, 1..=1, ())?;
     let viewport = viewporter.get_viewport(layer.wl_surface(), &queue, ());
-    let shm = Shm::bind(&globals, &queue)?;
+    let shm = ShmState::bind(&globals, &queue)?;
     let mut chooser = Chooser {
-        registry: RegistryState::new(&globals),
         outputs: OutputState::new(&globals, &queue),
         seats: SeatState::new(&globals, &queue),
-        pool: SlotPool::new(image.pixels.len(), &shm)?,
-        shm,
+        keyboards: Keyboards::new(),
+        keyboard_of: Vec::new(),
+        pointer_of: Vec::new(),
+        pool: shm.pool(image.pixels.len(), &queue)?,
         layer,
         writer: Writer::new(),
         image: image.clone(),
@@ -151,20 +153,21 @@ impl Chooser {
             i32::try_from(self.image.width)?,
             i32::try_from(self.image.height)?,
         );
-        let (buffer, canvas) =
-            self.pool
-                .create_buffer(wide, high, wide * 4, wl_shm::Format::Argb8888)?;
+        let mut pixels = self
+            .pool
+            .canvas(wide, high, wide * 4, PixelFormat::Argb8888)?;
         let colors = sysdeck_look::current();
         let Rgb(red, green, blue) = colors.accent;
         let chosen = self.selection.area();
-        paint(canvas, &self.image, chosen, [red, green, blue]);
+        let bytes = pixels.pixels_mut();
+        paint(bytes, &self.image, chosen, [red, green, blue]);
         if chosen.is_none() {
             // The hint is drawn into the picture, so it is as large as the screen needs.
             let ratio = self.ratio as f32;
             let sized = |points: f32| (points * ratio).round() as i32;
             let line = self.writer.line(&t!("shot.hint"), 16.0 * ratio);
             let left = ((self.image.width as f32 - line.width()) / 2.0).max(0.0) as i32;
-            let mut over = Canvas::new(canvas, self.image.width);
+            let mut over = Canvas::new(bytes, self.image.width);
             let width = line.width().ceil() as i32;
             over.rectangle(
                 left - sized(12.0),
@@ -176,9 +179,10 @@ impl Chooser {
             self.writer
                 .draw(&mut over, &line, left, sized(42.0), color(colors.text));
         }
+        let buffer = self.pool.submit(pixels, &self.queue)?;
         let surface = self.layer.wl_surface();
-        surface.frame(&self.queue, surface.clone());
-        buffer.attach_to(surface)?;
+        request_frame(surface, &self.queue);
+        buffer.attach_to(surface);
         surface.damage_buffer(0, 0, wide, high);
         surface.commit();
         self.waiting = true;
