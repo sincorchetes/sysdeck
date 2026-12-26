@@ -12,15 +12,17 @@ StateDirectory=sysdeck-group
 StateDirectoryMode=0700
 
 # No capability, no network. Only /etc/group (and /etc/gshadow where the machine has one) is
-# group-writable (tmpfiles.conf) and opened for writing by the sandbox.
+# group-writable (tmpfiles.conf). There is no `ProtectSystem=` and no `ReadWritePaths=`: they would
+# have systemd mount over /etc/gshadow, which SELinux does not allow it (`init_t` on `shadow_t`),
+# and opening that to systemd for every unit is worse than the sandbox it buys. The service holds
+# its own disk back instead: it writes only those files and its folder of state (Landlock, through
+# `Disk::confine`), and does not start where the kernel has none.
 CapabilityBoundingSet=
-ReadWritePaths=/etc/group -/etc/gshadow
 PrivateNetwork=true
 RestrictAddressFamilies=AF_UNIX
 UMask=0077
 
 NoNewPrivileges=true
-ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 PrivateDevices=true

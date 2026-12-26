@@ -40,6 +40,10 @@ pub enum Confined {
 pub enum Place<'a> {
     /// A folder: files in it and under it can be made, written and removed.
     Folder(&'a Path),
+    /// One file that is there: it can be written to and cut short (what a program that rewrites
+    /// a file in place does), and nothing can be made, removed or put in its place. For a file that
+    /// a folder cannot be given, such as `/etc/group`: the rest of `/etc` stays out of reach.
+    File(&'a Path),
     /// A device file, or the folder of some (`/dev/dri`): they can be written and be given
     /// `ioctl`, which Landlock holds back from every device that is not named. Nothing can be
     /// made or removed there.
@@ -54,13 +58,16 @@ pub enum Place<'a> {
 impl Place<'_> {
     fn path(&self) -> &Path {
         match self {
-            Place::Folder(path) | Place::Device(path) | Place::Socket(path) => path,
+            Place::Folder(path) | Place::File(path) | Place::Device(path) | Place::Socket(path) => {
+                path
+            }
         }
     }
 
     fn rights(&self) -> BitFlags<AccessFs> {
         match self {
             Place::Folder(_) => AccessFs::from_write(ABI_ASKED),
+            Place::File(_) => AccessFs::WriteFile | AccessFs::Truncate,
             Place::Device(_) => AccessFs::WriteFile | AccessFs::IoctlDev,
             Place::Socket(_) => AccessFs::ResolveUnix.into(),
         }
