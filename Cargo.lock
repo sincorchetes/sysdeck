@@ -7830,13 +7830,11 @@ dependencies = [
  "rust-i18n",
  "sys-locale",
  "sysdeck-cli",
- "sysdeck-client-toolkit",
  "sysdeck-core",
  "sysdeck-monitors",
  "sysdeck-testutil",
+ "sysdeck-wayland",
  "tokio",
- "wayland-protocols",
- "wayland-server",
  "zbus",
 ]
 

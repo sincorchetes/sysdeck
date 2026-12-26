@@ -5,18 +5,18 @@
 //! of the compositor is touched. An application that inhibits idleness (a video) is respected.
 
 use std::error::Error;
+use std::time::Duration;
 
-use sysdeck_client_toolkit::{
+use sysdeck_core::session_power::{IdleStep, IdleThen};
+use sysdeck_wayland::{
     delegate_idle_notify,
-    idle_notify::{IdleNotifierState, IdleNotifyHandler},
-    reexports::client::{
-        Connection, Dispatch, QueueHandle, delegate_noop,
+    idle_notify::{IdleNotifierState, IdleNotifyHandler, Notification},
+    reexports::wayland_client::{
+        Connection, Dispatch, Proxy, QueueHandle, delegate_noop,
         globals::{GlobalListContents, registry_queue_init},
         protocol::{wl_registry::WlRegistry, wl_seat::WlSeat},
     },
-    reexports::protocols::ext::idle_notify::v1::client::ext_idle_notification_v1::ExtIdleNotificationV1,
 };
-use sysdeck_core::session_power::{IdleStep, IdleThen};
 use tokio::sync::mpsc;
 
 type Failure = Box<dyn Error + Send + Sync>;
@@ -43,7 +43,8 @@ pub struct Idle {
     notifier: IdleNotifierState,
     announced: mpsc::Receiver<Heard>,
     plan: Vec<IdleStep>,
-    waiting: Vec<ExtIdleNotificationV1>,
+    /// Dropping one takes it back from the compositor.
+    waiting: Vec<Notification>,
 }
 
 impl Idle {
@@ -81,14 +82,13 @@ impl Idle {
         if plan == self.plan {
             return Ok(());
         }
-        self.waiting.drain(..).for_each(|old| old.destroy());
+        self.waiting.clear();
         for step in &plan {
-            let milliseconds = step.seconds.saturating_mul(1000);
-            let notification = self.notifier.get_idle_notification(
+            let notification = self.notifier.notify(
                 &self.seat,
-                milliseconds,
-                &self.handle,
+                Duration::from_secs(u64::from(step.seconds)),
                 step.then,
+                &self.handle,
             );
             self.waiting.push(notification);
         }
@@ -113,13 +113,13 @@ impl Announced {
 impl IdleNotifyHandler for Announced {
     type Tag = IdleThen;
 
-    fn idled(&mut self, then: IdleThen) {
-        self.tell(Heard::Due(then));
+    fn idled(&mut self, then: &IdleThen) {
+        self.tell(Heard::Due(*then));
     }
 
-    fn resumed(&mut self, then: IdleThen) {
+    fn resumed(&mut self, then: &IdleThen) {
         // Only the dimming is undone by somebody coming back.
-        if then == IdleThen::Dim {
+        if *then == IdleThen::Dim {
             self.tell(Heard::Active);
         }
     }
@@ -129,7 +129,7 @@ impl Dispatch<WlRegistry, GlobalListContents> for Announced {
     fn event(
         _: &mut Self,
         _: &WlRegistry,
-        _: <WlRegistry as sysdeck_client_toolkit::reexports::client::Proxy>::Event,
+        _: <WlRegistry as Proxy>::Event,
         _: &GlobalListContents,
         _: &Connection,
         _: &QueueHandle<Self>,
@@ -138,7 +138,7 @@ impl Dispatch<WlRegistry, GlobalListContents> for Announced {
 }
 
 delegate_noop!(Announced: ignore WlSeat);
-delegate_idle_notify!(Announced);
+delegate_idle_notify!(Announced, tag: IdleThen);
 
 #[cfg(test)]
 mod tests;

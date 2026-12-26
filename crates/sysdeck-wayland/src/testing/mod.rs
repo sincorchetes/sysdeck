@@ -13,4 +13,5 @@
 )]
 
 pub mod data_control;
+pub mod idle_notify;
 pub mod workspace;

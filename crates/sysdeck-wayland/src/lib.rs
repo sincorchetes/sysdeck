@@ -25,6 +25,7 @@
 
 pub mod color;
 pub mod data_control;
+pub mod idle_notify;
 mod places;
 pub mod workspace;
 
