@@ -1,21 +1,16 @@
 //! What the compositor says to the window, the keys among it.
 
-use sysdeck_client_toolkit::compositor::CompositorHandler;
-use sysdeck_client_toolkit::output::{OutputHandler, OutputState};
-use sysdeck_client_toolkit::reexports::client::protocol::{
-    wl_keyboard, wl_output, wl_seat, wl_surface,
-};
-use sysdeck_client_toolkit::reexports::client::{Connection, QueueHandle};
-use sysdeck_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
-use sysdeck_client_toolkit::seat::keyboard::{KeyEvent, KeyboardHandler, Keysym, Modifiers};
-use sysdeck_client_toolkit::seat::{Capability, SeatHandler, SeatState};
-use sysdeck_client_toolkit::shell::wlr_layer::{
-    LayerShellHandler, LayerSurface, LayerSurfaceConfigure,
-};
-use sysdeck_client_toolkit::shm::{Shm, ShmHandler};
-use sysdeck_client_toolkit::{
-    delegate_compositor, delegate_keyboard, delegate_layer, delegate_output, delegate_registry,
-    delegate_seat, delegate_shm, registry_handlers,
+use sysdeck_wayland::compositor::CompositorHandler;
+use sysdeck_wayland::layer_shell::{Configure, LayerHandler};
+use sysdeck_wayland::output::{Output, OutputHandler};
+use sysdeck_wayland::reexports::wayland_client::QueueHandle;
+use sysdeck_wayland::reexports::wayland_client::protocol::{wl_registry::WlRegistry, wl_surface};
+use sysdeck_wayland::registry::Globals;
+use sysdeck_wayland::seat::keyboard::{KeyEvent, KeyboardHandler, Keyboards, Keysym, Modifiers};
+use sysdeck_wayland::seat::{Capability, Seat, SeatHandler};
+use sysdeck_wayland::{
+    delegate_compositor, delegate_keyboard, delegate_layer_shell, delegate_output,
+    delegate_registry, delegate_seat, delegate_shm,
 };
 
 use super::Window;
@@ -36,193 +31,98 @@ fn key_of(keysym: Keysym, text: Option<&str>) -> Option<Key> {
     }
 }
 
-impl LayerShellHandler for Window {
-    fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &LayerSurface) {
-        self.taken_away();
+impl LayerHandler for Window {
+    type Tag = ();
+
+    fn configure(&mut self, _: &(), _: Configure) {
+        self.configure();
     }
 
-    fn configure(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &LayerSurface,
-        _: LayerSurfaceConfigure,
-        _serial: u32,
-    ) {
-        self.configure();
+    fn closed(&mut self, _: &()) {
+        self.taken_away();
     }
 }
 
 impl SeatHandler for Window {
-    fn seat_state(&mut self) -> &mut SeatState {
-        &mut self.seats
-    }
-
-    fn new_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat) {}
-
-    fn new_capability(
-        &mut self,
-        _: &Connection,
-        queue: &QueueHandle<Self>,
-        seat: wl_seat::WlSeat,
-        capability: Capability,
-    ) {
+    fn new_capability(&mut self, seat: &Seat, capability: Capability) {
         match capability {
-            Capability::Keyboard => {
-                if let Err(error) = self.seats.get_keyboard(queue, &seat, None) {
-                    eprintln!("xdg-desktop-portal-sysdeck: no keyboard: {error}");
-                }
+            Capability::Keyboard if !self.keyboard_of.iter().any(|(owner, _)| owner == seat) => {
+                self.keyboard_of
+                    .push((seat.clone(), seat.get_keyboard(&self.queue)));
             }
-            Capability::Pointer => {
-                if let Err(error) = self.seats.get_pointer(queue, &seat) {
-                    eprintln!("xdg-desktop-portal-sysdeck: no pointer: {error}");
-                }
+            Capability::Pointer if !self.pointer_of.iter().any(|(owner, _)| owner == seat) => {
+                self.pointer_of
+                    .push((seat.clone(), seat.get_pointer(&self.queue)));
             }
             _ => {}
         }
     }
 
-    fn remove_capability(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: wl_seat::WlSeat,
-        _: Capability,
-    ) {
+    fn remove_capability(&mut self, seat: &Seat, capability: Capability) {
+        match capability {
+            Capability::Keyboard => self.keyboard_of.retain(|(owner, _)| owner != seat),
+            Capability::Pointer => self.pointer_of.retain(|(owner, _)| owner != seat),
+            Capability::Touch => {}
+        }
     }
-
-    fn remove_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat) {}
 }
 
 impl KeyboardHandler for Window {
-    fn enter(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_keyboard::WlKeyboard,
-        _: &wl_surface::WlSurface,
-        _: u32,
-        _: &[u32],
-        _: &[Keysym],
-    ) {
+    fn keyboards(&mut self) -> &mut Keyboards {
+        &mut self.keyboards
     }
 
-    fn leave(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_keyboard::WlKeyboard,
-        _: &wl_surface::WlSurface,
-        _: u32,
-    ) {
-    }
-
-    fn press_key(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_keyboard::WlKeyboard,
-        _: u32,
-        event: KeyEvent,
-    ) {
+    fn press_key(&mut self, _: &Seat, event: KeyEvent) {
         if let Some(key) = key_of(event.keysym, event.utf8.as_deref()) {
             self.press(key);
         }
     }
 
-    fn release_key(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_keyboard::WlKeyboard,
-        _: u32,
-        _: KeyEvent,
-    ) {
-    }
+    fn release_key(&mut self, _: &Seat, _: KeyEvent) {}
 
-    fn update_modifiers(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_keyboard::WlKeyboard,
-        _: u32,
-        _: Modifiers,
-        _layout: u32,
-    ) {
-    }
+    fn update_modifiers(&mut self, _: &Seat, _: Modifiers) {}
 }
 
 impl CompositorHandler for Window {
-    fn scale_factor_changed(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        said: i32,
-    ) {
+    fn scale_factor_changed(&mut self, _: &wl_surface::WlSurface, said: i32) {
         self.rescale(said);
     }
 
-    fn transform_changed(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: wl_output::Transform,
-    ) {
-    }
-
-    fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: u32) {}
-
-    fn surface_enter(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: &wl_output::WlOutput,
-    ) {
-    }
-
-    fn surface_leave(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: &wl_output::WlOutput,
-    ) {
-    }
+    fn frame(&mut self, _: &wl_surface::WlSurface, _: u32) {}
 }
 
 impl OutputHandler for Window {
-    fn output_state(&mut self) -> &mut OutputState {
-        &mut self.outputs
-    }
-
-    fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
-
-    fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
-
-    fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {
-        self.screen_gone();
-    }
+    fn new_output(&mut self, _: &Output) {}
 }
 
-impl ShmHandler for Window {
-    fn shm_state(&mut self) -> &mut Shm {
-        &mut self.shm
+impl Globals for Window {
+    fn global_added(
+        &mut self,
+        registry: &WlRegistry,
+        name: u32,
+        interface: &str,
+        version: u32,
+        queue: &QueueHandle<Self>,
+    ) {
+        self.outputs
+            .added(registry, name, interface, version, queue);
+        self.seats.added(registry, name, interface, version, queue);
     }
-}
 
-impl ProvidesRegistryState for Window {
-    fn registry(&mut self) -> &mut RegistryState {
-        &mut self.registry
+    fn global_removed(&mut self, name: u32, _: &QueueHandle<Self>) {
+        if self.outputs.removed(name).is_some() {
+            self.screen_gone();
+        }
+        if let Some(seat) = self.seats.removed(name) {
+            self.keyboard_of.retain(|(owner, _)| *owner != seat);
+            self.pointer_of.retain(|(owner, _)| *owner != seat);
+        }
     }
-    registry_handlers![OutputState, SeatState];
 }
 
 delegate_compositor!(Window);
 delegate_output!(Window);
-delegate_layer!(Window);
+delegate_layer_shell!(Window, tag: ());
 delegate_seat!(Window);
 delegate_keyboard!(Window);
 delegate_shm!(Window);

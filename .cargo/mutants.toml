@@ -118,6 +118,13 @@ exclude_re = [
     # The timer that looks at whether a request of the window of the choice was taken back lives
     # in the loop of a window on a compositor: the machine runs it (`nix/tests/wm-capture.nix`).
     "sysdeck-portal/src/chooser/window/watch.rs:.*",
+    # The rest of the Wayland side of that window (the loop, the surface, the seats, the keys and the
+    # pointer as the compositor says them) needs a compositor: `nix/tests/wm-capture.nix` runs it and
+    # chooses with the keyboard and the mouse. What the keys mean (`key_of`), the choice (`Choice`) and
+    # the picture (`Sheet`) are tested.
+    "sysdeck-portal/src/chooser/window.rs:.*",
+    "sysdeck-portal/src/chooser/window/pointer.rs:.*",
+    "sysdeck-portal/src/chooser/window/events.rs:.*<impl (LayerHandler|SeatHandler|KeyboardHandler|CompositorHandler|OutputHandler|Globals) for Window>",
     # One key press on the sound server or the session bus of the user: what it does there is
     # tested through the function it calls, and in `nix/tests/wm-session.nix`.
     "sysdeck-audio/src/(keys|media).rs:.*replace press ->",
