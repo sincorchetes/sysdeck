@@ -9,9 +9,11 @@
 
 mod data;
 mod events;
+pub mod keyboard;
 pub mod pointer;
 
 pub use data::SeatData;
+pub use keyboard::{Keyboard, KeyboardData, KeyboardHandler};
 pub use pointer::{Pointer, PointerData, PointerEvent, PointerEventKind, PointerHandler};
 
 use wayland_client::globals::GlobalList;
@@ -157,15 +159,32 @@ impl SeatState {
 /// What `delegate_seat!` delegates to.
 pub struct SeatEvents;
 
-/// Makes a program the one that `wl_seat` and its pointer talk to: `delegate_seat!(State)`.
+/// Makes a program the one that `wl_seat` talks to: `delegate_seat!(State)`.
 #[macro_export]
 macro_rules! delegate_seat {
     ($state:ty) => {
         $crate::reexports::wayland_client::delegate_dispatch!($state: [
             $crate::reexports::wayland_client::protocol::wl_seat::WlSeat: $crate::seat::SeatData
         ] => $crate::seat::SeatEvents);
+    };
+}
+
+/// Makes a program the one that the pointers talk to: `delegate_pointer!(State)`.
+#[macro_export]
+macro_rules! delegate_pointer {
+    ($state:ty) => {
         $crate::reexports::wayland_client::delegate_dispatch!($state: [
             $crate::reexports::wayland_client::protocol::wl_pointer::WlPointer: $crate::seat::PointerData
+        ] => $crate::seat::SeatEvents);
+    };
+}
+
+/// Makes a program the one that the keyboards talk to: `delegate_keyboard!(State)`.
+#[macro_export]
+macro_rules! delegate_keyboard {
+    ($state:ty) => {
+        $crate::reexports::wayland_client::delegate_dispatch!($state: [
+            $crate::reexports::wayland_client::protocol::wl_keyboard::WlKeyboard: $crate::seat::KeyboardData
         ] => $crate::seat::SeatEvents);
     };
 }

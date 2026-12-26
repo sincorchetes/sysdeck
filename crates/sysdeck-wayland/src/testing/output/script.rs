@@ -64,6 +64,8 @@ pub enum Command {
     SeatsCan(u32),
     /// What the pointers do.
     Pointer(super::seat::Move),
+    /// What the keyboards do.
+    Keyboard(super::seat::KeyMove),
     /// That buffer (counting from 0 among those not destroyed) is released.
     Release(usize),
     /// That screen is of another scale.
@@ -100,6 +102,7 @@ pub enum Told {
     /// A seat, or a pointer, was let go.
     SeatReleased,
     PointerReleased,
+    KeyboardReleased,
 }
 
 /// How the test talks to the compositor.

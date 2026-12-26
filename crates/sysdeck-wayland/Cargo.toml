@@ -21,6 +21,9 @@ wayland-server = { version = "0.31", optional = true }
 # `memfd_create`, the one call that makes the memory a pool is made of, in a safe function (MIT or Apache-2.0,
 # already in the build).
 rustix = { workspace = true, features = ["fs"] }
+# The keymap and the state of the keyboard: a safe wrapper of libxkbcommon (MIT; `docs/design/wayland-client.md`,
+# "The keyboard"). Without its `wayland` feature, which maps memory and has an `unsafe fn` that is not used.
+xkbcommon = { version = "0.7", default-features = false }
 
 [dev-dependencies]
 # A compositor of the test, in this process, that answers the client over a socket pair.
