@@ -6,8 +6,8 @@ license.workspace = true
 description = "A box in the middle of the screen of sysdeck-wm that takes the keyboard: what the password windows share"
 
 [dependencies]
-# The client side of `layer-shell` and the keyboard: MIT, already in the build through winit.
-sysdeck-client-toolkit.workspace = true
+# The client side of Wayland, written for sysdeck (`docs/design/wayland-client.md`).
+sysdeck-wayland.workspace = true
 sysdeck-canvas.workspace = true
 sysdeck-look.workspace = true
 

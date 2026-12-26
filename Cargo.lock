@@ -7485,8 +7485,8 @@ name = "sysdeck-overlay"
 version = "0.1.0"
 dependencies = [
  "sysdeck-canvas",
- "sysdeck-client-toolkit",
  "sysdeck-look",
+ "sysdeck-wayland",
 ]
 
 [[package]]
