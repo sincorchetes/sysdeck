@@ -9,13 +9,11 @@ description = "Takes pictures of a screen of sysdeck-wm: the client of ext-image
 # Buffers of the graphics card: MIT. Without its default features, which need libwayland.
 gbm = { version = "0.18", default-features = false }
 sysdeck-pixels = { path = "../sysdeck-pixels" }
-# The windows of the compositor (`ext-foreign-toplevel-list`), written for sysdeck.
+# The client side of the Wayland protocols that it speaks (`ext-image-copy-capture`, the windows,
+# `linux-dmabuf`), written for sysdeck (`docs/design/wayland-client.md`).
 sysdeck-wayland.workspace = true
 # Waits for the compositor with a limit: MIT or Apache-2.0, already in the build.
 rustix = { workspace = true, features = ["event", "fs"] }
-# The client side of `ext-image-copy-capture` (its `image_copy_capture`) and the Wayland crates
-# it re-exports: our fork of the client-toolkit of Smithay, MIT and GPL-3.0-or-later.
-sysdeck-client-toolkit.workspace = true
 
 [lints.rust]
 unsafe_code = "forbid"

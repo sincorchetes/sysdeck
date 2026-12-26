@@ -1,9 +1,8 @@
-use sysdeck_client_toolkit::reexports::client::protocol::wl_output::{Mode, Subpixel, Transform};
+use sysdeck_wayland::reexports::wayland_client::protocol::wl_output::{Mode, Subpixel, Transform};
 
-use sysdeck_client_toolkit::dmabuf::{DmabufHandler, DmabufState};
-use sysdeck_client_toolkit::reexports::client::globals::registry_queue_init;
-use sysdeck_client_toolkit::reexports::client::{Connection, WEnum};
 use sysdeck_wayland::image_copy_capture::{Format, ImageCopyCaptureState};
+use sysdeck_wayland::reexports::wayland_client::globals::registry_queue_init;
+use sysdeck_wayland::reexports::wayland_client::{Connection, WEnum};
 use sysdeck_wayland::testing::image_copy_capture::{Script, start};
 
 use super::*;
@@ -168,14 +167,6 @@ fn a_session_that_the_compositor_stops_is_known_as_stopped() {
         ..Script::default()
     });
     assert!(seen.session_stopped());
-}
-
-#[test]
-fn the_state_of_the_buffers_the_toolkit_is_given_is_the_one_the_capturer_asks() {
-    let mut seen = Seen::default();
-    let ours: *const DmabufState = &seen.dmabuf;
-    let given: *const DmabufState = DmabufHandler::dmabuf_state(&mut seen);
-    assert!(std::ptr::eq(ours, given));
 }
 
 fn geometry(x: i32, y: i32) -> wl_output::Event {

@@ -1,15 +1,16 @@
 //! What the compositor has told this program: the screens, what a capture can be made of, and
 //! how the last frame ended. Every message is untrusted: names are cut and lists are bounded.
 
-use sysdeck_client_toolkit::dmabuf::DmabufState;
-use sysdeck_client_toolkit::reexports::client::globals::{GlobalList, GlobalListContents};
-use sysdeck_client_toolkit::reexports::client::protocol::wl_output::{self, WlOutput};
-use sysdeck_client_toolkit::reexports::client::protocol::wl_registry::WlRegistry;
-use sysdeck_client_toolkit::reexports::client::{Connection, Dispatch, QueueHandle};
+use sysdeck_wayland::delegate_dmabuf;
 use sysdeck_wayland::delegate_image_copy_capture;
+use sysdeck_wayland::dmabuf::DmabufState;
 use sysdeck_wayland::image_copy_capture::{
     Constraints as Said, FrameFailure, ImageCopyCaptureHandler,
 };
+use sysdeck_wayland::reexports::wayland_client::globals::{GlobalList, GlobalListContents};
+use sysdeck_wayland::reexports::wayland_client::protocol::wl_output::{self, WlOutput};
+use sysdeck_wayland::reexports::wayland_client::protocol::wl_registry::WlRegistry;
+use sysdeck_wayland::reexports::wayland_client::{Connection, Dispatch, QueueHandle};
 
 use super::Screen;
 use super::choose::{Offer, keep};
@@ -77,7 +78,7 @@ pub struct Seen {
     /// The windows the compositor lists, if it does.
     pub(super) windows: Windows,
     /// What makes the buffers of the card: bound once the connection is made.
-    pub(super) dmabuf: DmabufState,
+    pub(super) dmabuf: Option<DmabufState>,
     session: Constraints,
     ended: Option<Ended>,
 }
@@ -207,12 +208,13 @@ impl ImageCopyCaptureHandler for Seen {
 }
 
 delegate_image_copy_capture!(Seen, tag: ());
+delegate_dmabuf!(Seen);
 
 impl Dispatch<WlRegistry, GlobalListContents> for Seen {
     fn event(
         _: &mut Self,
         _: &WlRegistry,
-        _: <WlRegistry as sysdeck_client_toolkit::reexports::client::Proxy>::Event,
+        _: <WlRegistry as sysdeck_wayland::reexports::wayland_client::Proxy>::Event,
         _: &GlobalListContents,
         _: &Connection,
         _: &QueueHandle<Self>,
@@ -234,8 +236,6 @@ impl Dispatch<WlOutput, usize> for Seen {
         }
     }
 }
-
-mod buffers;
 
 #[cfg(test)]
 mod tests;

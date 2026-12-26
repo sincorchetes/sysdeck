@@ -16,12 +16,12 @@ mod windows;
 use std::error::Error;
 use std::sync::atomic::AtomicBool;
 
-use sysdeck_client_toolkit::dmabuf::DmabufState;
-use sysdeck_client_toolkit::reexports::client::globals::registry_queue_init;
-use sysdeck_client_toolkit::reexports::client::protocol::wl_output::WlOutput;
-use sysdeck_client_toolkit::reexports::client::{Connection, EventQueue};
+use sysdeck_wayland::dmabuf::DmabufState;
 use sysdeck_wayland::foreign_toplevel_list::ForeignToplevelListState;
 use sysdeck_wayland::image_copy_capture::ImageCopyCaptureState;
+use sysdeck_wayland::reexports::wayland_client::globals::registry_queue_init;
+use sysdeck_wayland::reexports::wayland_client::protocol::wl_output::WlOutput;
+use sysdeck_wayland::reexports::wayland_client::{Connection, EventQueue};
 
 pub use choose::{ABGR8888, ARGB8888, XBGR8888, XRGB8888};
 
@@ -79,13 +79,11 @@ impl Capturer {
         // The windows are a thing more: a compositor that does not list them still gives screens.
         let capture = ImageCopyCaptureState::bind(&globals, &qh)
             .map_err(|_| "the compositor does not let this program see the screen")?;
-        let dmabuf = DmabufState::new(&globals, &qh);
-        if dmabuf.version().is_none() {
-            return Err("the compositor does not give buffers of the card (linux-dmabuf)".into());
-        }
+        let dmabuf = DmabufState::bind(&globals, &qh)
+            .map_err(|_| "the compositor does not give buffers of the card (linux-dmabuf)")?;
         let toplevels = ForeignToplevelListState::bind(&globals, &qh).ok();
         let mut seen = Seen::default();
-        seen.dmabuf = dmabuf;
+        seen.dmabuf = Some(dmabuf);
         for (name, version) in seen::output_globals(&globals) {
             let index = seen.next_output();
             let proxy = globals
