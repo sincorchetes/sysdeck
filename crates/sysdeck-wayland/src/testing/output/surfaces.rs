@@ -68,8 +68,15 @@ impl Dispatch<WlSurface, ()> for Compositor {
             wl_surface::Request::SetBufferScale { scale } => {
                 let _ = state.told.send(Told::BufferScale(scale));
             }
+            wl_surface::Request::Commit => {
+                let _ = state.told.send(Told::Committed);
+            }
+            wl_surface::Request::SetInputRegion { region } => {
+                let _ = state.told.send(Told::InputRegion(region.is_some()));
+            }
             wl_surface::Request::Destroy => {
                 state.surfaces.retain(|known| known != surface);
+                let _ = state.told.send(Told::SurfaceDestroyed);
             }
             _ => {}
         }
