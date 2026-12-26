@@ -177,6 +177,9 @@ fi
 %exclude %{_unitdir}/sysdeck-greeter.service
 %{_unitdir}/sysdeck-ufw-run.socket
 %{_unitdir}/sysdeck-zfs-run-*.socket
+# The sockets and timers of the system backups.
+%{_unitdir}/sysdeck-backup-*.socket
+%{_unitdir}/sysdeck-backup-*.timer
 %{_sysusersdir}/%{name}.conf
 %{_tmpfilesdir}/%{name}.conf
 %{_udevrulesdir}/70-%{name}.rules

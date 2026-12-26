@@ -16,7 +16,7 @@
 
 ## Packaging
 
-`packaging/rpm/sysdeck.spec` installs `THIRD-PARTY` with `LICENSE` in each package (`%license`). **The other packagings carry them too now** (one source, the files of the repository, so they cannot drift): the derivations of Nix put `LICENSE` and `THIRD-PARTY` in `$out/share/licenses/<name>/` (`nix/notices.nix`, used by every `nix/*-package.nix` and `nix/window.nix`), the `.deb` has `THIRD-PARTY` beside its `copyright` (`packaging/deb/make-deb.sh`), and the Arch packages put both in `/usr/share/licenses/<pkgname>/` (`packaging/arch/PKGBUILD`). The compositor (`nix/wm-package.nix`) installs `crates/sysdeck-wm/THIRD-PARTY`, its own, with `notices.installFrom`. **Not done:** **no package was built here but three Nix ones** (`sysdeck-lock`, `sysdeck-portal` and `sysdeck-wm`): no `rpmbuild`, `dpkg-deb` or `makepkg` on this machine, so the RPM, the `.deb` and the Arch builds are written and not run.
+`packaging/rpm/sysdeck.spec` installs `THIRD-PARTY` with `LICENSE` in each package (`%license`). **The other packagings carry them too now** (one source, the files of the repository, so they cannot drift): the derivations of Nix put `LICENSE` and `THIRD-PARTY` in `$out/share/licenses/<name>/` (`nix/notices.nix`, used by every `nix/*-package.nix` and `nix/window.nix`), the `.deb` has `THIRD-PARTY` beside its `copyright` (`packaging/deb/make-deb.sh`), and the Arch packages put both in `/usr/share/licenses/<pkgname>/` (`packaging/arch/PKGBUILD`). The compositor (`nix/wm-package.nix`) installs `crates/sysdeck-wm/THIRD-PARTY`, its own, with `notices.installFrom`. **Built and looked at (2026-12-26, in containers with Docker):** the three `.deb` (Debian trixie), the three Arch packages (`makepkg --nodeps`) and the three RPMs (AlmaLinux 10, `rpmbuild -ba` offline from the two tarballs) each hold `LICENSE` and `THIRD-PARTY`; the RPMs install on a clean AlmaLinux 10; and the Nix packages of `sysdeck-lock`, `sysdeck-portal` and `sysdeck-wm` hold both. **Not done:** the other Nix packages were only evaluated, and no package was installed on a real machine or in a virtual machine with systemd. Making the RPM build found two faults that were there before and are fixed: a `default-features = false` that cargo 1.97 refuses (`sysdeck-backup-key`) and the sockets and timers of the backups, which the `.spec` did not list.
 
 ## After the toolkit (all six clients moved)
 
@@ -27,7 +27,7 @@
 - **The legal review** below was **not done**. It now covers the history: the toolkit fork (to be archived by the user on GitHub, not by an assistant) keeps the MIT code it had, and the same mixture is in `sysdeck-compositor`.
 - **Resemblance:** the toolkit was read while the first modules of `sysdeck-wayland` were written; that no line resembles it cannot be certified (`wayland-client.md`, "Origin and licenses").
 - **What no virtual machine reaches** (none of it has been in a real session; `wm-checks.md`, section 8): `linux-dmabuf` v5 on the Intel Arc laptop and the HDR television; the bar on two real screens; a held arrow repeating in the bar (the VMs press no key for long); the six clients together in one real session; hostile keymaps against the C parser of `libxkbcommon`; dead keys and layouts with several keysyms in one key; the cost of the copy to shared memory through a client.
-- **The RPM** (`%license`, the build with no network after the pin of the fork went from the spec) was not built; the notices in the Nix, deb and Arch packages are written and not run (above).
+- **The RPM** was built and installed in a clean AlmaLinux 10 (above), not on a real machine; the notices are in every package.
 
 ## Open, on purpose (written as it was decided)
 
@@ -36,5 +36,5 @@ This file puts the notices in order; it does **not** close the licensing of sysd
 - **A legal review** of the MIT/GPL mixture that was in `sysdeck-client-toolkit` (the base from Smithay: shm, seat, compositor, layer shell, and the `dmabuf` file that was changed in it), now retired, and of the same mixture in `sysdeck-compositor`, which stays. By someone qualified in free software licenses; an assistant is not.
 - **The authorship of code written by an assistant** (most of this repository is): whether and to whom it belongs varies by country and is not settled. The commits carry `Co-Authored-By`; that is transparency, not an answer.
 - **That no line of the new `sysdeck-wayland` resembles the toolkit** cannot be certified: the toolkit was read while the first versions were written (`wayland-client.md`, "Origin and licenses").
-- **The packages** (RPM, `.deb`, Arch, Nix) carry the notices now but were not all built (above).
+- **The packages** (RPM, `.deb`, Arch, Nix) carry the notices and were built, but not installed on a real machine (above).
 - **The bar on two real screens** (the laptop), and the rest of `wm-checks.md`, are not run.
