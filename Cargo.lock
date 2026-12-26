@@ -6692,6 +6692,7 @@ dependencies = [
  "sysdeck-testutil",
  "sysdeck-tray",
  "sysdeck-vpn",
+ "sysdeck-wayland",
  "sysdeck-wifi",
  "sysdeck-window",
  "tokio",
