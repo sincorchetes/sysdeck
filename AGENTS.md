@@ -101,6 +101,7 @@ The detailed decisions, documented exceptions and their security reasoning live 
 | Virtual machines: libvirt/QEMU-KVM over libvirt-dbus, closed TOML profiles converted to domain XML, storage guard, passthrough gate, snapshots, consoles (decided) | `docs/design/machines.md` |
 | Backups: snapshots of ZFS, Btrfs and LVM, a restic-compatible encrypted repository with rustic, custody of keys, retention, integrity checks, hardened restore (proposed) | `docs/design/backups.md` |
 | Sharing and recording the screen: the portal of our own | `docs/design/screencast.md` |
+| Third-party notices (`THIRD-PARTY`, generated with cargo-about), how to keep them current, and what licensing is still open | `docs/design/third-party.md` |
 | The client side of Wayland protocols, written for sysdeck (`sysdeck-wayland`): why it is not the fork, what it promises, what is in it | `docs/design/wayland-client.md` |
 | Notifications and on-screen notices of `sysdeck-wm` | `docs/design/notifications.md` |
 | The desktop background of `sysdeck-wm`: the `[wallpaper]` table and its Settings section (built); the user service `sysdeck-wallpaper` (not built) | `docs/design/wallpaper.md` |

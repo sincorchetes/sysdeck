@@ -173,7 +173,7 @@ if [ $1 -eq 0 ] && selinuxenabled 2>/dev/null; then
 fi
 
 %files
-%license LICENSE
+%license LICENSE THIRD-PARTY
 %{_bindir}/sysdeck
 %{_libexecdir}/%{name}/
 %{_unitdir}/sysdeck*.service
@@ -192,13 +192,13 @@ fi
 %{_datadir}/fonts/sysdeck-icons
 
 %files window
-%license LICENSE
+%license LICENSE THIRD-PARTY
 %{_bindir}/sysdeck-window
 %{_datadir}/applications/sysdeck.desktop
 %{_datadir}/applications/sysdeck-terminal.desktop
 
 %files login
-%license LICENSE
+%license LICENSE THIRD-PARTY
 %doc %{_datadir}/doc/sysdeck-login/README.md
 %{_libexecdir}/sysdeck-login/
 %{_unitdir}/sysdeck-entryd.service
