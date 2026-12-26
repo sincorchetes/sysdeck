@@ -11,7 +11,7 @@ futures-util.workspace = true
 sysdeck-clipboard = { path = "../sysdeck-clipboard" }
 sysdeck-confine.workspace = true
 rustix = { workspace = true, features = ["process", "event", "pipe"] }
-sysdeck-client-toolkit.workspace = true
+sysdeck-wayland.workspace = true
 sysdeck-core.workspace = true
 sysdeck-owners.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
@@ -20,6 +20,7 @@ zeroize = "1"
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true
+sysdeck-wayland = { workspace = true, features = ["testing"] }
 
 [lints]
 workspace = true

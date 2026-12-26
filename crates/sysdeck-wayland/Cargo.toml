@@ -5,15 +5,24 @@ edition.workspace = true
 license.workspace = true
 description = "The client side of the Wayland protocols that the programs of sysdeck use, written for them: typed, bounded, no panics"
 
+[features]
+# A compositor of the test, for the crates that use this one and want to try their own glue: it
+# answers over a socket pair, in the same process (`testing`).
+testing = ["dep:wayland-server", "wayland-protocols/server", "wayland-protocols-wlr/server"]
+
 [dependencies]
 # The connection and its queue (MIT): what every client of Wayland stands on.
 wayland-client = "0.31"
 # The generated protocols (MIT): `wp_color_management_v1` is in its `staging` set.
 wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
+# The protocols of wlroots (MIT): `wlr-data-control`.
+wayland-protocols-wlr = { version = "0.3.12", features = ["client"] }
+wayland-server = { version = "0.31", optional = true }
 
 [dev-dependencies]
 # A compositor of the test, in this process, that answers the client over a socket pair.
 wayland-protocols = { version = "0.32.13", features = ["client", "server", "staging"] }
+wayland-protocols-wlr = { version = "0.3.12", features = ["client", "server"] }
 wayland-server = "0.31"
 
 [lints.rust]

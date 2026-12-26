@@ -6837,12 +6837,12 @@ dependencies = [
  "futures-util",
  "rustix 1.1.6",
  "sysdeck-cli",
- "sysdeck-client-toolkit",
  "sysdeck-clipboard",
  "sysdeck-confine",
  "sysdeck-core",
  "sysdeck-owners",
  "sysdeck-testutil",
+ "sysdeck-wayland",
  "tokio",
  "zbus",
  "zeroize",
@@ -8169,6 +8169,7 @@ version = "0.1.0"
 dependencies = [
  "wayland-client",
  "wayland-protocols",
+ "wayland-protocols-wlr",
  "wayland-server",
 ]
 
@@ -9191,6 +9192,7 @@ dependencies = [
  "wayland-client",
  "wayland-protocols",
  "wayland-scanner",
+ "wayland-server",
 ]
 
 [[package]]

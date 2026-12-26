@@ -2,7 +2,7 @@
 //! a program copies, what is offered is looked at (`choose`), read through a pipe with a limit
 //! and a time (`read`), and kept (`history`). It runs on a thread of its own, and every read of
 //! a program that is slow runs on another, so one program cannot stop the rest. The protocol
-//! itself is `sysdeck_client_toolkit::data_control`; what to keep is decided here.
+//! itself is `sysdeck_wayland::data_control`; what to keep is decided here.
 
 use std::{
     os::fd::AsFd,
@@ -13,12 +13,10 @@ use std::{
     thread,
 };
 
-use sysdeck_client_toolkit::{
-    data_control::{
-        DataControlManagerState, device::DataControlDeviceHandler, offer::DataControlOffer,
-    },
+use sysdeck_wayland::{
+    data_control::{DataControlHandler, DataControlState, Offer},
     delegate_data_control,
-    reexports::client::{
+    reexports::wayland_client::{
         Connection, Dispatch, Proxy, QueueHandle,
         globals::{GlobalListContents, registry_queue_init},
         protocol::{wl_registry::WlRegistry, wl_seat::WlSeat},
@@ -41,15 +39,20 @@ struct Watch {
 /// Follows the selection of the session until the compositor takes the device away. Blocks.
 pub fn follow(history: Shared) -> Result<(), String> {
     let connection = Connection::connect_to_env().map_err(|error| error.to_string())?;
+    follow_over(connection, history)
+}
+
+/// The same over a connection that is given, which a test makes.
+fn follow_over(connection: Connection, history: Shared) -> Result<(), String> {
     let (globals, mut queue) =
         registry_queue_init::<Watch>(&connection).map_err(|error| error.to_string())?;
     let qh = queue.handle();
     let seat: WlSeat = globals
         .bind(&qh, 1..=1, ())
         .map_err(|error| format!("no seat: {error}"))?;
-    let manager = DataControlManagerState::bind(&globals, &qh)
+    let manager = DataControlState::bind(&globals, &qh)
         .map_err(|error| format!("the compositor has no data control: {error}"))?;
-    let _device = manager.get_data_device(&qh, &seat);
+    let _device = manager.device(&seat, &qh);
     let mut watch = Watch {
         connection,
         history,
@@ -61,11 +64,13 @@ pub fn follow(history: Shared) -> Result<(), String> {
             .blocking_dispatch(&mut watch)
             .map_err(|error| error.to_string())?;
     }
+    // What was let go at the end (an offer, the device) is told before the connection goes.
+    let _ = watch.connection.flush();
     Ok(())
 }
 
 impl Watch {
-    fn keep_selection(&mut self, offer: DataControlOffer) {
+    fn keep_selection(&mut self, offer: &Offer) {
         let mut offered = Vec::new();
         for mime in offer.mime_types() {
             remember(&mut offered, mime);
@@ -76,21 +81,19 @@ impl Watch {
             .unwrap_or_else(PoisonError::into_inner)
             .reads();
         let Some(pick) = choose::pick(&offered, reads) else {
-            offer.destroy();
             return;
         };
         if !read::may_start(self.reading.load(Ordering::SeqCst)) {
-            offer.destroy();
             return;
         }
         let Ok((pipe, write)) = rustix::pipe::pipe() else {
-            offer.destroy();
             return;
         };
-        offer.receive(pick.mime.clone(), write.as_fd());
+        if offer.receive(&pick.mime, write.as_fd()).is_err() {
+            return;
+        }
         drop(write);
         let _ = self.connection.flush();
-        offer.destroy();
         self.reading.fetch_add(1, Ordering::SeqCst);
         let (history, reading) = (self.history.clone(), self.reading.clone());
         thread::spawn(move || {
@@ -107,31 +110,18 @@ impl Watch {
     }
 }
 
-impl DataControlDeviceHandler for Watch {
-    fn selection(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        offer: Option<DataControlOffer>,
-    ) {
+impl DataControlHandler for Watch {
+    fn selection(&mut self, offer: Option<Offer>) {
         if let Some(offer) = offer {
-            self.keep_selection(offer);
+            self.keep_selection(&offer);
         }
     }
 
-    /// The primary selection changes with every text that is selected: not kept.
-    fn primary_selection(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        offer: Option<DataControlOffer>,
-    ) {
-        if let Some(offer) = offer {
-            offer.destroy();
-        }
-    }
+    /// The primary selection changes with every text that is selected: not kept (the offer is
+    /// dropped, which destroys it).
+    fn primary_selection(&mut self, _: Option<Offer>) {}
 
-    fn finished(&mut self, _: &Connection, _: &QueueHandle<Self>) {
+    fn finished(&mut self) {
         self.finished = true;
     }
 }
