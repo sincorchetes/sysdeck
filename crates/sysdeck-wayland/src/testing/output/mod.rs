@@ -16,6 +16,7 @@ use wayland_server::backend::GlobalId;
 use wayland_server::protocol::wl_buffer::WlBuffer;
 use wayland_server::protocol::wl_callback::WlCallback;
 use wayland_server::protocol::wl_compositor::WlCompositor;
+use wayland_server::protocol::wl_keyboard::WlKeyboard;
 use wayland_server::protocol::wl_output::{self, Mode, Subpixel, Transform, WlOutput};
 use wayland_server::protocol::wl_pointer::WlPointer;
 use wayland_server::protocol::wl_seat::{self, WlSeat};
@@ -37,6 +38,7 @@ struct Compositor {
     seat_ids: Vec<Option<GlobalId>>,
     capabilities: wl_seat::Capability,
     pointers: Vec<WlPointer>,
+    keyboards: Vec<WlKeyboard>,
     focus: Option<WlSurface>,
     serial: u32,
 }
@@ -49,7 +51,7 @@ mod surfaces;
 
 pub use layer::Asked;
 pub use script::{Command, Control, Spec, Told};
-pub use seat::Move;
+pub use seat::{KeyMove, Move};
 pub use shm::Made;
 
 struct Named(String);
@@ -151,6 +153,7 @@ pub fn start_at(screens: Vec<Spec>, compositor: u32) -> (UnixStream, Control, Re
             seat_ids: Vec::new(),
             capabilities: wl_seat::Capability::empty(),
             pointers: Vec::new(),
+            keyboards: Vec::new(),
             focus: None,
             serial: 0,
         }
@@ -191,6 +194,7 @@ fn apply(state: &mut Compositor, handle: &DisplayHandle, command: Command) {
         Command::RemoveSeat(index) => state.remove_seat(handle, index),
         Command::SeatsCan(bits) => state.seats_can(bits),
         Command::Pointer(movement) => state.pointers_do(movement),
+        Command::Keyboard(movement) => state.keyboards_do(movement),
         Command::Enter(surface, output) => state.surface_enters(surface, output, true),
         Command::Leave(surface, output) => state.surface_enters(surface, output, false),
         Command::Prefer(surface, scale) => state.surface_prefers(surface, scale),

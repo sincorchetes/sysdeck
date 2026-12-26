@@ -247,4 +247,7 @@ exclude_re = [
     # a feed is needed, which needs a card. `nix/tests/wm-capture.nix` starts and stops recordings and
     # shares with the compositor, but does not look at what the compositor keeps after they end.
     "sysdeck-capture/src/feed.rs:.*replace <impl Drop for Flushing<'_>>::drop with \\(\\)",
+    # The two flags of the context are different bits: `|` and `^` of them are the same number, so no test
+    # can tell them apart (`&` is the other, and is tried).
+    "sysdeck-wayland/src/seat/keyboard/keymap.rs:.*replace \\| with \\^ in context",
 ]

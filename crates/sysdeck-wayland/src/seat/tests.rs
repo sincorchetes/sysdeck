@@ -62,6 +62,7 @@ impl Globals for App {
 
 crate::delegate_registry!(App);
 crate::delegate_seat!(App);
+crate::delegate_pointer!(App);
 crate::delegate_compositor!(App);
 
 struct Setup {
