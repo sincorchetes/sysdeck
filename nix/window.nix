@@ -10,6 +10,8 @@ rustPlatform.buildRustPackage {
     fileset = lib.fileset.unions [
       ../Cargo.toml
       ../Cargo.lock
+      ../LICENSE
+      ../THIRD-PARTY
       # Not the compositor: a workspace of its own, with a large `target/` where it was built.
       # Nor the fuzz targets of the client of libvirtd: outside the workspace, with a `target/` of
       # their own where they were run.
@@ -25,7 +27,7 @@ rustPlatform.buildRustPackage {
   cargoBuildFlags = [ "--package" "sysdeck-window" ];
   doCheck = false;
 
-  postInstall = ''
+  postInstall = (import ./notices.nix).install "sysdeck-window" + ''
     install -Dm0644 -t $out/share/applications data/desktop/*.desktop
   '';
 

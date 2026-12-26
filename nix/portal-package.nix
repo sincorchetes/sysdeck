@@ -12,6 +12,8 @@ rustPlatform.buildRustPackage {
     fileset = lib.fileset.unions [
       ../Cargo.toml
       ../Cargo.lock
+      ../LICENSE
+      ../THIRD-PARTY
       # Not the compositor: a workspace of its own, with a large `target/` where it was built.
       (lib.fileset.difference ../crates (lib.fileset.maybeMissing ../crates/sysdeck-wm))
       ../data/portal
@@ -26,7 +28,7 @@ rustPlatform.buildRustPackage {
   buildInputs = [ libxkbcommon pipewire libgbm ];
   doCheck = false;
 
-  postInstall = ''
+  postInstall = (import ./notices.nix).install "sysdeck-portal" + ''
     install -Dm644 data/portal/sysdeck.portal \
       $out/share/xdg-desktop-portal/portals/sysdeck.portal
     install -Dm644 data/portal/sysdeck-portals.conf \

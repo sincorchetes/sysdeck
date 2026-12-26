@@ -11,6 +11,8 @@ rustPlatform.buildRustPackage {
     fileset = lib.fileset.unions [
       ../Cargo.toml
       ../Cargo.lock
+      ../LICENSE
+      ../THIRD-PARTY
       # Not the compositor: a workspace of its own, with a large `target/` where it was built.
       (lib.fileset.difference ../crates (lib.fileset.maybeMissing ../crates/sysdeck-wm))
       ../vendor
@@ -25,7 +27,7 @@ rustPlatform.buildRustPackage {
   # The worker runs systemctl with no PATH: the one of the running system.
   env.SYSDECK_SYSTEMCTL = "/run/current-system/sw/bin/systemctl";
 
-  postInstall = ''
+  postInstall = (import ./notices.nix).install "sysdeck-login" + ''
     mkdir -p $out/libexec/sysdeck-login
     mv $out/bin/* $out/libexec/sysdeck-login/
     rmdir $out/bin

@@ -41,6 +41,13 @@ _make() {
     make -C packaging "$@" DESTDIR="$pkgdir" TARGET="$srcdir/target/release"
 }
 
+# The license of sysdeck and the notices of the crates built into it (`THIRD-PARTY`, which most of
+# their licenses ask to travel with the package), in the folder that Arch gives to each package.
+_notices() {
+    _top
+    install -Dm0644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE THIRD-PARTY
+}
+
 package_sysdeck() {
     depends=(dbus polkit systemd gcc-libs glibc)
     optdepends=(
@@ -62,6 +69,7 @@ package_sysdeck() {
     )
     install=sysdeck.install
     _make install LIBEXECDIR=/usr/lib/sysdeck
+    _notices
 }
 
 package_sysdeck-window() {
@@ -70,6 +78,7 @@ package_sysdeck-window() {
         fontconfig)
     optdepends=('vulkan-swrast: drawing without a GPU' 'libxkbcommon-x11: under X11')
     _make install-window
+    _notices
 }
 
 package_sysdeck-login() {
@@ -80,4 +89,5 @@ package_sysdeck-login() {
     backup=(etc/pam.d/sysdeck-entry etc/pam.d/sysdeck-greeter)
     install=sysdeck-login.install
     _make install-login PAM_FAMILY=arch LOGINDIR=/usr/lib/sysdeck-login
+    _notices
 }

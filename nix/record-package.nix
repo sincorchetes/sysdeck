@@ -12,6 +12,8 @@ rustPlatform.buildRustPackage {
     fileset = lib.fileset.unions [
       ../Cargo.toml
       ../Cargo.lock
+      ../LICENSE
+      ../THIRD-PARTY
       # Not the compositor: a workspace of its own, with a large `target/` where it was built.
       (lib.fileset.difference ../crates (lib.fileset.maybeMissing ../crates/sysdeck-wm))
       ../vendor
@@ -31,6 +33,8 @@ rustPlatform.buildRustPackage {
     wrapProgram $out/bin/sysdeck-record \
       --set-default SYSDECK_RECORD_FFMPEG ${lib.getExe ffmpeg}
   '';
+
+  postInstall = (import ./notices.nix).install "sysdeck-record";
 
   meta = {
     description = "Records the screen of sysdeck-wm to a video";
