@@ -44,9 +44,11 @@ pub mod workspace;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
-/// The crates of Wayland that the macros of this one name, so that a program does not need them to use
+/// The crates of Wayland (and of the event loop) that the macros of this one name or that a client runs on, so that a program does not need them to use
 /// them.
 pub mod reexports {
+    pub use calloop;
+    pub use calloop_wayland_source;
     pub use wayland_client;
     pub use wayland_protocols as protocols;
     pub use wayland_protocols_wlr as protocols_wlr;

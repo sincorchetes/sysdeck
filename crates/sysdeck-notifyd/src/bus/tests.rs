@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::sync::mpsc;
 
 use futures_lite::StreamExt;
-use sysdeck_client_toolkit::reexports::calloop::channel::{self, Channel};
 use sysdeck_testutil::PrivateBus;
+use sysdeck_wayland::reexports::calloop::channel::{self, Channel};
 use zbus::{Proxy, Variant};
 
 use super::*;

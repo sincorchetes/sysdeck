@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use sysdeck_client_toolkit::reexports::calloop::channel::{self, Channel};
 use sysdeck_testutil::PrivateBus;
+use sysdeck_wayland::reexports::calloop::channel::{self, Channel};
 use zbus::{OwnedVariant, Variant};
 
 use super::*;

@@ -7,8 +7,8 @@ description = "Notifications and on-screen notices of sysdeck-wm"
 
 [dependencies]
 sysdeck-cli.workspace = true
-# The client side of `layer-shell`: MIT, already in the build through winit.
-sysdeck-client-toolkit.workspace = true
+# The client side of Wayland, written for sysdeck (`docs/design/wayland-client.md`).
+sysdeck-wayland.workspace = true
 # Waits for D-Bus on a thread of its own: MIT or Apache-2.0.
 futures-lite = "2.6"
 sysdeck-canvas.workspace = true
