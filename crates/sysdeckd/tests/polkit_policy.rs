@@ -6,6 +6,11 @@ use sysdeck_core::wire::{
     ACTION_PROCESSES_SIGNAL, DAEMON_USER, PRIORITY_USER, SIGNALS_USER,
 };
 
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
 const POLICY: &str = include_str!("../../../data/polkit/org.sysdeck.policy");
 const NIX_MODULE: &str = include_str!("../../../nix/module.nix");
 
@@ -83,35 +88,89 @@ fn each_action_is_owned_by_the_service_that_asks_about_it() {
     }
 }
 
+/// The three services, with the user and the one capability each has.
+const SERVICES: [(&str, &str, &str); 3] = [
+    ("sysdeckd", DAEMON_USER, "CAP_NET_ADMIN"),
+    ("sysdeck-signalsd", SIGNALS_USER, "CAP_KILL"),
+    ("sysdeck-priorityd", PRIORITY_USER, "CAP_SYS_NICE"),
+];
+
+/// The folders of the unit templates. The NixOS module makes its units from the same files
+/// (`nix/service-lib.nix`), so what a unit may do is written there, once.
+const UNIT_FOLDERS: [&str; 3] = [
+    "packaging/systemd",
+    "packaging/login/units",
+    "packaging/user",
+];
+
+fn repository() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// Every unit template: its file name and its text.
+fn unit_templates() -> Vec<(String, String)> {
+    UNIT_FOLDERS
+        .iter()
+        .flat_map(|folder| fs::read_dir(repository().join(folder)).unwrap())
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.is_file())
+        .map(|path| {
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            (name, fs::read_to_string(&path).unwrap())
+        })
+        .collect()
+}
+
+fn template_of(unit: &str) -> String {
+    let wanted = format!("{unit}.service.in");
+    unit_templates()
+        .into_iter()
+        .find_map(|(name, text)| (name == wanted).then_some(text))
+        .unwrap_or_else(|| panic!("no template for {unit}"))
+}
+
+/// The module makes each of the three services with the user that its actions name, and the
+/// template of its unit runs it as that user.
 #[test]
-fn the_nixos_module_creates_the_users_the_actions_name() {
-    for (name, user) in [
-        ("user", DAEMON_USER),
-        ("signalsUser", SIGNALS_USER),
-        ("priorityUser", PRIORITY_USER),
-    ] {
+fn the_nixos_module_and_the_units_run_each_service_as_the_user_its_actions_name() {
+    for (unit, user, _) in SERVICES {
+        let declared = NIX_MODULE
+            .split("serviceOf {")
+            .find(|block| block.contains(&format!("unit = \"{unit}\";")))
+            .and_then(|block| block.split("}))").next())
+            .unwrap_or_else(|| panic!("nix/module.nix has no service {unit}"));
         assert!(
-            NIX_MODULE.contains(&format!("{name} = \"{user}\";")),
-            "nix/module.nix must set {name} = \"{user}\""
+            declared.contains(&format!("user = \"{user}\";")),
+            "{unit}: {declared}"
+        );
+        let template = template_of(unit);
+        assert!(
+            template.lines().any(|line| line == format!("User={user}")),
+            "{unit}: the template runs it as {user}"
         );
     }
 }
 
-/// Each service lists the one capability it needs, in its bounding set and as ambient,
-/// and no other line of the module may grant it: no service holds another's.
+/// Each service has the one capability it needs, in its bounding set and as ambient, and
+/// nothing else; and no other unit of ours holds `CAP_KILL` or `CAP_SYS_NICE`.
 #[test]
 fn each_capability_is_held_by_one_service_and_each_service_holds_only_its_own() {
-    for capability in ["CAP_KILL", "CAP_SYS_NICE", "CAP_NET_ADMIN"] {
-        assert_eq!(
-            NIX_MODULE.matches(&format!("\"{capability}\"")).count(),
-            2,
-            "{capability}: bounding set and ambient"
-        );
+    for (unit, _, capability) in SERVICES {
+        let template = template_of(unit);
+        for set in ["CapabilityBoundingSet", "AmbientCapabilities"] {
+            let given: Vec<&str> = template
+                .lines()
+                .filter(|line| line.starts_with(&format!("{set}=")))
+                .collect();
+            assert_eq!(given, [format!("{set}={capability}")], "{unit}");
+        }
     }
-    for capability in ["CAP_KILL", "CAP_SYS_NICE"] {
-        assert!(
-            NIX_MODULE.contains(&format!("CapabilityBoundingSet = [ \"{capability}\" ];")),
-            "the service of {capability} has it and nothing else"
-        );
+    for (unit, _, capability) in &SERVICES[1..] {
+        let holders: Vec<String> = unit_templates()
+            .into_iter()
+            .filter(|(_, text)| text.contains(capability))
+            .map(|(name, _)| name)
+            .collect();
+        assert_eq!(holders, [format!("{unit}.service.in")], "{capability}");
     }
 }
