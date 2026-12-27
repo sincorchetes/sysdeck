@@ -85,4 +85,10 @@ exclude_re = [
     # frames are seen in the virtual machine (`nix/tests/wm-capture.nix`, `wm-session.nix`).
     "src/screen.rs:.*replace Painter::elements(_for)? ->",
     "src/screen/elements.rs:.*(replace compose ->|Frame<'_, R>::surfaces(_fitted)? with)",
+    # Which layer has the keyboard to itself is made of the layers of the screens and their clients, which
+    # only a compositor has: who goes first (`holder`) and what each layer may have (`claim_for`) are
+    # tested; the machines run the rest (`nix/tests/wm-session.nix`: the password window gets the
+    # keyboard; `wm-bar-keys.nix`: so does the menu of the bar, and Escape gives it back).
+    "src/layers.rs:.*replace State::exclusive_surface ->",
+    "src/layers.rs:.*in State::exclusive_surface",
 ]

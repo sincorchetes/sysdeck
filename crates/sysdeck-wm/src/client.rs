@@ -9,6 +9,10 @@ use sysdeck_compositor::wayland::compositor::CompositorClientState;
 
 use crate::budget::Budget;
 
+/// The namespace of the layer of the menu of the bar (`sysdeck-bar`, `screen/popup.rs`): the only one of
+/// the bar that may keep the keyboard, and only while it is open.
+pub const BAR_MENU: &str = "sysdeck-bar-menu";
+
 /// What is kept for each client.
 #[derive(Default)]
 pub struct ClientState {
@@ -135,10 +139,17 @@ impl ClientState {
         }
     }
 
-    /// Whether a surface of it may keep the keyboard to itself: only to ask for a password,
-    /// so that nothing else can take the keys.
+    /// Whether a surface of it may keep the keyboard to itself: to ask for a password, or what to
+    /// share, so that nothing else can take the keys.
     pub fn may_take_the_keyboard(&self) -> bool {
         matches!(self.role, Role::Agent | Role::Shot | Role::Portal)
+    }
+
+    /// Whether its layer called `namespace` is the **menu** of the bar, which may keep the keyboard
+    /// while it is open (the arrows, Enter and Escape). The strip of the bar never takes it, and a
+    /// program that is not the bar gets nothing by giving its layer that name.
+    pub fn may_take_the_keyboard_for_a_menu(&self, namespace: &str) -> bool {
+        self.role == Role::Bar && namespace == BAR_MENU
     }
 
     pub fn may_lock(&self) -> bool {
@@ -234,7 +245,8 @@ mod tests {
 
     #[test]
     fn each_program_of_the_session_may_do_what_it_is_for() {
-        // The bar and the notifications draw over the windows and never take the keyboard.
+        // The bar and the notifications draw over the windows and do not take the keyboard to ask for
+        // anything: only the menu of the bar does, while it is open (below).
         for shown in [ClientState::bar(), ClientState::notifier()] {
             assert!(shown.may_draw_over());
             assert!(!shown.may_take_the_keyboard());
@@ -278,3 +290,9 @@ mod tests {
         assert!(!sandboxed.is_bar() && !sandboxed.is_notifier());
     }
 }
+
+#[cfg(test)]
+mod menu_tests;
+
+mod claim;
+pub use claim::{Claim, holder};
