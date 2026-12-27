@@ -141,6 +141,18 @@ fn confine_with(places: &[Place<'_>], isolated: bool) -> Result<Confined, Failed
     })
 }
 
+/// Confines as `confine` does and gives the line for the journal. A kernel with no Landlock is
+/// said in the line and is not an error; anything else that keeps the process from being confined
+/// is one, with the same words: a service that asks to be confined does not run without it.
+pub fn confine_or_stop(folder: Option<&Path>) -> Result<String, Failed> {
+    let result = confine(folder);
+    let line = say(&result, folder.is_some());
+    match result {
+        Ok(_) => Ok(line),
+        Err(_) => Err(line.into()),
+    }
+}
+
 /// The line for the journal about how it went; `folder` is whether it was left a place to write.
 pub fn say(result: &Result<Confined, Failed>, folder: bool) -> String {
     let allowed = if folder {

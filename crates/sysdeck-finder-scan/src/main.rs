@@ -4,7 +4,7 @@ use std::fs;
 use std::process::ExitCode;
 use std::time::Instant;
 
-use sysdeck_confine::{confine, say};
+use sysdeck_confine::confine_or_stop;
 
 use sysdeck_finder_index::{Plan, RealFilesystem, plan};
 use sysdeck_finder_scan::run::{now_seconds, pass, prepare_folder};
@@ -33,8 +33,9 @@ fn run() -> Result<(), Box<dyn Error>> {
         folder: wanted.folder,
     };
     prepare_folder(&plan.folder)?;
-    // From here on it can write only in that folder. It is said, and it goes on if the kernel cannot.
-    eprintln!("{NAME}: {}", say(&confine(Some(&plan.folder)), true));
+    // From here on it can write only in that folder. It is said, and it goes on if the kernel has
+    // no Landlock; any other failure to confine ends the scan.
+    eprintln!("{NAME}: {}", confine_or_stop(Some(&plan.folder))?);
     let started = Instant::now();
     let summary = pass(&RealFilesystem, &plan, now_seconds())?;
     eprintln!("{NAME}: {}", summary.line(started.elapsed()));

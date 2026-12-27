@@ -22,7 +22,7 @@ use sysdeck_backup_watch::{
     settings::OfUser,
     told::{Store, state_folder},
 };
-use sysdeck_confine::{confine, say};
+use sysdeck_confine::confine_or_stop;
 use sysdeck_core::{hardening::keep_memory_private, locale::resolve_locale};
 use sysdeck_owners::Probe;
 use tokio::{
@@ -48,10 +48,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .create(&folder)?;
     // Before Landlock: the probe is outside the domain, which is what lets it read `/proc/<pid>/exe`.
     let probe = start_probe();
-    eprintln!(
-        "sysdeck-backup-watch: {}",
-        say(&confine(Some(&folder)), true)
-    );
+    eprintln!("sysdeck-backup-watch: {}", confine_or_stop(Some(&folder))?);
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?

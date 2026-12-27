@@ -113,3 +113,13 @@ fn the_journal_says_how_far_it_went() {
     .unwrap_err();
     assert!(say(&Err(error), true).starts_with("it could not confine itself ("));
 }
+
+#[test]
+fn a_folder_that_is_not_there_stops_the_service_and_says_why() {
+    let gone = std::env::temp_dir().join("sysdeck-confine-not-there");
+    let stopped = confine_or_stop(Some(&gone)).unwrap_err().to_string();
+    assert!(
+        stopped.starts_with("it could not confine itself ("),
+        "{stopped}"
+    );
+}

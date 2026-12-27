@@ -10,7 +10,7 @@ use std::{
     time::Duration,
 };
 
-use sysdeck_confine::{confine, say};
+use sysdeck_confine::confine_or_stop;
 use sysdeck_core::{hardening::keep_memory_private, locale::resolve_locale};
 use sysdeck_owners::Probe;
 use sysdeck_printingd::{
@@ -39,7 +39,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     rust_i18n::set_locale(resolve_locale(sys_locale::get_locale().as_deref()));
     // Before Landlock: the probe is outside the domain, which is what lets it read `/proc/<pid>/exe`.
     let probe = start_probe();
-    eprintln!("sysdeck-printingd: {}", say(&confine(None), false));
+    eprintln!("sysdeck-printingd: {}", confine_or_stop(None)?);
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?

@@ -16,7 +16,7 @@ use sysdeck_clipboardd::{
     settings::{OfUser, Settings, limits_of},
     watch,
 };
-use sysdeck_confine::{confine, say};
+use sysdeck_confine::confine_or_stop;
 use sysdeck_core::hardening::keep_memory_private;
 use sysdeck_owners::Probe;
 use tokio::sync::Notify;
@@ -33,7 +33,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     keep_memory_private("sysdeck-clipboardd");
     // Before Landlock: the probe is outside the domain, which is what lets it read `/proc/<pid>/exe`.
     let probe = start_probe();
-    eprintln!("sysdeck-clipboardd: {}", say(&confine(None), false));
+    eprintln!("sysdeck-clipboardd: {}", confine_or_stop(None)?);
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?
