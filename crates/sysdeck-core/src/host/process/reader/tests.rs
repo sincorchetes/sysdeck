@@ -1,16 +1,12 @@
-use std::sync::atomic::{AtomicU32, Ordering};
+use sysdeck_testutil::TempDir;
 
 use super::*;
 
-/// A fake `/proc` with a machine `stat` and the given processes (pid, name, uid).
-fn fake_proc(processes: &[(u32, &str, u32)]) -> PathBuf {
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-    let dir = std::env::temp_dir().join(format!(
-        "sysdeck-core-proc-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    fs::create_dir_all(&dir).unwrap();
+/// A fake `/proc` with a machine `stat` and the given processes (pid, name, uid). It is a
+/// folder of the test, taken away when the test ends: some of these hold files of megabytes.
+fn fake_proc(processes: &[(u32, &str, u32)]) -> TempDir {
+    let root = TempDir::new("core-proc");
+    let dir = root.path();
     fs::write(
         dir.join("stat"),
         "cpu  10 0 10 80 0 0 0 0 0 0\ncpu0 10 0 10 80 0 0 0 0 0 0\n",
@@ -25,7 +21,7 @@ fn fake_proc(processes: &[(u32, &str, u32)]) -> PathBuf {
         let status = format!("Uid:\t{uid}\t{uid}\t{uid}\t{uid}\nVmRSS:\t 64 kB\n");
         fs::write(process.join("status"), status).unwrap();
     }
-    dir
+    root
 }
 
 fn names(source: &ProcFsProcesses) -> Vec<String> {
@@ -36,21 +32,21 @@ fn names(source: &ProcFsProcesses) -> Vec<String> {
 #[test]
 fn every_process_is_listed_by_default() {
     let root = fake_proc(&[(1, "init", 0), (20, "mine", 1000), (30, "theirs", 1001)]);
-    let source = ProcFsProcesses::at(&root, "/nonexistent");
+    let source = ProcFsProcesses::at(root.path(), "/nonexistent");
     assert_eq!(names(&source), ["init", "mine", "theirs"]);
 }
 
 #[test]
 fn only_the_processes_of_one_user_can_be_asked_for() {
     let root = fake_proc(&[(1, "init", 0), (20, "mine", 1000), (30, "theirs", 1001)]);
-    let source = ProcFsProcesses::at(&root, "/nonexistent").owned_by(1000);
+    let source = ProcFsProcesses::at(root.path(), "/nonexistent").owned_by(1000);
     assert_eq!(names(&source), ["mine"]);
 }
 
 #[test]
 fn a_user_with_no_processes_lists_none() {
     let root = fake_proc(&[(1, "init", 0)]);
-    let source = ProcFsProcesses::at(&root, "/nonexistent").owned_by(4242);
+    let source = ProcFsProcesses::at(root.path(), "/nonexistent").owned_by(4242);
     assert!(names(&source).is_empty());
 }
 
@@ -58,11 +54,11 @@ fn a_user_with_no_processes_lists_none() {
 fn the_io_of_a_process_is_read_when_the_file_can_be_and_missing_when_not() {
     let root = fake_proc(&[(20, "mine", 1000), (30, "theirs", 1001)]);
     fs::write(
-        root.join("20").join("io"),
+        root.path().join("20").join("io"),
         "rchar: 9\nread_bytes: 4096\nwrite_bytes: 512\n",
     )
     .unwrap();
-    let snapshot = ProcFsProcesses::at(&root, "/nonexistent")
+    let snapshot = ProcFsProcesses::at(root.path(), "/nonexistent")
         .snapshot()
         .unwrap();
 
@@ -101,8 +97,12 @@ fn the_current_user_sees_this_process_and_only_their_own() {
 #[test]
 fn a_command_line_of_megabytes_is_kept_cut() {
     let root = fake_proc(&[(20, "long", 1000)]);
-    fs::write(root.join("20").join("cmdline"), "a".repeat(8 * 1024 * 1024)).unwrap();
-    let snapshot = ProcFsProcesses::at(&root, "/nonexistent")
+    fs::write(
+        root.path().join("20").join("cmdline"),
+        "a".repeat(8 * 1024 * 1024),
+    )
+    .unwrap();
+    let snapshot = ProcFsProcesses::at(root.path(), "/nonexistent")
         .snapshot()
         .unwrap();
     assert_eq!(snapshot.processes[0].command.len(), 4096);
@@ -112,8 +112,8 @@ fn a_command_line_of_megabytes_is_kept_cut() {
 fn a_cgroup_file_of_megabytes_is_read_up_to_the_bound() {
     let root = fake_proc(&[(20, "deep", 1000)]);
     let long = format!("0::/{}\n", "s".repeat(8 * 1024 * 1024));
-    fs::write(root.join("20").join("cgroup"), long).unwrap();
-    let snapshot = ProcFsProcesses::at(&root, "/nonexistent")
+    fs::write(root.path().join("20").join("cgroup"), long).unwrap();
+    let snapshot = ProcFsProcesses::at(root.path(), "/nonexistent")
         .snapshot()
         .unwrap();
     assert_eq!(snapshot.processes[0].cgroup.len(), 4096 - "0::".len());
@@ -121,7 +121,7 @@ fn a_cgroup_file_of_megabytes_is_read_up_to_the_bound() {
 
 #[test]
 fn no_more_processes_than_the_bound_are_listed() {
-    let root = sysdeck_testutil::TempDir::new("core-proc-many");
+    let root = TempDir::new("core-proc-many");
     for pid in 1..=(MOST_PROCESSES as u32 + 5) {
         fs::create_dir(root.path().join(pid.to_string())).unwrap();
     }
