@@ -18,7 +18,7 @@ use sysdeck_compositor::wayland::shell::wlr_layer::{
 };
 use sysdeck_wm_tree::Rect;
 
-use crate::client::ClientState;
+use crate::client::{Claim, ClientState, holder};
 use crate::monitors::id_of;
 use crate::scaling::tell_scale;
 use crate::state::State;
@@ -63,22 +63,29 @@ impl State {
         }
     }
 
-    /// The window that is asking for a password, which has the keyboard while it is there.
+    /// The window that has the keyboard to itself while it is there: the one that is asking for a
+    /// password, or else the menu of the bar. **What asks for a password goes first**, whichever
+    /// opened first: a menu that opens later does not take the keys from it. Behind the lock none
+    /// takes them (`give_focus`).
     pub fn exclusive_surface(&self) -> Option<WlSurface> {
-        self.space.outputs().find_map(|output| {
+        let mut asking = Vec::new();
+        for output in self.space.outputs() {
             let map = layer_map_for_output(output);
-            map.layers()
-                .rev()
-                .find(|layer| {
-                    let wants = layer.cached_state().keyboard_interactivity;
-                    let may = layer.wl_surface().client().is_some_and(|client| {
+            for layer in map.layers() {
+                if layer.cached_state().keyboard_interactivity != KeyboardInteractivity::Exclusive {
+                    continue;
+                }
+                let claim = layer
+                    .wl_surface()
+                    .client()
+                    .map_or(Claim::Refused, |client| {
                         let state = client.get_data::<ClientState>();
-                        state.is_some_and(ClientState::may_take_the_keyboard)
+                        state.map_or(Claim::Refused, |state| state.claim_for(layer.namespace()))
                     });
-                    wants == KeyboardInteractivity::Exclusive && may
-                })
-                .map(|layer| layer.wl_surface().clone())
-        })
+                asking.push((claim, layer.wl_surface().clone()));
+            }
+        }
+        holder(asking)
     }
 
     fn start_drawer(&mut self, variable: &str, usual: &str, client: ClientState) {
