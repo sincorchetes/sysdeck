@@ -7,8 +7,10 @@
   <policy user="@USER@">
     <allow own="@BUS@"/>
   </policy>
-  <!-- Any local user may call the service. Who may do what is polkit's to decide:
-       every method asks it first. -->
+  <!-- Any local user may call the service. Who may do what is polkit's to decide: a method
+       that changes something asks it first. The few that only give back what the service took,
+       or undo for the user that asked, do not, and the design of each service says which
+       (docs/design/security-audit.md, M5). -->
   <policy context="default">
     <allow send_destination="@BUS@"/>
   </policy>

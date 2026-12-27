@@ -150,9 +150,11 @@ impl Disk {
     }
 
     /// Writes a change that was planned on the files `planned` (what `read` gave), keeping that
-    /// text so it can be put back. A file that is not what the plan was made on is refused, and
-    /// only what this change already wrote is put back: an edit made by someone else is never
-    /// written over, neither by the change nor by the undoing of it.
+    /// text so it can be put back. A file that is not what the plan was made on is refused, so the
+    /// change never writes over an edit made by someone else, and if it fails half way only the
+    /// files it already wrote are put back. The undoing itself compares nothing (decided
+    /// 2026-12-27): after a stop in the middle of a write the file is neither text, and it must
+    /// be put back all the same. An edit made by hand during the trial is lost with it.
     pub fn write(&self, planned: &[File], changed: &[File]) -> io::Result<()> {
         let base = |name: &str| {
             planned
