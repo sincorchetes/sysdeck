@@ -1,0 +1,21 @@
+# sysdeck-netd: the files of netplan, and its folder of copies.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-netd @LIBEXEC@/sysdeck-netd {
+  include <abstractions/sysdeck-service>
+
+  @LIBEXEC@/sysdeck-netd mr,
+
+  /etc/netplan/ rw,
+  /etc/netplan/* rwk,
+  /var/lib/sysdeck-net/ rw,
+  /var/lib/sysdeck-net/* rwk,
+  @{PROC}/net/dev r,
+  /sys/class/net/ r,
+  /sys/devices/**/net/** r,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-netd>
+}

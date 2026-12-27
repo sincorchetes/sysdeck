@@ -63,12 +63,12 @@ pack() {
     dpkg-deb --root-owner-group --build "$work/$1" "$out/$1_$version-${release}_$arch.deb"
 }
 
-stage sysdeck install
+stage sysdeck install install-apparmor
 install -m0755 packaging/deb/postinst packaging/deb/prerm packaging/deb/postrm "$work/sysdeck/DEBIAN/"
 install -m0644 packaging/deb/triggers "$work/sysdeck/DEBIAN/"
 pack sysdeck <<EOF
 Depends: libc6 (>= $libc), libgcc-s1, dbus, polkitd, systemd, udev
-Recommends: packagekit, network-manager, udisks2
+Recommends: packagekit, network-manager, udisks2, apparmor
 Suggests: usbguard, bolt, fwupd, podman | docker.io, ufw
 Description: terminal dashboard to manage a Linux machine, and its system services
  Network, audio, power, services, journal, packages, firewall and more, without

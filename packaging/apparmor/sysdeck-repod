@@ -1,0 +1,28 @@
+# sysdeck-repod: the repositories and the keys of the package manager (apt here; dnf where there is
+# one), and its folder of state.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-repod @LIBEXEC@/sysdeck-repod {
+  include <abstractions/sysdeck-service>
+
+  @LIBEXEC@/sysdeck-repod mr,
+
+  /etc/apt/sources.list rwk,
+  /etc/apt/sources.list.d/ rw,
+  /etc/apt/sources.list.d/* rwkl,
+  /etc/apt/keyrings/ rw,
+  /etc/apt/keyrings/* rwkl,
+  /etc/yum.repos.d/ rw,
+  /etc/yum.repos.d/* rwkl,
+  /etc/pki/rpm-gpg/ rw,
+  /etc/pki/rpm-gpg/* rwkl,
+  /etc/os-release r,
+  /usr/lib/os-release r,
+  /var/lib/sysdeck-repo/ rw,
+  /var/lib/sysdeck-repo/* rwk,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-repod>
+}

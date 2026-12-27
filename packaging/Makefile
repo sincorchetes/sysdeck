@@ -60,7 +60,7 @@ CAPTURE    ?=
 
 SUBST = sed -e 's|@LIBEXECDIR@|$(LIBEXECDIR)|g' -e 's|@TOOLDIR@|$(TOOLDIR)|g' -e 's|@REPOSITORY@|$(REPOSITORY)|g' -e 's|@CAPTURE@|$(CAPTURE)|g'
 
-.PHONY: install install-window install-login uninstall activate
+.PHONY: install install-window install-login install-apparmor uninstall activate
 
 # The login manager, as the package sysdeck-login installs it; it changes nothing about how the
 # machine logs in. `login/install.sh` is the way to try it from the repository.
@@ -88,6 +88,17 @@ install-login:
 	done; fi
 	if [ "$(PAM_FAMILY)" = debian ]; then $(LOGIN_SUBST) login/apparmor/sysdeck-entryd \
 		| install -Dm0644 /dev/stdin $(DESTDIR)$(SYSCONFDIR)/apparmor.d/sysdeck-entryd; fi
+
+# The profiles of AppArmor of the services, for the family that uses it (Debian, Ubuntu): `make install
+# install-apparmor`. The folder of the programs goes into each, as it does for the login manager.
+APPARMOR_SERVICES = groupd sysctld logindd repod netd powerd fand gpud
+APPARMORDIR ?= $(SYSCONFDIR)/apparmor.d
+install-apparmor:
+	install -Dm0644 apparmor/abstractions/sysdeck-service $(DESTDIR)$(APPARMORDIR)/abstractions/sysdeck-service
+	for s in $(APPARMOR_SERVICES); do \
+		sed -e 's|@LIBEXEC@|$(LIBEXECDIR)|g' apparmor/sysdeck-$$s \
+			| install -Dm0644 /dev/stdin $(DESTDIR)$(APPARMORDIR)/sysdeck-$$s; \
+	done
 
 # The window and its menu entries, apart: a server has no use for them. Build it first with
 # `cargo build --release --locked -p sysdeck-window`.
@@ -159,6 +170,7 @@ uninstall:
 	rm -f $(DESTDIR)$(DATADIR)/applications/sysdeck.desktop $(DESTDIR)$(DATADIR)/applications/sysdeck-terminal.desktop
 	rm -rf $(DESTDIR)$(LIBEXECDIR)
 	rm -rf $(DESTDIR)$(DATADIR)/fonts/sysdeck-icons
+	rm -f $(DESTDIR)$(APPARMORDIR)/abstractions/sysdeck-service $(addprefix $(DESTDIR)$(APPARMORDIR)/sysdeck-,$(APPARMOR_SERVICES))
 	for s in $(SERVICES); do \
 		unit=$${s%%:*}; rest=$${s#*:}; bus=$${rest%%:*}; \
 		rm -f $(DESTDIR)$(UNITDIR)/$$unit.service \

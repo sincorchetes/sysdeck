@@ -1,0 +1,21 @@
+# sysdeck-fand: the pwm files of the fans, and its folder of run.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-fand @LIBEXEC@/sysdeck-fand {
+  include <abstractions/sysdeck-service>
+
+  @LIBEXEC@/sysdeck-fand mr,
+
+  /sys/devices/** r,
+  /sys/class/hwmon/** r,
+  /sys/devices/**/hwmon/hwmon*/pwm[0-9]* w,
+  /sys/devices/**/hwmon/hwmon*/pwm[0-9]*_enable w,
+
+  /run/sysdeck-fan/ rw,
+  /run/sysdeck-fan/* rwk,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-fand>
+}

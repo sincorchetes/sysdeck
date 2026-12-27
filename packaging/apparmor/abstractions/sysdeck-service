@@ -1,0 +1,23 @@
+# What every system service of sysdeck does, and nothing more: to talk on the system bus, to read the
+# names of users and the journal. What each one writes is in its own profile. It is the abstraction
+# that the profiles include (`docs/design/mac-policies.md`).
+
+include <abstractions/base>
+include <abstractions/nameservice>
+
+# The system bus, by its socket. The kernel of Debian does not mediate the messages (`dbus` rules are
+# for a kernel that does), so what a service may say on the bus is not held back here.
+network unix stream,
+/run/dbus/system_bus_socket rw,
+
+# What a program of Rust reads of itself.
+@{PROC}/@{pid}/{stat,statm,status,cgroup,maps,limits} r,
+@{PROC}/sys/kernel/{osrelease,random/boot_id} r,
+
+# How many threads the runtime may make: the limit of the cgroup of the unit.
+/sys/fs/cgroup/ r,
+/sys/fs/cgroup/**/cpu.max r,
+
+# Kernels that mediate the messages of D-Bus (the one of Ubuntu) need the bus to be said; the one of
+# Debian ignores it. It allows what the unit allows: the bus is the way in, and polkit decides.
+dbus bus=system,
