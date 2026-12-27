@@ -1,11 +1,15 @@
-# The login manager of sysdeck. A FIRST DRAFT, IN COMPLAIN MODE: it blocks nothing and only
-# writes down what it would. It is to be completed from those lines (`install.sh logs`) and
-# enforced only after it has been tried.
+# The login manager of sysdeck: the supervisor and, inside this same profile (`mrix`), the worker that
+# talks to PAM. The session helper leaves it (`Ux`): what it starts is the session of the user, which
+# must not be confined by the login manager. `systemctl`, which starts and stops the login screen,
+# has a profile of its own below: it needs the bus of systemd and nothing else of the machine.
+#
+# Checked on Debian 13 with the greeter of the terminal driven by expect: a login, the end of the
+# session and the return of the login screen, a wrong password, an unknown user, a locked account.
 abi <abi/3.0>,
 
 include <tunables/global>
 
-profile sysdeck-entryd @LIBEXEC@/sysdeck-entryd flags=(complain) {
+profile sysdeck-entryd @LIBEXEC@/sysdeck-entryd {
   include <abstractions/base>
   include <abstractions/nameservice>
   include <abstractions/authentication>
@@ -28,7 +32,7 @@ profile sysdeck-entryd @LIBEXEC@/sysdeck-entryd flags=(complain) {
   # session of the user, which must not be confined by the login manager.
   @LIBEXEC@/sysdeck-entry-worker mrix,
   @LIBEXEC@/sysdeck-session-exec Ux,
-  /{usr/,}bin/systemctl Ux,
+  /{usr/,}bin/systemctl Cx -> systemctl,
 
   /run/sysdeck/ r,
   /run/sysdeck/* rwk,
@@ -39,4 +43,29 @@ profile sysdeck-entryd @LIBEXEC@/sysdeck-entryd flags=(complain) {
   /dev/null rw,
   owner @{PROC}/@{pid}/loginuid rw,
   owner @{PROC}/@{pid}/fd/ r,
+  @{PROC}/@{pid}/uid_map r,
+
+  # The language of the machine, for the names of the sessions.
+  /etc/locale.conf r,
+  /etc/default/locale r,
+
+  # The end of a session: the worker asks the session to finish.
+  signal (send) set=(term) peer=unconfined,
+
+  profile systemctl {
+    include <abstractions/base>
+
+    /{usr/,}bin/systemctl mr,
+    network unix stream,
+    /run/dbus/system_bus_socket rw,
+    /run/systemd/private rw,
+    @{PROC}/@{pid}/cgroup r,
+    @{PROC}/1/environ r,
+    # It looks at the process of systemd, whose own profile is none, to know who answers.
+    @{PROC}/[0-9]*/stat r,
+    ptrace (read) peer=unconfined,
+  }
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-entryd>
 }
