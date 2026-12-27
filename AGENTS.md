@@ -116,6 +116,7 @@ The detailed decisions, documented exceptions and their security reasoning live 
 | NixOS module audit: every binary, unit, option and parameter against what the module installs | `docs/design/nixos-module-audit.md` |
 | The font of the icons (own, OFL, built from `tools/icon-font`) | `docs/design/icon-font.md` |
 | TOCTOU audit: what is checked and then used, lost updates of files two processes write, what is fixed and what is open | `docs/design/toctou-audit.md` |
+| Security audit of 2026-12-27: attack surface, races, confinement of the services and what is not tested; each finding with its severity, how far it was checked and its status | `docs/design/security-audit.md` |
 
 ## Rendering
 
