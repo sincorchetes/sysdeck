@@ -193,3 +193,32 @@ fn an_error_that_is_not_a_missing_file_is_an_error() {
         Err(Error::Io(_))
     ));
 }
+
+#[test]
+fn what_was_kept_of_the_file_from_before_can_be_taken_away_and_the_file_stays() {
+    let scratch = Scratch::new("forget");
+    let file = path(&scratch.0, "main").unwrap();
+    forget_previous(&file).unwrap();
+    write(&file, b"first").unwrap();
+    forget_previous(&file).unwrap();
+    write(&file, b"second").unwrap();
+    assert!(sibling(&file, "bak").exists());
+
+    forget_previous(&file).unwrap();
+
+    assert!(!sibling(&file, "bak").exists());
+    assert_eq!(read(&file).unwrap().unwrap(), b"second");
+    // A next write keeps the one before it again.
+    write(&file, b"third").unwrap();
+    assert_eq!(fs::read(sibling(&file, "bak")).unwrap(), b"second");
+}
+
+#[test]
+fn a_file_from_before_that_cannot_be_taken_away_is_an_error() {
+    let scratch = Scratch::new("forget-fails");
+    let file = path(&scratch.0, "main").unwrap();
+    write(&file, b"first").unwrap();
+    // A folder in its place, with something in it, cannot be removed as a file.
+    fs::create_dir(sibling(&file, "bak")).unwrap();
+    assert!(forget_previous(&file).is_err());
+}

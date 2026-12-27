@@ -76,7 +76,7 @@ impl State {
         let done = next
             .set_slot(SlotKind::Login, login.password.as_bytes(), self.params)
             .map_err(Error::from)
-            .and_then(|()| self.save(next));
+            .and_then(|()| self.save_slots(next));
         if let Err(error) = done {
             eprintln!("sysdeck-keyringd: the login slot was not rewritten: {error:?}");
         }
@@ -87,14 +87,14 @@ impl State {
         let params = self.params;
         let mut next = self.editable(now)?;
         next.set_slot(SlotKind::Login, password, params)?;
-        self.save(next)
+        self.save_slots(next)
     }
 
     /// Makes the vault stop opening with the password of the login. The last slot cannot go.
     pub fn remove_login_slot(&mut self, now: Instant) -> Result<(), Error> {
         let mut next = self.editable(now)?;
         next.remove_slot(SlotKind::Login)?;
-        self.save(next)
+        self.save_slots(next)
     }
 }
 

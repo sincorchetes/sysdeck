@@ -280,7 +280,19 @@ impl State {
     }
 }
 
+impl State {
+    /// Saves a change of the ways in (a password that is new, or one that no longer opens), and
+    /// then takes away the file from before the change: it still opens with the password that
+    /// was just changed or taken away, which is what the change was for.
+    fn save_slots(&mut self, next: Vault) -> Result<(), Error> {
+        self.save(next)?;
+        Ok(store::forget_previous(&self.file)?)
+    }
+}
+
 #[cfg(test)]
 mod changed_tests;
+#[cfg(test)]
+mod previous_tests;
 #[cfg(test)]
 mod tests;
