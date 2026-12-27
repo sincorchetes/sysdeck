@@ -53,10 +53,18 @@ fn owner() -> Result<Owner, Box<dyn Error>> {
     // as well choose which locker runs.
     let service = env::var("SYSDECK_LOCK_PAM_SERVICE").unwrap_or_else(|_| SERVICE.into());
     let service = Service::new(&service).map_err(|_| "that is not a name of a PAM service")?;
-    // Without its file PAM would refuse every password, and nobody could unlock.
+    // Without its file PAM would refuse every password: a box that asks for one would be a lie.
+    // The locker ends, and the compositor, which locked before it started this, keeps the
+    // screen locked: the machine is not installed as it should be, and that is told from
+    // another terminal, not by leaving the session open.
     if !has_file(&service, &["/etc/pam.d", "/usr/lib/pam.d"]) {
         let name = service.as_str();
-        return Err(format!("no PAM service named {name}: the screen is not locked").into());
+        return Err(format!(
+            "no PAM service named {name}: no password can be checked, so there is no box to \
+             unlock with. The screen stays locked by sysdeck-wm until a locker that can check \
+             one starts (the key that locks starts it again)"
+        )
+        .into());
     }
     let user = nix::unistd::User::from_uid(nix::unistd::getuid())?.ok_or("you have no name")?;
     let user = UserName::new(&user.name).map_err(|_| "your name is not one PAM takes")?;
