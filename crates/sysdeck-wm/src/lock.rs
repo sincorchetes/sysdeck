@@ -1,6 +1,8 @@
 //! The lock of the screen (`ext-session-lock`). While locked only the surface of the locker is
 //! drawn and given input, and only the locker can unlock: if it dies the screen stays locked
-//! until a new one takes over. The protocol is offered to the program we start for it and to
+//! until a new one takes over. The compositor locks by itself as soon as it is asked to, before
+//! the locker is there: the locker draws the box and asks for the password, it is not what
+//! keeps the session closed. The protocol is offered to the program we start for it and to
 //! nobody else.
 
 use std::env;
@@ -28,6 +30,8 @@ const LOCKER: &str = "sysdeck-lock";
 pub struct Lock {
     protocol: SessionLockManagerState,
     locked: bool,
+    /// Locked, and not every screen has shown a frame without the windows yet.
+    covering: bool,
     /// Who is told the screen is locked, once a frame without the windows has been drawn.
     waiting: Option<SessionLocker>,
     /// One for each screen the locker covered.
@@ -45,6 +49,7 @@ impl Lock {
         Self {
             protocol: SessionLockManagerState::new::<State, _>(display, is_locker),
             locked: false,
+            covering: false,
             waiting: None,
             surfaces: Vec::new(),
             seen: Vec::new(),
@@ -83,17 +88,28 @@ impl Lock {
         self.surfaces.retain(|(of, _)| *of != screen);
     }
 
-    /// A locked frame is on a screen. The locker is told when every screen has one.
+    /// Whether every screen has shown a frame without the windows since the screen was locked.
+    #[cfg(test)]
+    pub(crate) fn is_covered(&self) -> bool {
+        self.locked && !self.covering
+    }
+
+    /// A locked frame is on a screen. When every screen has one, logind is told that the
+    /// session is locked, and so is the locker if one asked: with or without a locker, nothing
+    /// of the windows is on a screen from then on.
     fn shown(&mut self, screen: OutputId, screens: &[OutputId]) {
-        if self.waiting.is_none() {
+        if !self.covering {
             return;
         }
-        self.seen.push(screen);
-        if screens.iter().all(|screen| self.seen.contains(screen))
-            && let Some(waiting) = self.waiting.take()
-        {
+        if !self.seen.contains(&screen) {
+            self.seen.push(screen);
+        }
+        if screens.iter().all(|screen| self.seen.contains(screen)) {
             self.seen.clear();
-            waiting.lock();
+            self.covering = false;
+            if let Some(waiting) = self.waiting.take() {
+                waiting.lock();
+            }
             self.hint.set(true);
         }
     }
@@ -113,15 +129,25 @@ fn is_locker(client: &Client) -> bool {
 }
 
 impl State {
-    /// Starts the locker, unless one of ours is already there.
+    /// Locks the screen and starts the locker, unless one of ours is already there.
     pub fn lock_screen(&mut self) {
+        let program = env::var_os("SYSDECK_WM_LOCKER").unwrap_or_else(|| OsString::from(LOCKER));
+        self.lock_with(&program);
+    }
+
+    /// The screen and the input are taken **first**, by the compositor itself, and then the
+    /// locker is started: a locker that is not installed, cannot be started or ends without
+    /// locking leaves a black screen that takes no input, never an open session. Only a locker
+    /// unlocks, so the way out of that screen is the key that locks, which starts it again.
+    pub(crate) fn lock_with(&mut self, program: &OsString) {
         if self.lock.has_locker() {
             return;
         }
-        let program = env::var_os("SYSDECK_WM_LOCKER").unwrap_or_else(|| OsString::from(LOCKER));
-        if let Err(error) = self.start_locker(&program) {
+        self.lock_now();
+        if let Err(error) = self.start_locker(program) {
             eprintln!(
-                "sysdeck-wm: could not start {}: {error}",
+                "sysdeck-wm: could not start {}: {error}: the screen stays locked, with nothing \
+                 to unlock it until a locker starts",
                 program.to_string_lossy()
             );
         }
@@ -149,6 +175,7 @@ impl State {
             pointer.frame(self);
         }
         self.lock.locked = true;
+        self.lock.covering = true;
         self.focus_lock_surface();
         self.needs_redraw = true;
     }
@@ -204,6 +231,7 @@ impl SessionLockHandler for State {
 
     fn unlock(&mut self) {
         self.lock.locked = false;
+        self.lock.covering = false;
         self.lock.waiting = None;
         self.lock.surfaces.clear();
         self.lock.hint.set(false);
