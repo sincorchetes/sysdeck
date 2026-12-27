@@ -30,8 +30,17 @@ BuildRequires:  glibc-devel
 BuildRequires:  systemd-rpm-macros
 # The login manager links PAM.
 BuildRequires:  pam-devel
+# The policy of SELinux of the services, which is compiled here (packaging/selinux).
+BuildRequires:  selinux-policy-devel
+
+# Where the policy goes: `targeted`, the one of RHEL and Fedora.
+%global selinuxtype targeted
+%global selinuxmodule sysdeck
 
 Requires:       dbus
+# Where there is a policy of SELinux, its rules for the services come with the package: without
+# them the services run in the domain of systemd and not in one of their own.
+Requires:       (%{name}-selinux = %{version}-%{release} if selinux-policy-%{selinuxtype})
 Requires:       polkit
 Requires:       systemd
 Requires(post): systemd
@@ -43,6 +52,19 @@ sysdeck is a dashboard for the terminal: network, audio, power, services, journa
 firewall and more, without a command to remember. What needs a privilege is done by small system
 services, each with a user of its own and only the capability it needs, started on demand by D-Bus
 and asking polkit before they do anything.
+
+%package selinux
+Summary:        The SELinux policy of the system services of sysdeck
+BuildArch:      noarch
+Requires:       %{name} = %{version}-%{release}
+Requires:       selinux-policy-%{selinuxtype}
+Requires(post): selinux-policy-%{selinuxtype}
+%{?selinux_requires}
+
+%description selinux
+A domain of its own for each system service of sysdeck (sysdeck_groupd_t, sysdeck_sysctld_t and so
+on), so that each can write only the files that its unit opens for writing. Installed with sysdeck
+where the machine has the policy 'targeted'.
 
 %package window
 Summary:        sysdeck in a window of its own, with its menu entries
@@ -103,7 +125,13 @@ cargo build --release --offline --locked -j%{_smp_build_ncpus} \
     -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-zfs-run -p sysdeck-backup-btrfs-run \
     -p sysdeck-backup-guest-run -p sysdeck-backup-capture -p sysdeck-backup-custody -p sysdeck-backup-schedule
 
+# The policy of SELinux of the services, from its three files.
+make -C packaging/selinux -f %{_datadir}/selinux/devel/Makefile %{selinuxmodule}.pp
+bzip2 -9 -f packaging/selinux/%{selinuxmodule}.pp
+
 %install
+install -D -m 0644 packaging/selinux/%{selinuxmodule}.pp.bz2 \
+    %{buildroot}%{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule}.pp.bz2
 %make_install -C packaging install-window install-login \
     LOGINDIR=%{_libexecdir}/sysdeck-login SYSCONFDIR=%{_sysconfdir} \
     PREFIX=%{_prefix} BINDIR=%{_bindir} LIBEXECDIR=%{_libexecdir}/%{name} \
@@ -126,6 +154,19 @@ systemctl reload dbus.service >/dev/null 2>&1 || :
 # A package that brings or replaces a repository file or /etc/group gives it the group again.
 %transfiletriggerin -- /etc/yum.repos.d /etc/group
 systemd-tmpfiles --create %{_tmpfilesdir}/%{name}.conf >/dev/null 2>&1 || :
+
+%pre selinux
+%selinux_relabel_pre -s %{selinuxtype}
+
+%post selinux
+%selinux_modules_install -s %{selinuxtype} %{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule}.pp.bz2
+%selinux_relabel_post -s %{selinuxtype}
+
+%postun selinux
+if [ $1 -eq 0 ]; then
+    %selinux_modules_uninstall -s %{selinuxtype} %{selinuxmodule}
+    %selinux_relabel_post -s %{selinuxtype}
+fi
 
 %postun
 # Removed for good: the folders of repositories and the group files go back to what they were.
@@ -188,6 +229,11 @@ fi
 %{_datadir}/polkit-1/actions/org.sysdeck.policy
 %{_datadir}/polkit-1/rules.d/60-sysdeck.rules
 %{_datadir}/fonts/sysdeck-icons
+
+%files selinux
+%license LICENSE THIRD-PARTY
+%{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule}.pp.*
+%ghost %verify(not md5 size mode mtime) %{_sharedstatedir}/selinux/%{selinuxtype}/active/modules/200/%{selinuxmodule}
 
 %files window
 %license LICENSE THIRD-PARTY

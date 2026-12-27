@@ -1,0 +1,49 @@
+## <summary>sysdeck: the system services, one domain each.</summary>
+
+########################################
+## <summary>
+##	The domain of a service of sysdeck that owns a name on the system bus and that systemd
+##	starts when the name is asked for (`Type=dbus`).
+## </summary>
+## <desc>
+##	<p>
+##	Makes `sysdeck_NAME_t` and its program, `sysdeck_NAME_exec_t`, and gives the domain what every
+##	service of sysdeck does and nothing more: to be started by systemd, to talk on the system bus,
+##	to ask polkit, to write to the journal and to read its own configuration and the names of
+##	users. What each one needs besides that is in `sysdeck.te`, next to its type.
+##	</p>
+## </desc>
+## <param name="name">
+##	<summary>
+##	The name of the service, without `sysdeck-`: its domain is `sysdeck_NAME_t`.
+##	</summary>
+## </param>
+#
+template(`sysdeck_daemon_template',`
+	gen_require(`
+		type init_t;
+	')
+
+	type sysdeck_$1_t;
+	type sysdeck_$1_exec_t;
+	init_daemon_domain(sysdeck_$1_t, sysdeck_$1_exec_t)
+
+	# The units say NoNewPrivileges=true: to change domain with that on, systemd has to be
+	# allowed to. Without it the program starts all the same, but in init_t.
+	allow init_t sysdeck_$1_t:process2 nnp_transition;
+
+	allow sysdeck_$1_t self:fifo_file rw_fifo_file_perms;
+	allow sysdeck_$1_t self:unix_stream_socket create_stream_socket_perms;
+	allow sysdeck_$1_t self:unix_dgram_socket create_socket_perms;
+
+	dbus_system_bus_client(sysdeck_$1_t)
+	dbus_connect_system_bus(sysdeck_$1_t)
+	optional_policy(`
+		policykit_dbus_chat(sysdeck_$1_t)
+	')
+
+	logging_send_syslog_msg(sysdeck_$1_t)
+	miscfiles_read_localization(sysdeck_$1_t)
+	files_read_etc_files(sysdeck_$1_t)
+	auth_use_nsswitch(sysdeck_$1_t)
+')

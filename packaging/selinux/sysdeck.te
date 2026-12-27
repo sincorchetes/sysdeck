@@ -1,0 +1,123 @@
+policy_module(sysdeck, 0.1.0)
+
+require {
+	type init_t;
+	type passwd_file_t;
+	type shadow_t;
+	type system_conf_t;
+	type cert_t;
+	type systemd_sysctl_t;
+	type systemd_logind_t;
+	type systemd_conf_t;
+}
+
+########################################
+#
+# The services that write to the system. Each has a domain of its own (`sysdeck_daemon_template`),
+# no more than the files that its unit opens for writing, and nothing of the others. The unit
+# says what it may do (capabilities, paths, network); this is the second wall, from the kernel's
+# side, if the first one has a hole.
+#
+
+sysdeck_daemon_template(groupd)
+sysdeck_daemon_template(sysctld)
+sysdeck_daemon_template(logindd)
+sysdeck_daemon_template(repod)
+sysdeck_daemon_template(netd)
+sysdeck_daemon_template(powerd)
+sysdeck_daemon_template(fand)
+sysdeck_daemon_template(gpud)
+
+# The files of the services that nothing else uses.
+type sysdeck_sysctl_conf_t;
+files_config_file(sysdeck_sysctl_conf_t)
+type sysdeck_logind_conf_t;
+files_config_file(sysdeck_logind_conf_t)
+type sysdeck_netplan_t;
+files_config_file(sysdeck_netplan_t)
+type sysdeck_groupd_state_t;
+files_type(sysdeck_groupd_state_t)
+type sysdeck_repod_state_t;
+files_type(sysdeck_repod_state_t)
+type sysdeck_netd_state_t;
+files_type(sysdeck_netd_state_t)
+type sysdeck_fand_run_t;
+files_type(sysdeck_fand_run_t)
+
+########################################
+#
+# sysdeck-groupd: /etc/group and /etc/gshadow, in place, and its folder of copies.
+#
+
+allow sysdeck_groupd_t passwd_file_t:file { getattr open read write lock ioctl };
+allow sysdeck_groupd_t shadow_t:file { getattr open read write lock ioctl };
+manage_dirs_pattern(sysdeck_groupd_t, sysdeck_groupd_state_t, sysdeck_groupd_state_t)
+manage_files_pattern(sysdeck_groupd_t, sysdeck_groupd_state_t, sysdeck_groupd_state_t)
+files_search_var_lib(sysdeck_groupd_t)
+files_var_lib_filetrans(init_t, sysdeck_groupd_state_t, dir, "sysdeck-group")
+
+########################################
+#
+# sysdeck-sysctld and sysdeck-logindd: the one drop-in each, in place.
+#
+
+allow sysdeck_sysctld_t sysdeck_sysctl_conf_t:file { getattr open read write lock ioctl };
+files_search_etc(sysdeck_sysctld_t)
+
+allow sysdeck_logindd_t sysdeck_logind_conf_t:file { getattr open read write lock ioctl };
+files_search_etc(sysdeck_logindd_t)
+# The folder of the drop-in is logind's (`systemd_conf_t`): only to reach the file in it.
+allow sysdeck_logindd_t systemd_conf_t:dir search;
+
+# What reads what they write. With the drop-ins as `system_conf_t` and `systemd_conf_t` these
+# programs read them already; with a type of ours they have to be told.
+allow systemd_sysctl_t sysdeck_sysctl_conf_t:file read_file_perms;
+allow systemd_logind_t sysdeck_logind_conf_t:file read_file_perms;
+
+########################################
+#
+# sysdeck-repod: the repository files and the keys of the package manager.
+#
+
+manage_dirs_pattern(sysdeck_repod_t, sysdeck_repod_state_t, sysdeck_repod_state_t)
+manage_files_pattern(sysdeck_repod_t, sysdeck_repod_state_t, sysdeck_repod_state_t)
+files_search_var_lib(sysdeck_repod_t)
+files_var_lib_filetrans(init_t, sysdeck_repod_state_t, dir, "sysdeck-repo")
+# /etc/yum.repos.d is `system_conf_t` and /etc/pki/rpm-gpg is `cert_t`, which others read (dnf,
+# rpm): they cannot be given a type of ours. The directories are group-writable by this service
+# alone (tmpfiles), which is the other fence.
+rw_dirs_pattern(sysdeck_repod_t, system_conf_t, system_conf_t)
+manage_files_pattern(sysdeck_repod_t, system_conf_t, system_conf_t)
+rw_dirs_pattern(sysdeck_repod_t, cert_t, cert_t)
+manage_files_pattern(sysdeck_repod_t, cert_t, cert_t)
+files_search_etc(sysdeck_repod_t)
+
+########################################
+#
+# sysdeck-netd: the files of netplan, and its folder of copies.
+#
+
+manage_dirs_pattern(sysdeck_netd_t, sysdeck_netplan_t, sysdeck_netplan_t)
+manage_files_pattern(sysdeck_netd_t, sysdeck_netplan_t, sysdeck_netplan_t)
+manage_dirs_pattern(sysdeck_netd_t, sysdeck_netd_state_t, sysdeck_netd_state_t)
+manage_files_pattern(sysdeck_netd_t, sysdeck_netd_state_t, sysdeck_netd_state_t)
+files_search_etc(sysdeck_netd_t)
+files_search_var_lib(sysdeck_netd_t)
+files_var_lib_filetrans(init_t, sysdeck_netd_state_t, dir, "sysdeck-net")
+
+########################################
+#
+# sysdeck-powerd, sysdeck-fand and sysdeck-gpud: files of sysfs that udev gave to their users.
+# The kernel labels all of sysfs `sysfs_t`, so this cannot be narrower than that; the permissions
+# udev sets on each file (`70-sysdeck.rules`) are the fence.
+#
+
+dev_rw_sysfs(sysdeck_powerd_t)
+dev_rw_sysfs(sysdeck_fand_t)
+dev_rw_sysfs(sysdeck_gpud_t)
+manage_dirs_pattern(sysdeck_fand_t, sysdeck_fand_run_t, sysdeck_fand_run_t)
+manage_files_pattern(sysdeck_fand_t, sysdeck_fand_run_t, sysdeck_fand_run_t)
+files_pid_filetrans(init_t, sysdeck_fand_run_t, dir, "sysdeck-fan")
+# The unit says RuntimeDirectory=: systemd makes the folder and takes it away when the service stops.
+manage_dirs_pattern(init_t, sysdeck_fand_run_t, sysdeck_fand_run_t)
+manage_files_pattern(init_t, sysdeck_fand_run_t, sysdeck_fand_run_t)
