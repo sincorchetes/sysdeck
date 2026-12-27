@@ -19,7 +19,7 @@ mod temp;
 
 pub use locale::{assert_same_keys, locale_keys};
 pub use packagekit::RealPackageKit;
-pub use polkit::{Asked, FakePolkit, serve_polkit};
+pub use polkit::{Asked, FakePolkit, message_keys, serve_polkit, serve_polkit_with_details};
 pub use temp::TempDir;
 
 const CAP_NET_ADMIN: u32 = 12;

@@ -5,9 +5,11 @@
 //! The agent that asks the user for a password is `sysdeck-auth`, in the TUI.
 
 mod authorizer;
+mod details;
 mod polkit;
 #[cfg(feature = "testing")]
 pub mod testing;
 
-pub use authorizer::{AuthError, Authorizer, require};
+pub use authorizer::{AuthError, Authorizer, require, require_for};
+pub use details::Details;
 pub use polkit::PolkitAuthorizer;

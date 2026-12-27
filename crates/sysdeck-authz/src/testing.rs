@@ -4,7 +4,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use crate::{AuthError, Authorizer};
+use crate::{AuthError, Authorizer, Details};
 
 /// An authorizer that lets everyone do everything.
 pub struct AllowAll;
@@ -22,6 +22,8 @@ pub type Question = (String, String, bool);
 pub struct Scripted {
     pub answer: Result<(), AuthError>,
     pub asked: Arc<Mutex<Vec<Question>>>,
+    /// What each question was about, in the order they were asked.
+    pub told: Arc<Mutex<Vec<Details>>>,
 }
 
 impl Scripted {
@@ -29,6 +31,7 @@ impl Scripted {
         Self {
             answer,
             asked: Arc::default(),
+            told: Arc::default(),
         }
     }
 }
@@ -40,5 +43,16 @@ impl Authorizer for Scripted {
             .unwrap()
             .push((caller.into(), action.into(), interactive));
         self.answer.clone()
+    }
+
+    async fn check_for(
+        &self,
+        caller: &str,
+        action: &str,
+        details: &Details,
+        interactive: bool,
+    ) -> Result<(), AuthError> {
+        self.told.lock().unwrap().push(details.clone());
+        self.check(caller, action, interactive).await
     }
 }
