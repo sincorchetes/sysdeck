@@ -15,6 +15,13 @@ use crate::Host;
 
 const GREETER_UNIT: &str = "sysdeck-greeter.service";
 
+/// `systemctl`, by its full path: it is run as root, so it is never looked for in a `PATH`.
+/// Where it is not in `/usr/bin` (NixOS), the build says where, as it does for the worker.
+pub const SYSTEMCTL: &str = match option_env!("SYSDECK_SYSTEMCTL") {
+    Some(path) => path,
+    None => "/usr/bin/systemctl",
+};
+
 pub struct SystemHost {
     pub worker: PathBuf,
     pub systemctl: PathBuf,
@@ -30,10 +37,19 @@ pub struct SystemHost {
 }
 
 impl SystemHost {
+    /// `systemctl`, by the path it was given and with nothing of the environment of this
+    /// process: it is run as root.
+    fn systemctl(&self) -> Command {
+        let mut systemctl = Command::new(&self.systemctl);
+        systemctl.env_clear();
+        systemctl
+    }
+
     /// Asks systemd for a start without waiting for it to be up: the greeter connects here, so
     /// waiting would be waiting for ourselves.
     fn start(&self, unit: &str) -> io::Result<()> {
-        let status = Command::new(&self.systemctl)
+        let status = self
+            .systemctl()
             .args(["--no-block", "start", unit])
             .status()?;
         if status.success() {
@@ -52,7 +68,7 @@ impl Host for SystemHost {
     fn greeter_running(&mut self) -> bool {
         // A `systemctl` that cannot be run says nothing: taken as running, so that a broken
         // machine is not given a console over a greeter that works.
-        Command::new(&self.systemctl)
+        self.systemctl()
             .args(["--quiet", "is-active", GREETER_UNIT])
             .status()
             .map_or(true, |status| status.success())

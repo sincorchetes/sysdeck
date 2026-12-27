@@ -2,6 +2,7 @@ use std::{
     fs,
     io::Read,
     os::unix::fs::PermissionsExt,
+    path::Path,
     sync::atomic::{AtomicUsize, Ordering},
     time::Instant,
 };
@@ -115,6 +116,19 @@ fn the_greeter_is_running_if_systemd_says_so_or_cannot_be_asked() {
     let mut lost = active.host();
     lost.systemctl = active.0.join("missing");
     assert!(lost.greeter_running());
+}
+
+#[test]
+fn systemctl_is_run_by_its_full_path_and_with_no_environment_of_ours() {
+    assert!(Path::new(SYSTEMCTL).is_absolute());
+    // `HOME` is set for every test; the fake says whether it was given it.
+    assert!(std::env::var_os("HOME").is_some());
+    let started = Fakes::new("printf '%s' \"${HOME-unset}\" > got");
+    started.host().start_greeter().unwrap();
+    assert_eq!(fs::read_to_string(started.0.join("got")).unwrap(), "unset");
+    let asked = Fakes::new("printf '%s' \"${HOME-unset}\" > got");
+    assert!(asked.host().greeter_running());
+    assert_eq!(fs::read_to_string(asked.0.join("got")).unwrap(), "unset");
 }
 
 #[test]

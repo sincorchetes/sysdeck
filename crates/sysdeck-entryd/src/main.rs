@@ -12,7 +12,7 @@ use std::{
 };
 
 use nix::unistd::User;
-use sysdeck_entryd::{Host, Limit, SystemHost, Watch, arrives, bind, handle};
+use sysdeck_entryd::{Host, Limit, SYSTEMCTL, SystemHost, Watch, arrives, bind, handle};
 
 const SOCKET: &str = "/run/sysdeck/entry.sock";
 const SEAT_LOCK: &str = "/run/sysdeck/seat0.lock";
@@ -46,7 +46,7 @@ fn run(vt: u32) -> Result<(), Box<dyn Error>> {
     let listener = bind(Path::new(SOCKET), greeter)?;
     let mut host = SystemHost {
         worker: std::env::current_exe()?.with_file_name(WORKER),
-        systemctl: "systemctl".into(),
+        systemctl: SYSTEMCTL.into(),
         seat: "seat0".into(),
         vt,
         lang: std::env::var_os("LANG").unwrap_or_default(),
