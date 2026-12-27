@@ -13,7 +13,7 @@ use std::{
 use sysdeck_audit::Journal;
 use sysdeck_authz::{
     AuthError, PolkitAuthorizer,
-    testing::{AllowAll, Scripted},
+    testing::{AllowAll, Scripted, assert_told},
 };
 use sysdeck_core::{
     daemon::send_signal,
@@ -147,13 +147,12 @@ async fn the_caller_the_action_and_the_interactive_flag_reach_the_authorizer() {
 
     // The question says which signal and which process, and those are the words that the
     // message of the action has: polkit shows a `$(key)` it is not given as it is written.
-    let told = told.lock().unwrap();
-    let said: Vec<(&str, &str)> = told[0].pairs().collect();
-    assert_eq!(said, [("signal", "SIGTERM"), ("pid", "31337")]);
-    let policy = include_str!("../../../data/polkit/org.sysdeck.policy");
-    assert_eq!(
-        sysdeck_testutil::message_keys(policy, ACTION_PROCESSES_SIGNAL),
-        ["pid", "signal"]
+    assert_told(
+        &told,
+        0,
+        &[("signal", "SIGTERM"), ("pid", "31337")],
+        include_str!("../../../data/polkit/org.sysdeck.policy"),
+        ACTION_PROCESSES_SIGNAL,
     );
 
     let caller = rig.client.unique_name().unwrap().to_string();

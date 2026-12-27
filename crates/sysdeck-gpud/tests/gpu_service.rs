@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use common::{Lines, fdo_error, kind, serve};
 use sysdeck_authz::{
     AuthError,
-    testing::{AllowAll, Scripted},
+    testing::{AllowAll, Scripted, assert_told},
 };
 use sysdeck_core::{
     daemon::{reset_gpu_power_cap, set_gpu_power_cap},
@@ -81,10 +81,18 @@ impl Rig {
 async fn an_authorized_request_limits_the_card_and_is_written_to_the_journal() {
     let authorizer = Scripted::new(Ok(()));
     let asked = authorizer.asked.clone();
+    let told = authorizer.told.clone();
     let rig = Rig::start(authorizer, Some(220)).await;
     set_gpu_power_cap(&rig.client, CARD, 150, false)
         .await
         .unwrap();
+    assert_told(
+        &told,
+        0,
+        &[("card", CARD), ("watts", "150")],
+        include_str!("../../../data/polkit/org.sysdeck.policy"),
+        ACTION_GPU_POWER_CAP,
+    );
     assert_eq!(*rig.writes.lock().unwrap(), [(CARD.to_owned(), 150)]);
     assert!(format!("{:?}", asked.lock().unwrap()).contains(ACTION_GPU_POWER_CAP));
     assert!(rig.lines.lock().unwrap()[0].contains("card 0000:03:00.0 limited to 150 W"));

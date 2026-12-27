@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use common::{Lines, fdo_error, kind, own_uid, serve};
 use sysdeck_authz::{
     AuthError, PolkitAuthorizer,
-    testing::{AllowAll, Scripted},
+    testing::{AllowAll, Scripted, assert_told},
 };
 use sysdeck_core::{
     daemon::set_priority,
@@ -99,14 +99,13 @@ async fn the_caller_the_action_and_the_interactive_flag_reach_the_authorizer() {
 
     // The question says which process and which niceness, and those are the words that the
     // message of the action has: polkit shows a `$(key)` it is not given as it is written.
-    let told = told.lock().unwrap();
-    let said: Vec<(&str, &str)> = told[0].pairs().collect();
     let nice = Nice::ALL[4].value().to_string();
-    assert_eq!(said, [("pid", "31337"), ("nice", nice.as_str())]);
-    let policy = include_str!("../../../data/polkit/org.sysdeck.policy");
-    assert_eq!(
-        sysdeck_testutil::message_keys(policy, ACTION_PROCESSES_SET_PRIORITY),
-        ["nice", "pid"]
+    assert_told(
+        &told,
+        0,
+        &[("pid", "31337"), ("nice", nice.as_str())],
+        include_str!("../../../data/polkit/org.sysdeck.policy"),
+        ACTION_PROCESSES_SET_PRIORITY,
     );
 
     let caller = rig.client.unique_name().unwrap().to_string();

@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use common::{Lines, fdo_error, kind, serve};
 use sysdeck_authz::{
     AuthError,
-    testing::{AllowAll, Scripted},
+    testing::{AllowAll, Scripted, assert_told},
 };
 use sysdeck_core::{
     battery_charge::Mode,
@@ -79,10 +79,18 @@ impl Rig {
 async fn a_mode_is_set_by_its_name_after_polkit_and_is_written_to_the_journal() {
     let authorizer = Scripted::new(Ok(()));
     let asked = authorizer.asked.clone();
+    let told = authorizer.told.clone();
     let rig = Rig::start(authorizer, Ok(2)).await;
     set_charge_mode(&rig.client, Mode::Limit80, false)
         .await
         .unwrap();
+    assert_told(
+        &told,
+        0,
+        &[("mode", Mode::Limit80.key())],
+        include_str!("../../../data/polkit/org.sysdeck.policy"),
+        ACTION_POWER_CHARGE,
+    );
     assert_eq!(*rig.modes.lock().unwrap(), [Mode::Limit80]);
     let asked = asked.lock().unwrap().clone();
     assert!(

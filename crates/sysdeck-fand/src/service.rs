@@ -3,7 +3,7 @@
 use std::{sync::Arc, time::Instant};
 
 use sysdeck_audit::{Journal, note_request};
-use sysdeck_authz::{Authorizer, require};
+use sysdeck_authz::{Authorizer, Details, require_for};
 use sysdeck_core::{
     fan::{self, is_fan_id},
     wire::ACTION_FANS_CONTROL,
@@ -91,7 +91,15 @@ impl<H: Hardware, A: Authorizer, J> FanService<H, A, J> {
             .ok()
             .filter(|p| (fan::MIN_PERCENT..=100).contains(p))
             .ok_or_else(|| fdo::Error::InvalidArgs(fan::Refusal::OutOfRange.to_string()))?;
-        require(&self.authorizer, header, ACTION_FANS_CONTROL, interactive).await?;
+        let about = Details::none().with("fan", fan).with("percent", percent);
+        require_for(
+            &self.authorizer,
+            header,
+            ACTION_FANS_CONTROL,
+            &about,
+            interactive,
+        )
+        .await?;
         self.holds
             .hold(fan, percent, Instant::now())
             .map_err(to_dbus_error)
