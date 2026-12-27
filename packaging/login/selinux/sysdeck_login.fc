@@ -1,0 +1,6 @@
+/usr/libexec/sysdeck-login/sysdeck-entryd	--	gen_context(system_u:object_r:sysdeck_entryd_exec_t,s0)
+/usr/lib/sysdeck-login/sysdeck-entryd	--	gen_context(system_u:object_r:sysdeck_entryd_exec_t,s0)
+/usr/libexec/sysdeck-login/sysdeck-entry-worker	--	gen_context(system_u:object_r:sysdeck_entry_worker_exec_t,s0)
+/usr/lib/sysdeck-login/sysdeck-entry-worker	--	gen_context(system_u:object_r:sysdeck_entry_worker_exec_t,s0)
+/run/sysdeck(/.*)?	gen_context(system_u:object_r:sysdeck_entry_run_t,s0)
+/usr/lib/systemd/system/sysdeck-greeter\.service	--	gen_context(system_u:object_r:sysdeck_greeter_unit_t,s0)

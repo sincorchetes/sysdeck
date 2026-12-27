@@ -15,7 +15,7 @@ machine with no GPU):
 
 | System | Command |
 | --- | --- |
-| AlmaLinux 10 | `dnf install epel-release && dnf install cage git gcc pkgconf pam-devel mesa-vulkan-drivers libxkbcommon dejavu-sans-mono-fonts policycoreutils-python-utils` |
+| AlmaLinux 10 | `dnf install epel-release && dnf install cage git gcc pkgconf pam-devel mesa-vulkan-drivers libxkbcommon dejavu-sans-mono-fonts policycoreutils selinux-policy-devel make` |
 | Debian / Ubuntu | `apt install cage sway gcc pkg-config libpam0g-dev mesa-vulkan-drivers libxkbcommon0 apparmor-utils` |
 | Arch | `pacman -S cage sway gcc pkgconf pam vulkan-swrast libxkbcommon` |
 
@@ -130,7 +130,7 @@ Tick each on each system; for anything that fails, send `sudo bash packaging/log
 
 ## What is a draft
 
-- **SELinux:** `sysdeck-entryd` is labelled `xdm_exec_t`, the domain the distribution already has
-  for display managers. `selinux/sysdeck_login.cil` adds what that domain lacks: starting and
-  stopping the unit of the login screen, which has a type of its own, and starting the console.
+- **SELinux:** the module `selinux/sysdeck_login.*` gives the supervisor and the worker a domain
+  each (`docs/design/mac-policies.md`). The login screen itself (`cage`) has none yet, and only
+  users of the `unconfined_u` kind were tried.
 - **AppArmor:** the profile is in complain mode and blocks nothing.
