@@ -1,0 +1,30 @@
+# How `cargo nextest` runs the tests (devenv: `t-unit`, `t-int`; the pipeline: `--profile ci`).
+
+[profile.ci]
+# Every failure is shown, not only the first.
+fail-fast = false
+# A test that does not end is a failure, not a pipeline that waits for hours.
+slow-timeout = { period = "60s", terminate-after = 5 }
+
+# Four tests fail now and then when the machine is busy, and pass alone (seen 2026-12-27 in a
+# run of the whole workspace; docs/design/security-audit.md, H6). They are tried again here, by
+# name, so that a busy runner does not turn the pipeline red: nextest says "FLAKY" for a test
+# that passed on a retry, so it is still seen. Why each one does it is NOT known yet, and this
+# list is where they wait for it: a test leaves it when its cause is fixed, and no test is added
+# to it without one being looked for first.
+[[profile.ci.overrides]]
+filter = 'package(sysdeck-core) & test(zfs::secret)'
+retries = 2
+
+[[profile.ci.overrides]]
+filter = 'package(sysdeck-users) & test(a_refusal_is_told_in_the_words_of_the_service)'
+retries = 2
+
+[[profile.ci.overrides]]
+filter = 'package(sysdeck-wayland) & test(what_the_compositor_makes_beyond_the_limits_is_destroyed_and_never_told)'
+retries = 2
+
+# Seen 2026-12-28: alone it passed 8 of 8, with the rest of its binary it failed 1 of 3.
+[[profile.ci.overrides]]
+filter = 'package(sysdeck-record) & test(an_encoder_that_ends_well_is_a_file_that_is_there)'
+retries = 2
