@@ -12,6 +12,7 @@ sysdeck-core.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 zbus.workspace = true
 zeroize = "1"
+sysdeck-backup-proc.workspace = true
 
 [dev-dependencies]
 sysdeck-authz = { workspace = true, features = ["testing"] }
