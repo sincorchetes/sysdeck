@@ -139,7 +139,7 @@
        that does it. -->
   <action id="org.sysdeck.repositories.manage">
     <description>Add, change or remove a package repository</description>
-    <message>Authentication is required to change the package repositories</message>
+    <message>Authentication is required to change the package repositories: $(change)</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -153,7 +153,7 @@
        time (never kept). The owner is the service that does it. -->
   <action id="org.sysdeck.groups.manage">
     <description>Create or delete a group, or change who is in it</description>
-    <message>Authentication is required to change groups and their members</message>
+    <message>Authentication is required to change groups and their members: $(change)</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -177,7 +177,7 @@
 
   <action id="org.sysdeck.ufw.manage">
     <description>Add or delete a rule of ufw</description>
-    <message>Authentication is required to change the firewall rules</message>
+    <message>Authentication is required to change the firewall rules: $(change)</message>
     <defaults>
       <allow_any>auth_admin_keep</allow_any>
       <allow_inactive>auth_admin_keep</allow_inactive>

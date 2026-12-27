@@ -3,7 +3,7 @@
 use std::io;
 
 use sysdeck_audit::{Journal, note_request};
-use sysdeck_authz::{Authorizer, require};
+use sysdeck_authz::{Authorizer, Details, require_for};
 use sysdeck_core::{
     group_file::{Edit, Refusal},
     wire::ACTION_GROUPS,
@@ -129,14 +129,23 @@ impl<A: Authorizer, J: Journal> GroupService<A, J> {
         header: &Header<'_>,
         connection: &Connection,
     ) -> fdo::Result<()> {
-        let result = self.decide(&edit, interactive, header).await;
+        let result = self.decide(&edit, what, interactive, header).await;
         note_request(&self.journal, connection, header, what, 0, &result).await;
         result
     }
 
-    async fn decide(&self, edit: &Edit, interactive: bool, header: &Header<'_>) -> fdo::Result<()> {
+    /// Polkit is told which change it is with the line that goes to the journal: by then the
+    /// names in it have passed the rules.
+    async fn decide(
+        &self,
+        edit: &Edit,
+        what: &str,
+        interactive: bool,
+        header: &Header<'_>,
+    ) -> fdo::Result<()> {
         self.disk.check(edit).map_err(failed)?;
-        require(&self.authorizer, header, ACTION_GROUPS, interactive).await?;
+        let about = Details::none().with("change", what);
+        require_for(&self.authorizer, header, ACTION_GROUPS, &about, interactive).await?;
         self.disk.apply(edit).map_err(failed)
     }
 }
