@@ -3,6 +3,7 @@
 //! This is the documented exception in `AGENTS.md`: read-only, no spawned process,
 //! behind [`ProcessSource`] so it can be replaced.
 
+mod bounded;
 pub mod parse;
 mod reader;
 mod sampler;
