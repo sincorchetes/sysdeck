@@ -1,0 +1,21 @@
+# sysdeck-selinuxd: the mode of SELinux and its booleans, written in selinuxfs. It has only
+# CAP_MAC_ADMIN; the group of the files it writes is given by tmpfiles (`tmpfiles.conf`).
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-selinuxd @LIBEXEC@/sysdeck-selinuxd {
+  include <abstractions/sysdeck-service>
+
+  @LIBEXEC@/sysdeck-selinuxd mr,
+
+  capability mac_admin,
+
+  /sys/fs/selinux/enforce rw,
+  /sys/fs/selinux/booleans/ r,
+  /sys/fs/selinux/booleans/* rw,
+  /sys/fs/selinux/commit_pending_bools w,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-selinuxd>
+}

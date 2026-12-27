@@ -4,6 +4,10 @@ Description=sysdeck service that switches SELinux between enforcing and permissi
 [Service]
 Type=dbus
 BusName=org.sysdeck.Selinux1
+# selinuxfs makes its files again each time the policy is loaded, and with them their owner:
+# before each start (`+` = as root, outside the sandbox below) the group of the files it writes is
+# given back to the service (see `tmpfiles.conf` and `docs/design/mac-policies.md`).
+ExecStartPre=+/usr/bin/systemd-tmpfiles --create --prefix=/sys/fs/selinux
 ExecStart=@LIBEXECDIR@/sysdeck-selinuxd
 Restart=on-failure
 User=sysdeck-selinux

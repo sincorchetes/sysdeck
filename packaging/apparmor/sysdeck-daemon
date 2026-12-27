@@ -1,0 +1,23 @@
+# sysdeckd: the processes of the machine, read from /proc, and the rules of the firewall, read over
+# netlink. It writes nothing.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-daemon @LIBEXEC@/sysdeckd {
+  include <abstractions/sysdeck-service>
+
+  @LIBEXEC@/sysdeckd mr,
+
+  capability net_admin,
+  network netlink raw,
+
+  # What it reads of the other processes, and of the machine.
+  ptrace read,
+  @{PROC}/ r,
+  @{PROC}/** r,
+  /sys/devices/system/cpu/** r,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-daemon>
+}

@@ -121,3 +121,43 @@ files_pid_filetrans(init_t, sysdeck_fand_run_t, dir, "sysdeck-fan")
 # The unit says RuntimeDirectory=: systemd makes the folder and takes it away when the service stops.
 manage_dirs_pattern(init_t, sysdeck_fand_run_t, sysdeck_fand_run_t)
 manage_files_pattern(init_t, sysdeck_fand_run_t, sysdeck_fand_run_t)
+
+########################################
+#
+# The services that read or act on the whole machine, with a capability and nothing to write:
+# sysdeckd (the processes and the rules of the firewall), signalsd, priorityd and selinuxd. Their
+# domain is as wide as what they do, on purpose, and no wider: the unit says which capability each
+# one has, and here it is said which others it may act on.
+#
+
+sysdeck_daemon_template(daemon)
+sysdeck_daemon_template(signalsd)
+sysdeck_daemon_template(priorityd)
+sysdeck_daemon_template(selinuxd)
+
+# sysdeckd: Processes1.List reads every process of the machine, Firewall1.ListRules asks nftables
+# over netlink (CAP_NET_ADMIN). It writes nothing.
+domain_read_all_domains_state(sysdeck_daemon_t)
+kernel_read_system_state(sysdeck_daemon_t)
+allow sysdeck_daemon_t self:capability net_admin;
+allow sysdeck_daemon_t self:netlink_netfilter_socket create_socket_perms;
+
+# sysdeck-signalsd: sends a signal to a process of another user, which it reads first (the number
+# and the start of the process, so that it is the one that was shown).
+domain_read_all_domains_state(sysdeck_signalsd_t)
+domain_signal_all_domains(sysdeck_signalsd_t)
+domain_signull_all_domains(sysdeck_signalsd_t)
+domain_sigstop_all_domains(sysdeck_signalsd_t)
+domain_kill_all_domains(sysdeck_signalsd_t)
+
+# sysdeck-priorityd: changes the niceness of a process of another user (CAP_SYS_NICE).
+domain_read_all_domains_state(sysdeck_priorityd_t)
+domain_getsched_all_domains(sysdeck_priorityd_t)
+domain_setpriority_all_domains(sysdeck_priorityd_t)
+allow sysdeck_priorityd_t self:capability sys_nice;
+
+# sysdeck-selinuxd: the mode and the booleans of SELinux, through selinuxfs (CAP_MAC_ADMIN).
+selinux_get_enforce_mode(sysdeck_selinuxd_t)
+selinux_set_enforce_mode(sysdeck_selinuxd_t)
+selinux_set_generic_booleans(sysdeck_selinuxd_t)
+allow sysdeck_selinuxd_t self:capability2 mac_admin;
