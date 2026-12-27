@@ -87,7 +87,7 @@ async fn rig_again(rig: &Rig, script: Script) -> Rig {
     serve(&server, agent).await.unwrap();
     server.request_name(NAME).await.unwrap();
     let client = Proxy::new(
-        &bus.connect().await,
+        &super::tests::networkmanager_on(&bus).await,
         NAME,
         PATH,
         "org.freedesktop.NetworkManager.SecretAgent",

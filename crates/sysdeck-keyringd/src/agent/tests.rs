@@ -60,7 +60,7 @@ pub(super) async fn rig(label: &str, made: bool, open: bool, script: Script) -> 
     serve(&server, agent).await.unwrap();
     server.request_name(NAME).await.unwrap();
     let client = Proxy::new(
-        &bus.connect().await,
+        &networkmanager_on(&bus).await,
         NAME,
         PATH,
         "org.freedesktop.NetworkManager.SecretAgent",
@@ -75,6 +75,13 @@ pub(super) async fn rig(label: &str, made: bool, open: bool, script: Script) -> 
         script,
         client,
     }
+}
+
+/// A connection that holds the name of NetworkManager: the only caller the agent answers.
+pub(super) async fn networkmanager_on(bus: &PrivateBus) -> Connection {
+    let networkmanager = bus.connect().await;
+    networkmanager.request_name(NETWORKMANAGER).await.unwrap();
+    networkmanager
 }
 
 pub(super) fn owned<'a, T>(value: T) -> OwnedVariant
