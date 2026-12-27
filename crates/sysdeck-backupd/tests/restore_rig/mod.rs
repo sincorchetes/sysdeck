@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use sysdeck_audit::Journal;
-use sysdeck_authz::{AuthError, testing::Scripted};
+use sysdeck_authz::{AuthError, Details, testing::Scripted};
 use sysdeck_backup_wire::{
     Kind, Progress, RestoreCounts, RestoreRequest, SnapshotRow, Snapshots, Tree, TreeRequest,
     TreeRow,
@@ -174,6 +174,7 @@ pub struct Rig {
     pub client: Connection,
     pub machine: Machine,
     pub questions: Arc<Mutex<Vec<(String, String, bool)>>>,
+    pub told: Arc<Mutex<Vec<Details>>>,
     pub lines: Lines,
     pub uid: u32,
 }
@@ -201,6 +202,7 @@ pub async fn built(
     let lines = Lines::default();
     let polkit = Scripted::new(answer);
     let questions = polkit.asked.clone();
+    let told = polkit.told.clone();
     let (uid, mine) = this_user();
     let service = RestoreService::new(machine.clone(), polkit, lines.clone())
         .with_people(people.unwrap_or(mine))
@@ -219,6 +221,7 @@ pub async fn built(
         client,
         machine,
         questions,
+        told,
         lines,
         uid,
     }

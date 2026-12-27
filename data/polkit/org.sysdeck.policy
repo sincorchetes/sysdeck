@@ -201,7 +201,7 @@
 
   <action id="org.sysdeck.zfs.manage">
     <description>Make and change ZFS pools, datasets and snapshots</description>
-    <message>Authentication is required to change ZFS pools</message>
+    <message>Authentication is required to change ZFS pools: $(change)</message>
     <defaults>
       <allow_any>auth_admin_keep</allow_any>
       <allow_inactive>auth_admin_keep</allow_inactive>
@@ -212,7 +212,7 @@
 
   <action id="org.sysdeck.zfs.destroy">
     <description>Destroy a ZFS dataset or snapshot</description>
-    <message>Authentication is required to destroy ZFS data</message>
+    <message>Authentication is required to destroy ZFS data: $(change)</message>
     <defaults>
       <allow_any>auth_admin_keep</allow_any>
       <allow_inactive>auth_admin_keep</allow_inactive>
@@ -225,7 +225,7 @@
        every time, since it opens or closes what is kept secret. -->
   <action id="org.sysdeck.zfs.key">
     <description>Make an encrypted ZFS dataset, or load or unload its key</description>
-    <message>Authentication is required to handle the key of an encrypted ZFS dataset</message>
+    <message>Authentication is required to handle the key of an encrypted ZFS dataset: $(change)</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -329,7 +329,7 @@
 
   <action id="org.sysdeck.backups.run">
     <description>Start a backup run, or clean up what one left</description>
-    <message>Authentication is required to start a backup run</message>
+    <message>Authentication is required to start a backup run: $(run)</message>
     <defaults>
       <allow_any>auth_admin_keep</allow_any>
       <allow_inactive>auth_admin_keep</allow_inactive>
@@ -340,7 +340,7 @@
 
   <action id="org.sysdeck.backups.restore">
     <description>Put what a backup holds into a folder of yours</description>
-    <message>Authentication is required to restore from the system backups</message>
+    <message>Authentication is required to restore $(path) from the snapshot $(snapshot) of the system backups</message>
     <defaults>
       <allow_any>auth_admin_keep</allow_any>
       <allow_inactive>auth_admin_keep</allow_inactive>

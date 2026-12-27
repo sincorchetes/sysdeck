@@ -5,7 +5,7 @@
 
 use std::time::{Duration, Instant};
 use sysdeck_audit::{Journal, note_request};
-use sysdeck_authz::{Authorizer, require};
+use sysdeck_authz::{Authorizer, Details, require, require_for};
 use sysdeck_backup_snap::{LvmName, Source};
 use sysdeck_backup_wire::{Beginning, CycleRequest, Refusal};
 
@@ -195,7 +195,15 @@ impl<R: Runs, A: Authorizer, J: Journal> BackupsService<R, A, J> {
         interactive: bool,
         header: &Header<'_>,
     ) -> fdo::Result<String> {
-        require(&self.authorizer, header, ACTION_BACKUPS_RUN, interactive).await?;
+        let about = Details::none().with("run", format_args!("a copy of {chosen}"));
+        require_for(
+            &self.authorizer,
+            header,
+            ACTION_BACKUPS_RUN,
+            &about,
+            interactive,
+        )
+        .await?;
         let listed = self
             .runs
             .volumes()
@@ -220,7 +228,15 @@ impl<R: Runs, A: Authorizer, J: Journal> BackupsService<R, A, J> {
     }
 
     async fn cleaning(&self, interactive: bool, header: &Header<'_>) -> fdo::Result<String> {
-        require(&self.authorizer, header, ACTION_BACKUPS_RUN, interactive).await?;
+        let about = Details::none().with("run", "a sweep of what earlier runs left");
+        require_for(
+            &self.authorizer,
+            header,
+            ACTION_BACKUPS_RUN,
+            &about,
+            interactive,
+        )
+        .await?;
         self.runs
             .sweep()
             .await

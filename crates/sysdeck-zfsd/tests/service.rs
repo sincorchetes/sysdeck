@@ -3,7 +3,10 @@
 use std::sync::{Arc, Mutex};
 
 use sysdeck_audit::Journal;
-use sysdeck_authz::{AuthError, testing::Scripted};
+use sysdeck_authz::{
+    AuthError, Details,
+    testing::{Scripted, assert_told},
+};
 use sysdeck_core::{
     daemon::run_zfs,
     wire::{
@@ -37,6 +40,7 @@ struct Rig {
     client: Connection,
     asked: Seen,
     questions: Arc<Mutex<Vec<(String, String, bool)>>>,
+    told: Arc<Mutex<Vec<Details>>>,
     lines: Lines,
 }
 
@@ -68,6 +72,7 @@ async fn rig(name: &str, answer: Result<(), AuthError>) -> Rig {
     let lines = Lines::default();
     let polkit = Scripted::new(answer);
     let questions = polkit.asked.clone();
+    let told = polkit.told.clone();
     let service = ZfsService::new(SocketWorker::new(&dir), polkit, lines.clone());
     let server = bus
         .builder()
@@ -84,9 +89,12 @@ async fn rig(name: &str, answer: Result<(), AuthError>) -> Rig {
         client,
         asked,
         questions,
+        told,
         lines,
     }
 }
+
+const POLICY: &str = include_str!("../../../data/polkit/org.sysdeck.policy");
 
 fn request(fields: &[&str]) -> Request {
     Request::from_fields(fields).unwrap()
@@ -107,6 +115,11 @@ async fn what_polkit_allows_reaches_the_worker_with_the_action_it_needs_and_is_n
     )
     .await
     .unwrap();
+    assert_told(&rig.told, 0, &[], POLICY, ACTION_ZFS_READ);
+    let made = [("change", "zfs create-dataset tank/a")];
+    assert_told(&rig.told, 1, &made, POLICY, ACTION_ZFS_MANAGE);
+    let destroyed = [("change", "zfs destroy-dataset tank/a 5")];
+    assert_told(&rig.told, 2, &destroyed, POLICY, ACTION_ZFS_DESTROY);
     assert_eq!(
         *rig.asked.lock().unwrap(),
         [
@@ -195,6 +208,10 @@ async fn a_passphrase_reaches_only_the_key_class_and_never_the_journal() {
             .iter()
             .all(|(_, action, _)| action == ACTION_ZFS_KEY)
     );
+    let created = [("change", "zfs create-encrypted tank/a <hidden>")];
+    assert_told(&rig.told, 0, &created, POLICY, ACTION_ZFS_KEY);
+    let loaded = [("change", "zfs load-key tank/a 5 <hidden>")];
+    assert_told(&rig.told, 1, &loaded, POLICY, ACTION_ZFS_KEY);
 }
 
 impl Drop for Rig {

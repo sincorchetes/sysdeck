@@ -1,8 +1,11 @@
 //! The `org.sysdeck.Zfs1` D-Bus object: one method, `Run`, that takes the words of a request.
 
 use sysdeck_audit::{Journal, note_request};
-use sysdeck_authz::{Authorizer, require};
-use sysdeck_core::zfs::{Invalid, Passphrase, Request};
+use sysdeck_authz::{Authorizer, Details, require_for};
+use sysdeck_core::{
+    wire::ACTION_ZFS_READ,
+    zfs::{Invalid, Passphrase, Request},
+};
 use zbus::{Connection, fdo, interface, message::Header};
 
 use crate::worker::Worker;
@@ -98,7 +101,14 @@ impl<W: Worker, A: Authorizer, J: Journal> ZfsService<W, A, J> {
         let request = request
             .map_err(|Invalid(part)| fdo::Error::InvalidArgs(format!("not allowed: {part}")))?;
         let action = request.action();
-        require(&self.authorizer, header, action, interactive).await?;
+        // A change says which it is, as the journal does: no passphrase is in it. A read has
+        // nothing to tell apart.
+        let about = if action == ACTION_ZFS_READ {
+            Details::none()
+        } else {
+            Details::none().with("change", request.describe())
+        };
+        require_for(&self.authorizer, header, action, &about, interactive).await?;
         self.worker.ask(&request).await.map_err(fdo::Error::Failed)
     }
 }

@@ -5,10 +5,12 @@
 mod common;
 
 use common::*;
-use sysdeck_authz::AuthError;
+use sysdeck_authz::{AuthError, testing::assert_told};
 use sysdeck_backup_wire::{Beginning, Refusal};
 use sysdeck_backupd::runs::Unreachable;
 use sysdeck_core::backups::{ACTION_BACKUPS_READ, ACTION_BACKUPS_RUN};
+
+const POLICY: &str = include_str!("../../../data/polkit/org.sysdeck.policy");
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_volume_on_the_list_that_polkit_allows_starts_a_run_and_is_noted() {
@@ -28,6 +30,10 @@ async fn a_volume_on_the_list_that_polkit_allows_starts_a_run_and_is_noted() {
             (ACTION_BACKUPS_RUN.to_owned(), true)
         ]
     );
+    let data = [("run", "a copy of vg0/data")];
+    assert_told(&rig.told, 0, &data, POLICY, ACTION_BACKUPS_RUN);
+    let home = [("run", "a copy of vg0/home")];
+    assert_told(&rig.told, 1, &home, POLICY, ACTION_BACKUPS_RUN);
     let started: Vec<String> = rig
         .machine
         .started
@@ -152,6 +158,8 @@ async fn a_sweep_is_asked_as_a_run_is_and_says_only_counts() {
         "removed=1 unmounted=1 kept=0 failed=0 lookalikes=0 journals=1"
     );
     assert_eq!(asked(&rig), [(ACTION_BACKUPS_RUN.to_owned(), true)]);
+    let sweep = [("run", "a sweep of what earlier runs left")];
+    assert_told(&rig.told, 0, &sweep, POLICY, ACTION_BACKUPS_RUN);
     let mut broken = Machine::new();
     broken.sweep = Err(Unreachable);
     let rig = self::rig(broken, Ok(())).await;

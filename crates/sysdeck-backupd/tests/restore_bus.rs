@@ -9,7 +9,7 @@ mod restore_rig;
 use std::sync::atomic::Ordering;
 
 use restore_rig::{ID, Machine, SNAP, WANTED, asked, error_name, restore, rig, rig_that_counts};
-use sysdeck_authz::AuthError;
+use sysdeck_authz::{AuthError, testing::assert_told};
 use sysdeck_backupd::restore_parts::{EntryRow, People, SnapshotRow};
 use sysdeck_core::backups::{ACTION_BACKUPS_READ, ACTION_BACKUPS_RESTORE, BACKUPS_RESTORE_ROOT};
 
@@ -35,6 +35,9 @@ async fn the_lists_are_read_with_the_right_to_read_and_say_when_they_are_cut() {
             (ACTION_BACKUPS_READ.to_owned(), false)
         ]
     );
+    let policy = include_str!("../../../data/polkit/org.sysdeck.policy");
+    assert_told(&rig.told, 0, &[], policy, ACTION_BACKUPS_READ);
+    assert_told(&rig.told, 1, &[], policy, ACTION_BACKUPS_READ);
     assert_eq!(
         *rig.machine.asked_for_lists.lock().unwrap(),
         ["snapshots", "tree /my docs"]
@@ -47,6 +50,13 @@ async fn a_restore_is_for_the_caller_as_the_bus_says_and_the_counts_come_back() 
     let (counts, folder) = restore(&rig, SNAP, "/my docs/a b", ID).await.unwrap();
     assert_eq!((counts["files"], counts["bytes"], counts.len()), (3, 9, 10));
     assert_eq!(asked(&rig), [(ACTION_BACKUPS_RESTORE.to_owned(), false)]);
+    assert_told(
+        &rig.told,
+        0,
+        &[("path", "/my docs/a b"), ("snapshot", SNAP)],
+        include_str!("../../../data/polkit/org.sysdeck.policy"),
+        ACTION_BACKUPS_RESTORE,
+    );
     let seen = rig.machine.seen.lock().unwrap().clone();
     assert_eq!(seen.len(), 1);
     assert_eq!(
