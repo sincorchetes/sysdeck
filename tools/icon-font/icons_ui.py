@@ -106,10 +106,22 @@ terminal = (
     + rect(48, 32, 72, 38)
 )
 
+# A calculator: its display at the top and three rows of three keys under it.
+calculator = (
+    rect(18, 6, 82, 94)
+    + rect(28, 68, 72, 84, hole=True)
+    + [
+        hole
+        for y in (46, 30, 14)
+        for x in (28, 44, 60)
+        for hole in rect(x, y, x + 12, y + 10, hole=True)
+    ]
+)
+
 ICONS = {
     0xF002: search, 0xF013: cog(50, 50, 28, 11), 0xF019: download, 0xF023: lock,
     0xF028: volume, 0xF046: check_square, 0xF04B: play, 0xF05A: info,
     0xF07B: folder, 0xF085: cogs, 0xF0AC: globe, 0xF0F6: file_outline,
     0xF135: rocket, 0xF15B: file_type, 0xF15C: file_text, 0xF185: sun, 0xF1B2: cube_one,
-    0xF1B3: cubes, 0xF1DE: sliders, 0xF489: terminal,
+    0xF1B3: cubes, 0xF1DE: sliders, 0xF1EC: calculator, 0xF489: terminal,
 }
