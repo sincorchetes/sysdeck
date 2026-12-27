@@ -162,3 +162,11 @@ opt-level = 3
 
 [profile.dev.package.salsa20]
 opt-level = 3
+
+# Arithmetic that overflows is an error in what is shipped too, not a number that wraps: a size
+# or a count that wrapped would be believed (docs/design/security-audit.md, L11). A debug build
+# has had this all along; this makes the release build the one the tests ran. The compositor
+# (`sysdeck-wm`) is a workspace of its own, has its own profile, and denies arithmetic that
+# may overflow in its own code with a lint.
+[profile.release]
+overflow-checks = true
