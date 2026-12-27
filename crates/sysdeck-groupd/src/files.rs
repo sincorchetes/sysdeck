@@ -11,7 +11,7 @@ use std::{
     sync::{Mutex, PoisonError},
 };
 
-use rustix::fs::{FlockOperation, OFlags, flock};
+use rustix::fs::OFlags;
 use sysdeck_confine::{Confined, Place, confine_places, say_allowed};
 use sysdeck_core::group_file::{self, Edit, Person, Refusal};
 
@@ -158,9 +158,7 @@ impl Disk {
                 continue;
             }
             let file = open(&path, lock)?;
-            if lock {
-                flock(&file, FlockOperation::LockExclusive).map_err(io::Error::from)?;
-            }
+            lock::take_if(lock, &file)?;
             let old = read_bounded(file.try_clone()?)?;
             let new = if name == "group" {
                 group_file::apply(&old, edit, &people)?
@@ -292,6 +290,8 @@ fn forget(state: &Path) {
         }
     }
 }
+
+mod lock;
 
 #[cfg(test)]
 mod tests;
