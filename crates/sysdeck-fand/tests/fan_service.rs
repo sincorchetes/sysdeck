@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use common::{Lines, fdo_error, kind, serve};
 use sysdeck_authz::{
     AuthError,
-    testing::{AllowAll, Scripted},
+    testing::{AllowAll, Scripted, assert_told},
 };
 use sysdeck_core::{
     daemon::{release_fan, set_fan_speed},
@@ -78,8 +78,16 @@ const FAN: &str = "nct6775:nct6775.656:1";
 async fn an_authorized_request_holds_the_fan_and_is_written_to_the_journal() {
     let authorizer = Scripted::new(Ok(()));
     let asked = authorizer.asked.clone();
+    let told = authorizer.told.clone();
     let rig = Rig::start(authorizer, Some(50.0)).await;
     set_fan_speed(&rig.client, FAN, 60, false).await.unwrap();
+    assert_told(
+        &told,
+        0,
+        &[("fan", FAN), ("percent", "60")],
+        include_str!("../../../data/polkit/org.sysdeck.policy"),
+        ACTION_FANS_CONTROL,
+    );
     assert_eq!(
         *rig.calls.lock().unwrap(),
         [(FAN.to_owned(), Control::Manual(60))]

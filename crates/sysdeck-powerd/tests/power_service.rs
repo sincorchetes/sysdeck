@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use common::{Lines, fdo_error, kind, serve};
 use sysdeck_authz::{
     AuthError,
-    testing::{AllowAll, Scripted},
+    testing::{AllowAll, Scripted, assert_told},
 };
 use sysdeck_core::{
     daemon::{apply_power_profile, set_power_saving},
@@ -19,6 +19,8 @@ use sysdeck_core::{
 use sysdeck_powerd::applier::{Applier, ApplyError};
 use sysdeck_testutil::PrivateBus;
 use zbus::Connection;
+
+const POLICY: &str = include_str!("../../../data/polkit/org.sysdeck.policy");
 
 type Calls = Arc<Mutex<Vec<Profile>>>;
 type Savings = Arc<Mutex<Vec<(Saving, bool)>>>;
@@ -89,10 +91,18 @@ impl Rig {
 async fn an_authorized_request_applies_the_profile_and_is_written_to_the_journal() {
     let authorizer = Scripted::new(Ok(()));
     let asked = authorizer.asked.clone();
+    let told = authorizer.told.clone();
     let rig = Rig::start(authorizer, Ok(6)).await;
     apply_power_profile(&rig.client, Profile::Balanced, false)
         .await
         .unwrap();
+    assert_told(
+        &told,
+        0,
+        &[("profile", Profile::Balanced.key())],
+        POLICY,
+        ACTION_POWER_APPLY,
+    );
     assert_eq!(*rig.calls.lock().unwrap(), [Profile::Balanced]);
     let asked = asked.lock().unwrap().clone();
     assert_eq!(asked.len(), 1);
@@ -185,6 +195,7 @@ async fn what_the_machine_will_not_take_is_not_supported_and_a_failed_write_is_t
 async fn a_saving_is_switched_by_its_name_after_polkit_and_is_written_to_the_journal() {
     let authorizer = Scripted::new(Ok(()));
     let asked = authorizer.asked.clone();
+    let told = authorizer.told.clone();
     let rig = Rig::start(authorizer, Ok(2)).await;
     set_power_saving(&rig.client, Saving::UsbAutosuspend, true, false)
         .await
@@ -192,6 +203,10 @@ async fn a_saving_is_switched_by_its_name_after_polkit_and_is_written_to_the_jou
     set_power_saving(&rig.client, Saving::SataLinkPower, false, false)
         .await
         .unwrap();
+    let usb = [("saving", Saving::UsbAutosuspend.key()), ("state", "on")];
+    assert_told(&told, 0, &usb, POLICY, ACTION_POWER_SAVING);
+    let sata = [("saving", Saving::SataLinkPower.key()), ("state", "off")];
+    assert_told(&told, 1, &sata, POLICY, ACTION_POWER_SAVING);
     assert_eq!(
         *rig.savings.lock().unwrap(),
         [

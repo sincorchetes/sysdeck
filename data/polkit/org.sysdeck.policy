@@ -67,7 +67,7 @@
        a user of its own. -->
   <action id="org.sysdeck.power.apply">
     <description>Apply a power profile</description>
-    <message>Authentication is required to change the power profile of the machine</message>
+    <message>Authentication is required to apply the power profile $(profile) to the machine</message>
     <defaults>
       <allow_any>auth_admin_keep</allow_any>
       <allow_inactive>auth_admin_keep</allow_inactive>
@@ -81,7 +81,7 @@
        authorization is kept for a while. The owner is the power service. -->
   <action id="org.sysdeck.power.saving">
     <description>Switch a power saving of the hardware on or off</description>
-    <message>Authentication is required to change a power saving of the machine</message>
+    <message>Authentication is required to turn the power saving $(saving) $(state)</message>
     <defaults>
       <allow_any>auth_admin_keep</allow_any>
       <allow_inactive>auth_admin_keep</allow_inactive>
@@ -95,7 +95,7 @@
        is kept for a while. The owner is the power service. -->
   <action id="org.sysdeck.power.charge">
     <description>Choose how the battery is charged</description>
-    <message>Authentication is required to change how the battery of the machine is charged</message>
+    <message>Authentication is required to set how the battery is charged to $(mode)</message>
     <defaults>
       <allow_any>auth_admin_keep</allow_any>
       <allow_inactive>auth_admin_keep</allow_inactive>
@@ -110,7 +110,7 @@
        owner is the service that does it, which has a user of its own. -->
   <action id="org.sysdeck.fans.control">
     <description>Hold a fan at a speed</description>
-    <message>Authentication is required to control the fans of the machine</message>
+    <message>Authentication is required to hold the fan $(fan) at $(percent) percent</message>
     <defaults>
       <allow_any>auth_admin_keep</allow_any>
       <allow_inactive>auth_admin_keep</allow_inactive>
@@ -125,7 +125,7 @@
        nothing. The owner is the service that does it. -->
   <action id="org.sysdeck.gpu.power-cap">
     <description>Limit the power of a graphics card</description>
-    <message>Authentication is required to limit the power of a graphics card</message>
+    <message>Authentication is required to limit the graphics card $(card) to $(watts) W</message>
     <defaults>
       <allow_any>auth_admin_keep</allow_any>
       <allow_inactive>auth_admin_keep</allow_inactive>

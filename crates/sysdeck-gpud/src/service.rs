@@ -1,7 +1,7 @@
 //! The `org.sysdeck.Gpu1` D-Bus object.
 
 use sysdeck_audit::{Journal, note_request};
-use sysdeck_authz::{Authorizer, require};
+use sysdeck_authz::{Authorizer, Details, require_for};
 use sysdeck_core::{
     gpu_power::{check, is_card_id},
     wire::ACTION_GPU_POWER_CAP,
@@ -77,7 +77,15 @@ impl<H: Hardware, A: Authorizer, J> GpuService<H, A, J> {
     ) -> fdo::Result<()> {
         let found = self.find(card)?;
         check(&found, watts).map_err(|r| fdo::Error::InvalidArgs(r.to_string()))?;
-        require(&self.authorizer, header, ACTION_GPU_POWER_CAP, interactive).await?;
+        let about = Details::none().with("card", card).with("watts", watts);
+        require_for(
+            &self.authorizer,
+            header,
+            ACTION_GPU_POWER_CAP,
+            &about,
+            interactive,
+        )
+        .await?;
         self.hardware.write(card, watts).map_err(fdo::Error::Failed)
     }
 

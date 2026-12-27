@@ -84,26 +84,6 @@ impl FakePolkit {
     }
 }
 
-/// The `$(key)` names in the message of `action` in the text of a policy file. Polkit fills them
-/// from the details of the question, and shows a `$(key)` it was not given as it is written: a
-/// service is tested to give every one of them, and no other.
-pub fn message_keys(policy: &str, action: &str) -> Vec<String> {
-    let message = policy
-        .split("<action id=\"")
-        .find_map(|block| block.strip_prefix(action)?.strip_prefix('"'))
-        .and_then(|block| block.split_once("<message>"))
-        .and_then(|(_, rest)| rest.split_once("</message>"))
-        .map_or("", |(message, _)| message);
-    let mut keys: Vec<String> = message
-        .split("$(")
-        .skip(1)
-        .filter_map(|rest| rest.split_once(')'))
-        .map(|(key, _)| key.to_owned())
-        .collect();
-    keys.sort();
-    keys
-}
-
 /// Serves a fake polkit on `bus`; keep the connection alive while it is needed.
 pub async fn serve_polkit(
     bus: &PrivateBus,
@@ -137,29 +117,4 @@ pub async fn serve_polkit_with_details(
         .await
         .unwrap();
     (conn, asked, details)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::message_keys;
-
-    const POLICY: &str = r#"
-  <action id="org.example.one">
-    <message>Authentication is required to send $(signal) to process $(pid)</message>
-  </action>
-  <action id="org.example.one.more">
-    <message>Authentication is required for $(thing)</message>
-  </action>
-  <action id="org.example.plain">
-    <message>Authentication is required</message>
-  </action>"#;
-
-    #[test]
-    fn the_keys_of_a_message_are_those_of_its_action_and_no_other() {
-        assert_eq!(message_keys(POLICY, "org.example.one"), ["pid", "signal"]);
-        assert_eq!(message_keys(POLICY, "org.example.one.more"), ["thing"]);
-        assert!(message_keys(POLICY, "org.example.plain").is_empty());
-        assert!(message_keys(POLICY, "org.example.gone").is_empty());
-        assert!(message_keys(POLICY, "org.example").is_empty(), "a prefix");
-    }
 }

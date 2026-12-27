@@ -1,7 +1,7 @@
 //! The `org.sysdeck.Power1` D-Bus object.
 
 use sysdeck_audit::{Journal, note_request};
-use sysdeck_authz::{Authorizer, require};
+use sysdeck_authz::{Authorizer, Details, require_for};
 use sysdeck_core::{
     battery_charge::Mode,
     power_profile::Profile,
@@ -95,9 +95,17 @@ impl<P: Applier, A: Authorizer, J> PowerService<P, A, J> {
         interactive: bool,
         header: &Header<'_>,
     ) -> fdo::Result<()> {
+        let about = Details::none().with("mode", mode);
         let mode = Mode::from_key(mode)
             .ok_or_else(|| fdo::Error::InvalidArgs("not a charge mode of sysdeck".into()))?;
-        require(&self.authorizer, header, ACTION_POWER_CHARGE, interactive).await?;
+        require_for(
+            &self.authorizer,
+            header,
+            ACTION_POWER_CHARGE,
+            &about,
+            interactive,
+        )
+        .await?;
         self.applier
             .set_charge(mode)
             .map(|_| ())
@@ -112,9 +120,19 @@ impl<P: Applier, A: Authorizer, J> PowerService<P, A, J> {
         interactive: bool,
         header: &Header<'_>,
     ) -> fdo::Result<()> {
+        let about = Details::none()
+            .with("saving", saving)
+            .with("state", if on { "on" } else { "off" });
         let saving = Saving::from_key(saving)
             .ok_or_else(|| fdo::Error::InvalidArgs("not a power saving of sysdeck".into()))?;
-        require(&self.authorizer, header, ACTION_POWER_SAVING, interactive).await?;
+        require_for(
+            &self.authorizer,
+            header,
+            ACTION_POWER_SAVING,
+            &about,
+            interactive,
+        )
+        .await?;
         self.applier
             .set_saving(saving, on)
             .map(|_| ())
@@ -129,9 +147,17 @@ impl<P: Applier, A: Authorizer, J> PowerService<P, A, J> {
         interactive: bool,
         header: &Header<'_>,
     ) -> fdo::Result<()> {
+        let about = Details::none().with("profile", profile);
         let profile = Profile::from_key(profile)
             .ok_or_else(|| fdo::Error::InvalidArgs("not a power profile of sysdeck".into()))?;
-        require(&self.authorizer, header, ACTION_POWER_APPLY, interactive).await?;
+        require_for(
+            &self.authorizer,
+            header,
+            ACTION_POWER_APPLY,
+            &about,
+            interactive,
+        )
+        .await?;
         self.applier
             .apply(profile)
             .map(|_| ())
