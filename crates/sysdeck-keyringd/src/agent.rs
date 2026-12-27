@@ -10,8 +10,11 @@
 
 use std::sync::Arc;
 
-use sysdeck_core::secrets::fields::{self, Settings};
-use zbus::{Connection, ObjectPath, interface};
+use sysdeck_core::{
+    dbus::owner::{Refused, require_owner},
+    secrets::fields::{self, Settings},
+};
+use zbus::{Connection, ObjectPath, fdo, interface, message::Header};
 
 use crate::{
     prompt::{self, Prompter},
@@ -25,6 +28,8 @@ mod settings;
 
 pub use register::keep_registered;
 
+/// The name NetworkManager holds on the system bus.
+pub const NETWORKMANAGER: &str = "org.freedesktop.NetworkManager";
 /// Where NetworkManager looks for an agent.
 pub const PATH: &str = "/org/freedesktop/NetworkManager/SecretAgent";
 /// How NetworkManager tells this agent from the others of the session.
@@ -47,6 +52,19 @@ pub enum AgentError {
 
 fn no_secrets(why: &str) -> AgentError {
     AgentError::NoSecrets(why.into())
+}
+
+/// The agent is on the system bus, where every user of the machine has a connection: it answers
+/// the connection that holds the name of NetworkManager now, and nobody else. That only
+/// NetworkManager reaches an agent is otherwise left to the policy of the bus that
+/// NetworkManager installs, which is not ours to count on.
+async fn only_networkmanager(system: &Connection, header: &Header<'_>) -> Result<(), AgentError> {
+    require_owner(system, header.sender(), NETWORKMANAGER)
+        .await
+        .map_err(|Refused(why)| {
+            eprintln!("sysdeck-keyringd: the agent of NetworkManager was called and {why}");
+            AgentError::ZBus(fdo::Error::AccessDenied(why).into())
+        })
 }
 
 pub struct Agent {
@@ -120,6 +138,8 @@ impl Agent {
 
 #[interface(name = "org.freedesktop.NetworkManager.SecretAgent")]
 impl Agent {
+    // The signature is NetworkManager's, and the bus adds who calls.
+    #[allow(clippy::too_many_arguments)]
     async fn get_secrets(
         &self,
         connection: Settings,
@@ -127,7 +147,10 @@ impl Agent {
         setting_name: String,
         hints: Vec<String>,
         flags: u32,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] system: &Connection,
     ) -> Result<Settings, AgentError> {
+        only_networkmanager(system, &header).await?;
         let uuid = uuid_of(&connection).ok_or_else(|| no_secrets("no connection"))?;
         if !fields::supported(&setting_name) {
             return Err(no_secrets("not a setting kept here"));
@@ -152,7 +175,10 @@ impl Agent {
         &self,
         connection: Settings,
         _connection_path: ObjectPath<'_>,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] system: &Connection,
     ) -> Result<(), AgentError> {
+        only_networkmanager(system, &header).await?;
         let Some(uuid) = uuid_of(&connection) else {
             return Ok(());
         };
@@ -181,7 +207,10 @@ impl Agent {
         &self,
         connection: Settings,
         _connection_path: ObjectPath<'_>,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] system: &Connection,
     ) -> Result<(), AgentError> {
+        only_networkmanager(system, &header).await?;
         let Some(uuid) = uuid_of(&connection) else {
             return Ok(());
         };
@@ -210,3 +239,6 @@ mod tests;
 
 #[cfg(test)]
 mod ask_tests;
+
+#[cfg(test)]
+mod caller_tests;
