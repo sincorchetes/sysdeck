@@ -145,3 +145,28 @@ fn a_missing_source_is_a_failure_of_that_name_only() {
     let report = paste(&scratch, "a", "b", &["ghost", "real"], false);
     assert_eq!((report.done, report.failed), (1, 1));
 }
+
+fn mode_of(path: &Path) -> u32 {
+    fs::metadata(path).unwrap().permissions().mode() & 0o7777
+}
+
+#[test]
+fn a_copy_does_not_keep_the_bits_that_run_a_file_as_its_owner_or_group() {
+    let scratch = Scratch::new();
+    let source = scratch.file("a/tool", "echo");
+    fs::set_permissions(&source, fs::Permissions::from_mode(0o6755)).unwrap();
+    fs::create_dir(scratch.path("b")).unwrap();
+    assert_eq!(paste(&scratch, "a", "b", &["tool"], false).done, 1);
+    assert_eq!(mode_of(&scratch.path("b/tool")), 0o755);
+    assert_eq!(mode_of(&source), 0o6755, "the original is not touched");
+}
+
+#[test]
+fn a_copied_folder_keeps_its_sticky_bit_and_not_the_one_of_its_group() {
+    let scratch = Scratch::new();
+    scratch.file("a/shared/one", "1");
+    fs::set_permissions(scratch.path("a/shared"), fs::Permissions::from_mode(0o3770)).unwrap();
+    fs::create_dir(scratch.path("b")).unwrap();
+    assert_eq!(paste(&scratch, "a", "b", &["shared"], false).done, 1);
+    assert_eq!(mode_of(&scratch.path("b/shared")), 0o1770);
+}
