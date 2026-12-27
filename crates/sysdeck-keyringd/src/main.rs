@@ -1,6 +1,6 @@
 use std::{path::PathBuf, sync::Arc};
 
-use sysdeck_confine::{confine, say};
+use sysdeck_confine::confine_or_stop;
 use sysdeck_core::hardening::keep_memory_private;
 use sysdeck_keyringd::{
     agent::{self, Agent},
@@ -55,7 +55,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     let state =
         State::in_folder(&folder).map_err(|error| format!("the vault folder: {error:?}"))?;
-    eprintln!("sysdeck-keyringd: {}", say(&confine(Some(&folder)), true));
+    eprintln!("sysdeck-keyringd: {}", confine_or_stop(Some(&folder))?);
     runtime()?.block_on(serve(state, limit, probe, programs))
 }
 
