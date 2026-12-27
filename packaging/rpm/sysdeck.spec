@@ -37,7 +37,7 @@ BuildRequires:  selinux-policy-devel
 %global selinuxtype targeted
 %global selinuxmodule sysdeck
 # The services that have a domain of their own (packaging/selinux).
-%global sysdeck_domain_services sysdeck-groupd.service sysdeck-sysctld.service sysdeck-logindd.service sysdeck-repod.service sysdeck-netd.service sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service
+%global sysdeck_domain_services sysdeck-groupd.service sysdeck-sysctld.service sysdeck-logindd.service sysdeck-repod.service sysdeck-netd.service sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service sysdeck-selinuxd.service
 
 Requires:       dbus
 # Where there is a policy of SELinux, its rules for the services come with the package: without

@@ -1,0 +1,18 @@
+# sysdeck-priorityd: the niceness of the processes of other users. It checks in /proc that the
+# process is the one that was asked for (its start time), then changes it; it writes no file.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-priorityd @LIBEXEC@/sysdeck-priorityd {
+  include <abstractions/sysdeck-service>
+
+  @LIBEXEC@/sysdeck-priorityd mr,
+
+  capability sys_nice,
+
+  @{PROC}/[0-9]*/{stat,comm} r,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-priorityd>
+}

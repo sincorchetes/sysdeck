@@ -1,0 +1,19 @@
+# sysdeck-signalsd: signals to the processes of other users. It checks in /proc that the process is
+# the one that was asked for (its start time), then signals it; it writes nothing.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-signalsd @LIBEXEC@/sysdeck-signalsd {
+  include <abstractions/sysdeck-service>
+
+  @LIBEXEC@/sysdeck-signalsd mr,
+
+  capability kill,
+  signal send,
+
+  @{PROC}/[0-9]*/{stat,comm} r,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-signalsd>
+}
