@@ -35,7 +35,7 @@ sysdeck-pixels = { path = "../sysdeck-pixels" }
 # The version and the commit it was built from (`--version`, the report of a crash).
 sysdeck-cli = { path = "../sysdeck-cli" }
 # To lock when logind asks: MIT, the same version the rest of sysdeck uses.
-zbus = { version = "6.5", default-features = false, features = ["default-rt", "proxy"] }
+zbus = { version = "6.9", default-features = false, features = ["default-rt", "proxy"] }
 # Cursor themes: MIT, already in the build through winit.
 xcursor = "0.3"
 # Waits for those calls on the thread that makes them: MIT or Apache-2.0.
