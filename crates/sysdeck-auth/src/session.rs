@@ -44,8 +44,10 @@ impl Session {
     /// Sends the answer to a prompt. The protocol is one line per answer, so line
     /// breaks cannot be part of it.
     pub async fn answer(&mut self, text: &str) -> io::Result<()> {
-        let one_line = text.replace(['\r', '\n'], "");
-        self.writer.write_all(one_line.as_bytes()).await?;
+        // Written piece by piece: no copy of an answer, which is a password, is made here.
+        for piece in text.split(['\r', '\n']) {
+            self.writer.write_all(piece.as_bytes()).await?;
+        }
         self.writer.write_all(b"\n").await?;
         self.writer.flush().await
     }

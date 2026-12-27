@@ -4,6 +4,7 @@
 
 use std::{collections::HashMap, path::PathBuf, sync::Mutex};
 
+use sysdeck_core::typed::Typed;
 use tokio::{
     runtime::Handle,
     sync::{mpsc, oneshot},
@@ -42,7 +43,7 @@ pub enum Ask {
     Prompt {
         text: String,
         echo: bool,
-        reply: oneshot::Sender<Option<String>>,
+        reply: oneshot::Sender<Option<Typed>>,
     },
     /// A message from PAM, for the user to read.
     Notice { text: String, error: bool },
@@ -165,7 +166,7 @@ async fn converse(
             match session.next_event().await.map_err(failed)? {
                 Event::Prompt { text, echo } => {
                     let answer = prompt(asks, text, echo).await?;
-                    session.answer(&answer).await.map_err(failed)?;
+                    session.answer(answer.expose()).await.map_err(failed)?;
                 }
                 Event::Info(text) => notice(asks, text, false).await?,
                 Event::Error(text) => notice(asks, text, true).await?,
@@ -180,7 +181,7 @@ async fn converse(
 }
 
 /// Asks the screen for text; the user dismissing it cancels the whole request.
-async fn prompt(asks: &mpsc::Sender<Ask>, text: String, echo: bool) -> Result<String, AgentError> {
+async fn prompt(asks: &mpsc::Sender<Ask>, text: String, echo: bool) -> Result<Typed, AgentError> {
     let (reply, answer) = oneshot::channel();
     send(asks, Ask::Prompt { text, echo, reply }).await?;
     match answer.await {

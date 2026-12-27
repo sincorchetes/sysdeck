@@ -2,8 +2,10 @@
 //! typed so far. While a request is being served it takes every key, so a `q` typed
 //! in a password does not quit the program.
 
-use crate::{Ask, Challenge};
+use sysdeck_core::typed::Typed;
 use tokio::sync::oneshot;
+
+use crate::{Ask, Challenge};
 
 /// How many messages from PAM stay on screen.
 const NOTICES_SHOWN: usize = 3;
@@ -24,7 +26,7 @@ pub struct Question {
     pub text: String,
     /// Whether what is typed may be shown.
     pub echo: bool,
-    reply: oneshot::Sender<Option<String>>,
+    reply: oneshot::Sender<Option<Typed>>,
 }
 
 /// A message from PAM for the user to read.
@@ -40,7 +42,7 @@ pub struct Request {
     pub challenge: Challenge,
     /// `None` while the helper has not asked anything yet, or is checking the answer.
     pub question: Option<Question>,
-    pub typed: String,
+    pub typed: Typed,
     pub notices: Vec<Notice>,
     /// Set after a wrong answer.
     pub attempts_left: Option<usize>,
@@ -51,7 +53,7 @@ impl std::fmt::Debug for Request {
         f.debug_struct("Request")
             .field("challenge", &self.challenge)
             .field("question", &self.question)
-            .field("typed", &"[hidden]")
+            .field("typed", &self.typed)
             .field("notices", &self.notices)
             .field("attempts_left", &self.attempts_left)
             .finish()
@@ -79,7 +81,7 @@ impl Prompt {
                 self.request = Some(Request {
                     challenge,
                     question: None,
-                    typed: String::new(),
+                    typed: Typed::new(),
                     notices: vec![],
                     attempts_left: None,
                 });
@@ -114,15 +116,16 @@ impl Prompt {
         };
         let mut hide = false;
         match code {
-            Key::Char(c) if request.question.is_some() => request.typed.push(c),
+            Key::Char(c) if request.question.is_some() => {
+                // One that is not taken (no room left, a control character) is dropped.
+                request.typed.push(c);
+            }
             Key::Backspace => {
                 request.typed.pop();
             }
             Key::Enter => {
                 if let Some(question) = request.question.take() {
-                    let _ = question
-                        .reply
-                        .send(Some(std::mem::take(&mut request.typed)));
+                    let _ = question.reply.send(Some(request.typed.take()));
                 }
             }
             Key::Escape => match request.question.take() {

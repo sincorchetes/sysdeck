@@ -76,9 +76,9 @@ fn lines(request: &Request) -> Vec<Line<'static>> {
     lines.push(match &request.question {
         Some(question) => {
             let typed = if question.echo {
-                request.typed.clone()
+                request.typed.expose().to_owned()
             } else {
-                MASK.to_string().repeat(request.typed.chars().count())
+                MASK.to_string().repeat(request.typed.count())
             };
             Line::from(format!("{}{typed}{CURSOR}", question.text))
         }
