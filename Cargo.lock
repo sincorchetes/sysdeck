@@ -8008,6 +8008,7 @@ version = "0.1.0"
 dependencies = [
  "sysdeck-audit",
  "sysdeck-authz",
+ "sysdeck-backup-proc",
  "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-testutil",
@@ -8190,6 +8191,7 @@ version = "0.1.0"
 dependencies = [
  "sysdeck-audit",
  "sysdeck-authz",
+ "sysdeck-backup-proc",
  "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-testutil",

@@ -5,6 +5,10 @@
 //! `sysdeck-backup-btrfs-run`) have in common; each of them chooses the program, the arguments and the
 //! deadline of each call, and reads what comes back.
 //!
+//! `run_said` is the same bound for a command whose caller made it (its program, arguments and
+//! environment), needs what it said on its standard error, or gives it one short line to read: the
+//! runners of ZFS and of ufw, which answer a person with the words of the tool.
+//!
 //! **A command that is past its deadline is killed and not waited for**: a process in the
 //! uninterruptible state of a stuck file system or pool does not die, and the class that asked must
 //! not hang with it.
@@ -19,7 +23,7 @@ mod dirs;
 
 pub use dirs::{MOST_FOLDERS, ToolDirs};
 
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::thread;
@@ -61,19 +65,77 @@ pub fn run(
         .args(args)
         .env_clear()
         .env("LC_ALL", "C")
-        .env("PATH", path)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    let mut child = spawn(&mut command)?;
-    let mut pipe = child.stdout.take().ok_or(Error::Spawn)?;
-    let reader = thread::spawn(move || {
+        .env("PATH", path);
+    let said = bounded(&mut command, None, deadline, most_output, false)?;
+    Ok(Output {
+        success: said.success,
+        stdout: said.stdout,
+    })
+}
+
+/// What a command ended with, and what it said on both of its outputs. Each is at most as long as
+/// it was allowed to be.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Said {
+    pub success: bool,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+}
+
+/// The most that a command is given to read: it is written before the command is waited for, so
+/// it has to fit in a pipe whatever the command does with it.
+pub const MOST_INPUT: usize = 4096;
+
+/// Runs `command`, which the caller made with its program, arguments and environment, under the same
+/// deadline, and reads up to `most_output` bytes of each of its outputs (more, on either, is
+/// `TooMuch`). `input`, of at most `MOST_INPUT` bytes, is what it finds on its standard input, which
+/// is then closed; with none it has no standard input.
+pub fn run_said(
+    command: &mut Command,
+    input: Option<&[u8]>,
+    deadline: Duration,
+    most_output: usize,
+) -> Result<Said, Error> {
+    bounded(command, input, deadline, most_output, true)
+}
+
+/// A thread that reads up to one byte more than `most` from a pipe and lets go of it.
+fn reader(mut pipe: impl Read + Send + 'static, most: usize) -> thread::JoinHandle<Vec<u8>> {
+    thread::spawn(move || {
         let mut bytes = Vec::new();
-        let _ = (&mut pipe)
-            .take(most_output as u64 + 1)
-            .read_to_end(&mut bytes);
+        let _ = (&mut pipe).take(most as u64 + 1).read_to_end(&mut bytes);
         bytes
-    });
+    })
+}
+
+fn bounded(
+    command: &mut Command,
+    input: Option<&[u8]>,
+    deadline: Duration,
+    most_output: usize,
+    with_stderr: bool,
+) -> Result<Said, Error> {
+    if input.is_some_and(|bytes| bytes.len() > MOST_INPUT) {
+        return Err(Error::Spawn);
+    }
+    let pipe_if = |wanted: bool| {
+        if wanted {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        }
+    };
+    command
+        .stdin(pipe_if(input.is_some()))
+        .stdout(Stdio::piped())
+        .stderr(pipe_if(with_stderr));
+    let mut child = spawn(command)?;
+    if let (Some(bytes), Some(mut stdin)) = (input, child.stdin.take()) {
+        // It fits in the pipe, so this does not wait; a command that ended already is told below.
+        let _ = stdin.write_all(bytes);
+    }
+    let stdout = reader(child.stdout.take().ok_or(Error::Spawn)?, most_output);
+    let stderr = child.stderr.take().map(|pipe| reader(pipe, most_output));
     let started = Instant::now();
     let status = loop {
         match child.try_wait() {
@@ -86,13 +148,18 @@ pub fn run(
             Err(_) => return Err(Error::Spawn),
         }
     };
-    let stdout = reader.join().map_err(|_| Error::Spawn)?;
-    if stdout.len() > most_output {
+    let stdout = stdout.join().map_err(|_| Error::Spawn)?;
+    let stderr = match stderr {
+        Some(stderr) => stderr.join().map_err(|_| Error::Spawn)?,
+        None => Vec::new(),
+    };
+    if stdout.len() > most_output || stderr.len() > most_output {
         return Err(Error::TooMuch);
     }
-    Ok(Output {
+    Ok(Said {
         success: status.success(),
         stdout,
+        stderr,
     })
 }
 

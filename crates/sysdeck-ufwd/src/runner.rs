@@ -1,7 +1,9 @@
 //! What `sysdeck-ufw-run` does with one request. **The only place that starts ufw**, with an
 //! argument list built by `sysdeck_core::ufw`, no shell and nothing from the environment.
 
-use std::{path::Path, process::Command};
+use std::{path::Path, process::Command, time::Duration};
+
+use sysdeck_backup_proc::{Error as Stopped, run_said};
 
 use sysdeck_core::ufw::{
     delete_args, parse_added,
@@ -18,24 +20,42 @@ pub struct SystemUfw;
 
 const PLACES: [&str; 2] = ["/usr/sbin/ufw", "/usr/bin/ufw"];
 
+/// How long one command of ufw has: the unit that runs this gives the whole request a minute.
+const DEADLINE: Duration = Duration::from_secs(20);
+/// The most that is read of each output of a command.
+const MOST_OUTPUT: usize = 1_048_576;
+
+/// Runs `program` with these arguments, bounded in time and in what it may print
+/// (`sysdeck_backup_proc`): this process is root.
+pub fn run_tool(program: &Path, args: &[String], deadline: Duration) -> Result<String, String> {
+    let mut command = Command::new(program);
+    command
+        .args(args)
+        .env_clear()
+        .env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin")
+        .env("LC_ALL", "C.UTF-8");
+    let said = run_said(&mut command, None, deadline, MOST_OUTPUT).map_err(|stopped| {
+        match stopped {
+            Stopped::Spawn => "ufw could not be run",
+            Stopped::TimedOut => "ufw took too long and was given up on",
+            Stopped::TooMuch => "ufw printed more than is read",
+        }
+        .to_owned()
+    })?;
+    if said.success {
+        return Ok(String::from_utf8_lossy(&said.stdout).into_owned());
+    }
+    let both = [said.stderr, said.stdout].concat();
+    Err(String::from_utf8_lossy(&both).into_owned())
+}
+
 impl Ufw for SystemUfw {
     fn run(&self, args: &[String]) -> Result<String, String> {
         let program = PLACES
             .iter()
             .find(|p| Path::new(p).is_file())
             .ok_or("ufw is not installed")?;
-        let output = Command::new(program)
-            .args(args)
-            .env_clear()
-            .env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin")
-            .env("LC_ALL", "C.UTF-8")
-            .output()
-            .map_err(|e| e.to_string())?;
-        if output.status.success() {
-            return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
-        }
-        let said = [output.stderr, output.stdout].concat();
-        Err(String::from_utf8_lossy(&said).into_owned())
+        run_tool(Path::new(program), args, DEADLINE)
     }
 }
 
