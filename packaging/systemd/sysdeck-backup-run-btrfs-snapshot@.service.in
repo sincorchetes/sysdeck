@@ -28,7 +28,11 @@ UMask=0077
 # nothing in it, which no abstract socket of the host crosses.
 PrivateNetwork=true
 RestrictAddressFamilies=AF_UNIX
-InaccessiblePaths=-/run/systemd -/run/dbus
+# `/run/systemd` is covered with an empty folder, not made inaccessible: that stops the unit from
+# starting on systemd 257 (226/NAMESPACE), and hiding its private socket is a `mounton` that SELinux
+# denies to `init_t` (both found on Debian 13 and AlmaLinux 10).
+TemporaryFileSystem=/run/systemd:ro
+InaccessiblePaths=-/run/dbus
 IPAddressDeny=any
 
 # It writes nothing of its own, and through the top levels that the other unit mounts, which are under

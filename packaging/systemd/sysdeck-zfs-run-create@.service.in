@@ -20,7 +20,11 @@ NoNewPrivileges=true
 # (the connection it serves is handed to it already open), no network, and nothing of them to
 # be seen. Netlink is how libzfs hears from udev that a disk has its name.
 RestrictAddressFamilies=AF_NETLINK
-InaccessiblePaths=-/run/systemd -/run/dbus
+# `/run/systemd` is covered with an empty folder, not made inaccessible: that stops the unit from
+# starting on systemd 257 (226/NAMESPACE), and hiding its private socket is a `mounton` that SELinux
+# denies to `init_t` (both found on Debian 13 and AlmaLinux 10).
+TemporaryFileSystem=/run/systemd:ro
+InaccessiblePaths=-/run/dbus
 IPAddressDeny=any
 
 # Nothing is written: datasets are made unmounted and the pool cache is not used, so nothing
