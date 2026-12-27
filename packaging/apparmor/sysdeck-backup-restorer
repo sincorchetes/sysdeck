@@ -1,0 +1,39 @@
+# sysdeck-backup-restorer: puts what a person asked for from the repository in a folder of its own, and
+# gives it to that person (CAP_CHOWN, which is in the unit). It reads the repository, writes only its
+# own folder and the lock of the repository, and the key arrives as a credential of the unit. No network,
+# no bus, no other capability.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-backup-restorer @LIBEXEC@/sysdeck-backup-restorer {
+  include <abstractions/base>
+  include <abstractions/nameservice>
+
+  @LIBEXEC@/sysdeck-backup-restorer mr,
+
+  capability chown,
+
+  /etc/sysdeck/backup-{repository,repository-pin,recovery-confirmed} r,
+  /run/credentials/sysdeck-backup-run-restore@*.service/repokey r,
+
+  /var/lib/sysdeck-backup-repository/ r,
+  /var/lib/sysdeck-backup-repository/** r,
+  /var/lib/sysdeck-backup-repository/**/ r,
+  /var/lib/sysdeck-backup-repository/sysdeck-lock rwk,
+
+  # What it restores, in the folder of the person and a folder to work in.
+  /var/lib/sysdeck-backup-restore/ r,
+  /var/lib/sysdeck-backup-restore/** rwkl,
+  /var/lib/sysdeck-backup-restore/**/ rw,
+
+  @{PROC}/@{pid}/cgroup r,
+  @{PROC}/sys/kernel/hostname r,
+
+  # How many threads the runtime may make: the limit of the cgroup of the unit.
+  /sys/fs/cgroup/ r,
+  /sys/fs/cgroup/**/cpu.max r,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-backup-restorer>
+}

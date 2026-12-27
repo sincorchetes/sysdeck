@@ -1,0 +1,242 @@
+policy_module(sysdeck_backups, 0.1.0)
+
+require {
+	type init_t;
+	type init_var_run_t;
+	type unlabeled_t;
+	type lvm_t;
+	type mount_t;
+	type fsadm_t;
+	type fsadm_var_run_t;
+	type udev_var_run_t;
+	type hugetlbfs_t;
+	type proc_kcore_t;
+	type initctl_t;
+	attribute device_node;
+}
+
+########################################
+#
+# The system backups (`docs/design/backups.md`): one domain for each program, and for each file or
+# socket that only they use a type of its own. Most of them are started by systemd for each
+# connection to a socket, and the unit says what each may do (user, capabilities, paths); this is the
+# second wall, from the kernel's side, if the first one has a hole.
+#
+# The classes that run as root share their program between two units (`snapshot` and `mount` of LVM, of
+# Btrfs and of ZFS): SELinux changes domain by the program and not by its arguments, so each pair is
+# one domain, and the units keep telling them apart.
+#
+
+sysdeck_backup_domain_template(backupd)
+sysdeck_backup_domain_template(cycle)
+sysdeck_backup_domain_template(schedule)
+sysdeck_backup_domain_template(guest)
+sysdeck_backup_domain_template(maintain)
+sysdeck_backup_domain_template(capture)
+sysdeck_backup_domain_template(restorer)
+sysdeck_backup_domain_template(lvm)
+sysdeck_backup_domain_template(btrfs)
+
+sysdeck_backup_socket_template(cycle)
+sysdeck_backup_socket_template(class)
+sysdeck_backup_socket_template(capture)
+sysdeck_backup_socket_template(restore)
+sysdeck_backup_socket_template(guest)
+
+type sysdeck_backup_run_t;
+files_type(sysdeck_backup_run_t)
+type sysdeck_backup_guest_run_t;
+files_type(sysdeck_backup_guest_run_t)
+type sysdeck_backup_mnt_t;
+files_type(sysdeck_backup_mnt_t)
+type sysdeck_backup_state_t;
+files_type(sysdeck_backup_state_t)
+type sysdeck_backup_repository_t;
+files_type(sysdeck_backup_repository_t)
+type sysdeck_backup_conf_t;
+files_type(sysdeck_backup_conf_t)
+# The key of the repository, sealed to this machine: only systemd reads it, to hand it to the unit.
+type sysdeck_backup_key_t;
+files_type(sysdeck_backup_key_t)
+allow init_t sysdeck_backup_key_t:file read_file_perms;
+
+########################################
+#
+# sysdeck-backup-cycle: the driver of a run. It keeps the journal, the lock and the state of the
+# volumes, reads the list of volumes, and asks the classes through their sockets. It owns no
+# capability and opens no device.
+#
+
+allow sysdeck_backup_cycle_t sysdeck_backup_conf_t:file read_file_perms;
+allow sysdeck_backup_cycle_t sysdeck_backup_run_t:dir rw_dir_perms;
+manage_files_pattern(sysdeck_backup_cycle_t, sysdeck_backup_run_t, sysdeck_backup_run_t)
+allow sysdeck_backup_cycle_t sysdeck_backup_state_t:dir rw_dir_perms;
+manage_files_pattern(sysdeck_backup_cycle_t, sysdeck_backup_state_t, sysdeck_backup_state_t)
+
+# A connection is made to the domain of the process that serves the socket.
+allow sysdeck_backup_cycle_t sysdeck_backup_class_sock_t:sock_file write;
+allow sysdeck_backup_cycle_t sysdeck_backup_capture_sock_t:sock_file write;
+allow sysdeck_backup_cycle_t sysdeck_backup_lvm_t:unix_stream_socket connectto;
+allow sysdeck_backup_cycle_t sysdeck_backup_btrfs_t:unix_stream_socket connectto;
+allow sysdeck_backup_cycle_t sysdeck_backup_capture_t:unix_stream_socket connectto;
+# The two classes of ZFS have no domain yet (there was no ZFS to write it against), so they run in
+# `unconfined_service_t`, as the program that runs ufw does, and the driver may reach them there. NOT
+# VERIFIED: nothing of ZFS was run; it is the same rule that was verified for ufw, kept until they have one.
+gen_require(`
+	type unconfined_service_t;
+')
+allow sysdeck_backup_cycle_t unconfined_service_t:unix_stream_socket connectto;
+
+########################################
+#
+# sysdeck-backup-run (LVM): makes a snapshot of a volume, mounts it where the copy can read it and
+# takes both away. The tools it runs are the system's own, each in the domain that the policy
+# already has for it (`lvm_t`, `mount_t`, `fsadm_t`): this domain does not read a disk or the
+# device-mapper itself, it starts them and makes the folders of the mounts.
+#
+
+allow sysdeck_backup_lvm_t sysdeck_backup_conf_t:file read_file_perms;
+allow sysdeck_backup_lvm_t sysdeck_backup_mnt_t:dir { create rmdir add_name remove_name search write getattr open read };
+
+lvm_domtrans(sysdeck_backup_lvm_t)
+mount_domtrans(sysdeck_backup_lvm_t)
+fstools_domtrans(sysdeck_backup_lvm_t)
+allow sysdeck_backup_lvm_t { lvm_t mount_t fsadm_t }:process2 nnp_transition;
+allow sysdeck_backup_lvm_t { lvm_t mount_t fsadm_t }:process { noatsecure rlimitinh siginh };
+# `mount` puts the snapshot on the folder that this domain made, and nowhere else of ours.
+allow mount_t sysdeck_backup_mnt_t:dir { mounton search getattr };
+
+########################################
+#
+# sysdeck-backup-run-btrfs: the same for a subvolume of Btrfs. `btrfs` has no domain of its own in
+# the policy (it is `bin_t`), so it runs here; `mount` goes to `mount_t`. The top of a Btrfs that
+# was never labeled is `unlabeled_t`, and the class makes its private folder there.
+#
+
+allow sysdeck_backup_btrfs_t sysdeck_backup_conf_t:file read_file_perms;
+allow sysdeck_backup_btrfs_t sysdeck_backup_mnt_t:dir { create rmdir add_name remove_name search write getattr open read };
+allow sysdeck_backup_btrfs_t unlabeled_t:dir { add_name create remove_name rmdir getattr ioctl open read search write };
+corecmd_exec_bin(sysdeck_backup_btrfs_t)
+storage_raw_read_fixed_disk(sysdeck_backup_btrfs_t)
+fs_getattr_xattr_fs(sysdeck_backup_btrfs_t)
+dev_read_sysfs(sysdeck_backup_btrfs_t)
+mount_domtrans(sysdeck_backup_btrfs_t)
+allow sysdeck_backup_btrfs_t self:capability sys_admin;
+# `btrfs` looks at every device node to find the members of a filesystem and is told no for all that
+# are not disks: it goes on, so those are not logged. What it reads of the system's own, the cache
+# of `blkid` and the database of udev, is allowed.
+allow sysdeck_backup_btrfs_t fsadm_var_run_t:file read_file_perms;
+allow sysdeck_backup_btrfs_t udev_var_run_t:file read_file_perms;
+dontaudit sysdeck_backup_btrfs_t device_node:chr_file getattr;
+dontaudit sysdeck_backup_btrfs_t device_node:blk_file getattr;
+dontaudit sysdeck_backup_btrfs_t hugetlbfs_t:dir getattr;
+dontaudit sysdeck_backup_btrfs_t proc_kcore_t:file getattr;
+dontaudit sysdeck_backup_btrfs_t initctl_t:fifo_file getattr;
+dontaudit sysdeck_backup_btrfs_t init_var_run_t:file getattr;
+allow sysdeck_backup_btrfs_t mount_t:process2 nnp_transition;
+allow sysdeck_backup_btrfs_t mount_t:process { noatsecure rlimitinh siginh };
+
+########################################
+#
+# sysdeck-backup-capture: reads a snapshot that is mounted and writes the repository. It must read
+# whatever the volume holds, so it reads every file and link and sees every pipe and socket (it
+# opens none of the last two), and writes nothing outside the repository. `CAP_DAC_READ_SEARCH` is
+# in the unit, and this is the second wall that it does not reach further than the files.
+#
+
+allow sysdeck_backup_capture_t self:capability dac_read_search;
+allow sysdeck_backup_capture_t sysdeck_backup_conf_t:file read_file_perms;
+allow sysdeck_backup_capture_t sysdeck_backup_mnt_t:dir search_dir_perms;
+allow sysdeck_backup_capture_t sysdeck_backup_repository_t:dir rw_dir_perms;
+manage_files_pattern(sysdeck_backup_capture_t, sysdeck_backup_repository_t, sysdeck_backup_repository_t)
+# The key comes as a credential that systemd puts in a folder of its own for the unit.
+allow sysdeck_backup_capture_t init_var_run_t:file read_file_perms;
+files_read_all_files(sysdeck_backup_capture_t)
+files_read_all_symlinks(sysdeck_backup_capture_t)
+files_getattr_all_pipes(sysdeck_backup_capture_t)
+files_getattr_all_sockets(sysdeck_backup_capture_t)
+
+type sysdeck_backup_maintain_state_t;
+files_type(sysdeck_backup_maintain_state_t)
+type sysdeck_backup_restore_state_t;
+files_type(sysdeck_backup_restore_state_t)
+type sysdeck_backup_guest_state_t;
+files_type(sysdeck_backup_guest_state_t)
+
+########################################
+#
+# sysdeck-backupd: the front on the system bus. It asks polkit, reads what the driver keeps (the
+# state of the volumes and the journals of the runs, never writes them) and tells the driver, and
+# the class that restores, to begin through their sockets.
+#
+
+dbus_system_bus_client(sysdeck_backup_backupd_t)
+dbus_connect_system_bus(sysdeck_backup_backupd_t)
+optional_policy(`
+	policykit_dbus_chat(sysdeck_backup_backupd_t)
+')
+
+allow sysdeck_backup_backupd_t sysdeck_backup_conf_t:file read_file_perms;
+allow sysdeck_backup_backupd_t sysdeck_backup_run_t:dir list_dir_perms;
+allow sysdeck_backup_backupd_t sysdeck_backup_state_t:dir list_dir_perms;
+allow sysdeck_backup_backupd_t sysdeck_backup_state_t:file read_file_perms;
+allow sysdeck_backup_backupd_t sysdeck_backup_cycle_sock_t:sock_file write;
+allow sysdeck_backup_backupd_t sysdeck_backup_cycle_t:unix_stream_socket connectto;
+allow sysdeck_backup_backupd_t sysdeck_backup_restore_sock_t:sock_file write;
+allow sysdeck_backup_backupd_t sysdeck_backup_restorer_t:unix_stream_socket connectto;
+
+########################################
+#
+# sysdeck-backup-schedule: the calendar. It reads the state of the volumes, asks the class that
+# copies whether the destination is there and asks the driver for a run.
+#
+
+allow sysdeck_backup_schedule_t sysdeck_backup_conf_t:file read_file_perms;
+allow sysdeck_backup_schedule_t sysdeck_backup_state_t:dir { list_dir_perms write };
+allow sysdeck_backup_schedule_t sysdeck_backup_state_t:file read_file_perms;
+allow sysdeck_backup_schedule_t sysdeck_backup_cycle_sock_t:sock_file write;
+allow sysdeck_backup_schedule_t sysdeck_backup_cycle_t:unix_stream_socket connectto;
+allow sysdeck_backup_schedule_t sysdeck_backup_capture_sock_t:sock_file write;
+allow sysdeck_backup_schedule_t sysdeck_backup_capture_t:unix_stream_socket connectto;
+
+########################################
+#
+# sysdeck-backup-maintain: the round of maintenance of the repository (settles, forgets, prunes and
+# checks). It writes the repository and the note of when it last ran, and nothing else.
+#
+
+allow sysdeck_backup_maintain_t sysdeck_backup_conf_t:file read_file_perms;
+allow sysdeck_backup_maintain_t init_var_run_t:file read_file_perms;
+allow sysdeck_backup_maintain_t sysdeck_backup_repository_t:dir rw_dir_perms;
+manage_files_pattern(sysdeck_backup_maintain_t, sysdeck_backup_repository_t, sysdeck_backup_repository_t)
+allow sysdeck_backup_maintain_t sysdeck_backup_maintain_state_t:dir rw_dir_perms;
+manage_files_pattern(sysdeck_backup_maintain_t, sysdeck_backup_maintain_state_t, sysdeck_backup_maintain_state_t)
+
+########################################
+#
+# sysdeck-backup-guest-run: names the guests to freeze before a snapshot. It reads the list of
+# volumes and keeps its journal in the folder of its own.
+#
+
+allow sysdeck_backup_guest_t sysdeck_backup_conf_t:file read_file_perms;
+allow sysdeck_backup_guest_t sysdeck_backup_guest_run_t:dir rw_dir_perms;
+manage_files_pattern(sysdeck_backup_guest_t, sysdeck_backup_guest_run_t, sysdeck_backup_guest_run_t)
+allow sysdeck_backup_guest_t sysdeck_backup_guest_state_t:dir rw_dir_perms;
+manage_files_pattern(sysdeck_backup_guest_t, sysdeck_backup_guest_state_t, sysdeck_backup_guest_state_t)
+allow sysdeck_backup_guest_t sysdeck_backup_guest_sock_t:sock_file getattr;
+
+########################################
+#
+# sysdeck-backup-restorer: reads the repository and puts what a person asked for in a folder that
+# the person owns (`CAP_CHOWN` is in the unit). It keeps its work in a folder of its own, and
+# writes the repository only to lock it.
+#
+
+allow sysdeck_backup_restorer_t self:capability chown;
+allow sysdeck_backup_restorer_t sysdeck_backup_conf_t:file read_file_perms;
+allow sysdeck_backup_restorer_t init_var_run_t:file read_file_perms;
+allow sysdeck_backup_restorer_t sysdeck_backup_repository_t:dir list_dir_perms;
+allow sysdeck_backup_restorer_t sysdeck_backup_repository_t:file { read_file_perms lock write };
+allow sysdeck_backup_restorer_t fs_t:filesystem getattr;
+allow sysdeck_backup_restorer_t sysdeck_backup_restore_state_t:dir { create_dir_perms rw_dir_perms setattr rmdir rename reparent };
+manage_files_pattern(sysdeck_backup_restorer_t, sysdeck_backup_restore_state_t, sysdeck_backup_restore_state_t)

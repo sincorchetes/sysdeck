@@ -1,0 +1,34 @@
+# sysdeck-backup-maintain: the round of maintenance of the repository, started by a timer: it settles what
+# a copy that was cut left, forgets by the policy, prunes and checks. It writes the repository and the
+# note of when it last ran, and nothing else. The key arrives as a credential of the unit. No capability,
+# no network, no bus.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-backup-maintain @LIBEXEC@/sysdeck-backup-maintain {
+  include <abstractions/base>
+  include <abstractions/nameservice>
+
+  @LIBEXEC@/sysdeck-backup-maintain mr,
+
+  /etc/sysdeck/backup-{repository,repository-pin,recovery-confirmed} r,
+  /run/credentials/sysdeck-backup-maintain.service/repokey r,
+
+  /var/lib/sysdeck-backup-repository/ r,
+  /var/lib/sysdeck-backup-repository/** rwkl,
+  /var/lib/sysdeck-backup-repository/**/ r,
+
+  /var/lib/sysdeck-backup-maintain/ r,
+  /var/lib/sysdeck-backup-maintain/* rwl,
+
+  @{PROC}/@{pid}/cgroup r,
+  @{PROC}/sys/kernel/hostname r,
+
+  # How many threads the runtime may make: the limit of the cgroup of the unit.
+  /sys/fs/cgroup/ r,
+  /sys/fs/cgroup/**/cpu.max r,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-backup-maintain>
+}

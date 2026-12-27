@@ -1,0 +1,25 @@
+# sysdeck-backupd: the front of the system backups on the system bus. It asks polkit, reads what the
+# driver keeps (the list of volumes, the state of each one and the journals of the runs, and writes none
+# of it) and tells the driver, and the class that restores, to begin through their sockets. No capability.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-backupd @LIBEXEC@/sysdeck-backupd {
+  include <abstractions/sysdeck-service>
+
+  @LIBEXEC@/sysdeck-backupd mr,
+
+  /etc/sysdeck/backup-volumes r,
+  /run/sysdeck-backup/ r,
+  /run/sysdeck-backup/* r,
+  /var/lib/sysdeck-backup/ r,
+  /var/lib/sysdeck-backup/* r,
+
+  # The driver and the class that restores, on the sockets that systemd listens on.
+  /run/sysdeck-backup-cycle.sock rw,
+  /run/sysdeck-backup-restore.sock rw,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-backupd>
+}

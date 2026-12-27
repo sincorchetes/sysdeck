@@ -1,0 +1,65 @@
+## <summary>sysdeck: the system backups, one domain for each program of them.</summary>
+
+########################################
+## <summary>
+##	A socket that systemd listens on for a program of the system backups.
+## </summary>
+## <param name="name">
+##	<summary>
+##	The name of the socket: its type is `sysdeck_backup_NAME_sock_t`, and its file is given that
+##	type in `sysdeck_backups.fc`.
+##	</summary>
+## </param>
+#
+template(`sysdeck_backup_socket_template',`
+	gen_require(`
+		type init_t;
+	')
+
+	type sysdeck_backup_$1_sock_t;
+	files_type(sysdeck_backup_$1_sock_t)
+
+	# systemd makes the socket (and takes it away) when it starts the unit that listens on it.
+	allow init_t sysdeck_backup_$1_sock_t:sock_file { create setattr unlink rename getattr write };
+')
+
+########################################
+## <summary>
+##	The domain of one program of the system backups, started by systemd (a service, or the
+##	connection to a socket that systemd listens on).
+## </summary>
+## <desc>
+##	<p>
+##	Makes `sysdeck_backup_NAME_t` and its program, `sysdeck_backup_NAME_exec_t`, and gives the
+##	domain what every program of the backups does and nothing more: to be started by systemd with
+##	`NoNewPrivileges=true`, to write to the journal and to know the names of users. What each one
+##	needs besides that is in `sysdeck_backups.te`, next to its type.
+##	</p>
+## </desc>
+## <param name="name">
+##	<summary>
+##	The name of the program, without `sysdeck-backup-`: its domain is `sysdeck_backup_NAME_t`.
+##	</summary>
+## </param>
+#
+template(`sysdeck_backup_domain_template',`
+	gen_require(`
+		type init_t;
+	')
+
+	type sysdeck_backup_$1_t;
+	type sysdeck_backup_$1_exec_t;
+	init_daemon_domain(sysdeck_backup_$1_t, sysdeck_backup_$1_exec_t)
+
+	# The units say NoNewPrivileges=true: to change domain with that on, systemd has to be
+	# allowed to. Without it the program starts all the same, but in init_t.
+	allow init_t sysdeck_backup_$1_t:process2 nnp_transition;
+
+	allow sysdeck_backup_$1_t self:fifo_file rw_fifo_file_perms;
+	allow sysdeck_backup_$1_t self:unix_stream_socket create_stream_socket_perms;
+
+	logging_send_syslog_msg(sysdeck_backup_$1_t)
+	miscfiles_read_localization(sysdeck_backup_$1_t)
+	files_read_etc_files(sysdeck_backup_$1_t)
+	auth_use_nsswitch(sysdeck_backup_$1_t)
+')

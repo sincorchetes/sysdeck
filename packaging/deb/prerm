@@ -14,7 +14,8 @@ fi
 # The profiles go after the services, which were stopped above: a process that stays in a profile that
 # was removed keeps its limits until it ends. The files stay (they are configuration) until it is purged.
 if [ "$1" = remove ] && [ -d /sys/kernel/security/apparmor ] && command -v apparmor_parser >/dev/null; then
-    for profile in groupd sysctld logindd repod netd powerd fand gpud daemon signalsd priorityd selinuxd ufwd ufw-run; do
+    for profile in groupd sysctld logindd repod netd powerd fand gpud daemon signalsd priorityd selinuxd ufwd ufw-run \
+            backupd backup-cycle backup-schedule backup-guest-run backup-maintain backup-capture backup-restorer backup-run backup-run-btrfs; do
         apparmor_parser -R "/etc/apparmor.d/sysdeck-$profile" || :
     done
 fi

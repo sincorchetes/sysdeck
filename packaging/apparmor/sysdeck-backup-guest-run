@@ -1,0 +1,23 @@
+# sysdeck-backup-guest-run: names the libvirt guests to freeze before a snapshot. It reads the list of
+# volumes and keeps its journal in the two folders of its own. No capability, no network, no bus.
+#
+# Not verified with libvirt: the harness has no guests, so what it asks of libvirt later is not here.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-backup-guest-run @LIBEXEC@/sysdeck-backup-guest-run {
+  include <abstractions/base>
+  include <abstractions/nameservice>
+
+  @LIBEXEC@/sysdeck-backup-guest-run mr,
+
+  /etc/sysdeck/backup-volumes r,
+  /run/sysdeck-backup-guest/ r,
+  /run/sysdeck-backup-guest/* rwkl,
+  /var/lib/sysdeck-backup-guest/ r,
+  /var/lib/sysdeck-backup-guest/* rwkl,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-backup-guest-run>
+}
