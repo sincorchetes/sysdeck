@@ -1,6 +1,7 @@
 //! Copying a file or a folder with what is in it. Links are copied as links, what is not a
 //! file, a folder or a link (a socket, a pipe, a device) is left out, and the size of the
-//! tree is bounded.
+//! tree is bounded. A copy belongs to whoever makes it, so it never keeps the bits that run a
+//! file as its owner or its group (as `cp` does without `-p`).
 
 use std::{
     fs::{self, File, OpenOptions},
@@ -15,6 +16,10 @@ use rustix::fs::OFlags;
 const MAX_ENTRIES: usize = 100_000;
 /// Deepest a copied tree may go.
 const MAX_DEPTH: usize = 64;
+/// What a copied file keeps of its mode: who may read, write and run it.
+const FILE_MODE: u32 = 0o777;
+/// What a copied folder keeps: the same and the sticky bit.
+const FOLDER_MODE: u32 = 0o1777;
 
 /// Copies `source` to `destination`, which must not exist. If it fails half way, what was
 /// made is taken away again.
@@ -55,9 +60,14 @@ impl Copy {
             fs::DirBuilder::new().mode(0o700).create(destination)?;
             self.made_top |= depth == 0;
             self.fill(source, destination, depth)?;
-            fs::set_permissions(destination, metadata.permissions())?;
+            let mode = metadata.permissions().mode() & FOLDER_MODE;
+            fs::set_permissions(destination, fs::Permissions::from_mode(mode))?;
         } else if kind.is_file() {
-            self.file(source, destination, metadata.permissions().mode() & 0o7777)?;
+            self.file(
+                source,
+                destination,
+                metadata.permissions().mode() & FILE_MODE,
+            )?;
             self.made_top |= depth == 0;
         } else if depth == 0 {
             return Err(io::Error::new(
