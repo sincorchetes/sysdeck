@@ -52,7 +52,15 @@ where
         let result = self
             .attempt(pid, start_ticks, signal, interactive, &header)
             .await;
-        note_request(&self.journal, connection, &header, signal, pid, &result).await;
+        note_request(
+            &self.journal,
+            connection,
+            &header,
+            &printable(signal),
+            pid,
+            &result,
+        )
+        .await;
         result
     }
 }
@@ -69,7 +77,10 @@ impl<S: Signaller, A: Authorizer, J> SignalsService<S, A, J> {
         header: &Header<'_>,
     ) -> fdo::Result<()> {
         let signal = Signal::from_name(name).ok_or_else(|| {
-            fdo::Error::InvalidArgs(format!("{name:?} is not a signal sysdeck sends"))
+            fdo::Error::InvalidArgs(format!(
+                "{:?} is not a signal sysdeck sends",
+                printable(name)
+            ))
         })?;
         if pid == self.own_pid {
             return Err(fdo::Error::InvalidArgs(
@@ -87,6 +98,15 @@ impl<S: Signaller, A: Authorizer, J> SignalsService<S, A, J> {
             .send(pid, start_ticks, signal)
             .map_err(to_dbus_error)
     }
+}
+
+/// The name of a signal as the caller gave it, as something safe to put in the journal and in
+/// an answer: no longer than a name is, whatever was sent.
+fn printable(text: &str) -> String {
+    text.chars()
+        .take(16)
+        .map(|c| if c.is_ascii_graphic() { c } else { '?' })
+        .collect()
 }
 
 /// A process that is gone is the D-Bus "unknown process id"; a refused target (process 1)
