@@ -93,7 +93,7 @@ pub fn words(app: &str, choice: &Choice, wanted: Wanted) -> Vec<(String, Role)> 
         (String::new(), Role::Gap),
     ];
     for (index, item) in choice.items().iter().enumerate() {
-        let chosen = index == choice.selected();
+        let chosen = Some(index) == choice.selected();
         let ticked = choice.is_several().then(|| choice.is_marked(index));
         lines.push((
             line(item, index, chosen, ticked),
