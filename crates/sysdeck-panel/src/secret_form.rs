@@ -3,9 +3,10 @@
 //! Drawing is in [`crate::secret_form_draw`].
 
 use crossterm::event::KeyCode;
+use sysdeck_core::typed::Typed;
 
-/// Longest secret taken, in bytes.
-pub const MAX_SECRET: usize = 1024;
+/// Longest secret taken, in bytes: the room of a typed secret.
+pub const MAX_SECRET: usize = sysdeck_core::typed::MOST;
 
 /// What a key did to the form. The secrets are in no `Debug` of this, so that a log line, a
 /// failed comparison or the message of a panic never has them: only how many there are.
@@ -15,7 +16,7 @@ pub enum SecretOutcome {
     Open,
     Cancelled,
     /// Every secret was typed: here they are, in the order they were asked.
-    Submit(Vec<String>),
+    Submit(Vec<Typed>),
 }
 
 impl std::fmt::Debug for SecretOutcome {
@@ -35,7 +36,7 @@ pub struct SecretForm {
     pub(crate) message: Option<String>,
     /// The names of the secrets, as the connection calls them.
     pub(crate) keys: Vec<String>,
-    values: Vec<String>,
+    values: Vec<Typed>,
     pub(crate) focus: usize,
     /// Enter was pressed with a secret left empty.
     pub(crate) missing: bool,
@@ -43,7 +44,7 @@ pub struct SecretForm {
 
 impl SecretForm {
     pub fn new(name: impl Into<String>, message: Option<String>, keys: Vec<String>) -> Self {
-        let values = vec![String::new(); keys.len()];
+        let values = keys.iter().map(|_| Typed::new()).collect();
         Self {
             name: name.into(),
             message,
@@ -56,7 +57,7 @@ impl SecretForm {
 
     /// How many characters are typed in secret `at`; the secret itself is never shown.
     pub(crate) fn typed(&self, at: usize) -> usize {
-        self.values.get(at).map_or(0, |value| value.chars().count())
+        self.values.get(at).map_or(0, Typed::count)
     }
 
     /// Draws the form, in a box in the middle of `area`.
@@ -72,9 +73,8 @@ impl SecretForm {
             KeyCode::BackTab | KeyCode::Up => self.move_focus(-1),
             KeyCode::Char(c) if !c.is_control() => {
                 self.missing = false;
-                if let Some(value) = self.values.get_mut(self.focus)
-                    && value.len() + c.len_utf8() <= MAX_SECRET
-                {
+                if let Some(value) = self.values.get_mut(self.focus) {
+                    // One that does not fit is dropped: a secret is never longer than its room.
                     value.push(c);
                 }
             }
@@ -100,7 +100,7 @@ impl SecretForm {
             self.focus += 1;
             return SecretOutcome::Open;
         }
-        if self.values.is_empty() || self.values.iter().any(String::is_empty) {
+        if self.values.is_empty() || self.values.iter().any(Typed::is_empty) {
             self.missing = true;
             return SecretOutcome::Open;
         }

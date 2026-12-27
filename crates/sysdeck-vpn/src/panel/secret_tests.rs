@@ -8,7 +8,7 @@ use super::{
     *,
 };
 
-type Answer = tokio::sync::oneshot::Receiver<Option<Vec<String>>>;
+type Answer = tokio::sync::oneshot::Receiver<Option<Vec<sysdeck_core::typed::Typed>>>;
 
 fn question(name: &str, fields: &[&str]) -> (Question, Answer) {
     let fields = fields.iter().map(|f| (*f).to_owned()).collect();
@@ -52,7 +52,7 @@ fn what_is_typed_goes_back_to_networkmanager_when_sent() {
     assert!(panel.secret.is_none() && !panel.captures_text());
     assert_eq!(
         answer.try_recv().unwrap(),
-        Some(vec!["one".to_owned(), "two".to_owned()])
+        Some(vec!["one".into(), "two".into()])
     );
 }
 
@@ -71,7 +71,7 @@ fn escape_refuses_and_the_next_question_takes_its_place() {
     assert_eq!(panel.secret.as_ref().unwrap().0.connection, "home");
     type_in(&mut panel, "x");
     press(&mut panel, KeyCode::Enter);
-    assert_eq!(second.try_recv().unwrap(), Some(vec!["x".to_owned()]));
+    assert_eq!(second.try_recv().unwrap(), Some(vec!["x".into()]));
     assert!(panel.secret.is_none());
 }
 

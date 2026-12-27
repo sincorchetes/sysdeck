@@ -57,7 +57,7 @@ impl MobilePanel {
             SecretOutcome::Submit(values) => {
                 let sim = std::mem::take(&mut pin_form.sim);
                 self.pin_form = None;
-                match values.first().and_then(|text| Pin::new(text)) {
+                match values.first().and_then(|text| Pin::new(text.expose())) {
                     Some(pin) => self.send(Command::Unlock { sim, pin }),
                     None => self.notice = Some(t!("profile_bad_pin").into_owned()),
                 }

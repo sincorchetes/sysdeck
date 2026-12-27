@@ -17,6 +17,8 @@ use std::sync::{
 use tokio::sync::{mpsc, oneshot};
 use zbus::{Connection, Proxy};
 
+use crate::typed::Typed;
+
 mod agent;
 pub mod dialog;
 pub mod fields;
@@ -44,7 +46,7 @@ pub struct Question {
     /// What is asked, in order: the name of each secret.
     pub fields: Vec<String>,
     cancelled: Arc<AtomicBool>,
-    reply: oneshot::Sender<Option<Vec<String>>>,
+    reply: oneshot::Sender<Option<Vec<Typed>>>,
 }
 
 impl std::fmt::Debug for Question {
@@ -66,7 +68,7 @@ impl Question {
         setting: String,
         message: Option<String>,
         fields: Vec<String>,
-    ) -> (Self, oneshot::Receiver<Option<Vec<String>>>) {
+    ) -> (Self, oneshot::Receiver<Option<Vec<Typed>>>) {
         let (reply, answer) = oneshot::channel();
         let question = Self {
             connection,
@@ -89,11 +91,11 @@ impl Question {
         self.cancelled.load(Ordering::SeqCst)
     }
 
-    /// Gives the secrets, one per field in the order of `fields`. Too many, too few or too
-    /// long a value is a refusal: nothing half-answered is sent.
-    pub fn answer(self, values: Vec<String>) {
-        let right =
-            values.len() == self.fields.len() && values.iter().all(|v| v.len() <= MAX_VALUE);
+    /// Gives the secrets, one per field in the order of `fields`. Too many or too few is a
+    /// refusal: nothing half-answered is sent. A value cannot be too long: a typed secret has
+    /// no room for more than `MAX_VALUE`.
+    pub fn answer(self, values: Vec<Typed>) {
+        let right = values.len() == self.fields.len();
         let _ = self.reply.send(right.then_some(values));
     }
 

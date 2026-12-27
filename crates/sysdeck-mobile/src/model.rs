@@ -1,7 +1,7 @@
 //! What the panel knows about mobile broadband: the modems and the profiles that say how to
 //! connect them.
 
-use sysdeck_core::gsm_profile::GsmProfile;
+use sysdeck_core::{gsm_profile::GsmProfile, typed::Typed};
 
 /// Most modems kept. A machine has one or two.
 pub const MAX_MODEMS: usize = 8;
@@ -89,18 +89,19 @@ impl Deleting {
     }
 }
 
-/// A PIN. It never shows in `Debug`, so it cannot end up in a log or a panic message.
+/// A PIN. It never shows in `Debug`, so it cannot end up in a log or a panic message, and it is
+/// wiped when it is dropped.
 #[derive(Clone, PartialEq, Eq)]
-pub struct Pin(String);
+pub struct Pin(Typed);
 
 impl Pin {
     /// `None` unless it is 4 to 8 digits.
     pub fn new(text: &str) -> Option<Self> {
-        sysdeck_core::gsm_profile::is_pin(text).then(|| Self(text.to_owned()))
+        sysdeck_core::gsm_profile::is_pin(text).then(|| Self(Typed::of(text)))
     }
 
     pub fn expose(&self) -> &str {
-        &self.0
+        self.0.expose()
     }
 }
 

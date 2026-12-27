@@ -204,7 +204,7 @@ fn a_question_is_answered_through_its_receiver_and_can_be_given_up_on() {
     question.give_up();
     assert!(question.is_cancelled());
     question.answer(vec!["hunter2".into()]);
-    assert_eq!(answer.try_recv().unwrap(), Some(vec!["hunter2".to_owned()]));
+    assert_eq!(answer.try_recv().unwrap(), Some(vec![Typed::of("hunter2")]));
 }
 
 #[test]

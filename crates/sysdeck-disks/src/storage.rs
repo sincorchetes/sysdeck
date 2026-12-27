@@ -4,6 +4,7 @@
 use std::fmt;
 
 use futures_util::future::BoxFuture;
+use sysdeck_core::typed::Typed;
 use tokio::sync::mpsc;
 
 use crate::model::{Block, FsKind, Snapshot, TableKind};
@@ -55,7 +56,7 @@ pub enum Action {
     },
     Unlock {
         block: String,
-        passphrase: String,
+        passphrase: Typed,
     },
     Lock {
         block: String,
@@ -75,7 +76,7 @@ pub enum Action {
         block: String,
         fs: FsKind,
         label: String,
-        passphrase: Option<String>,
+        passphrase: Option<Typed>,
         guard: TargetGuard,
     },
     CreatePartition {
@@ -84,7 +85,7 @@ pub enum Action {
         size: u64,
         fs: FsKind,
         label: String,
-        passphrase: Option<String>,
+        passphrase: Option<Typed>,
     },
     DeletePartition {
         partition: String,
