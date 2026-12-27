@@ -4,10 +4,14 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use sysdeck_backup_lvm::Exec;
+use sysdeck_backup_proc::ToolDirs;
 use sysdeck_backup_snap::RunnerError;
 
 fn sh(deadline_ms: u64) -> Exec {
-    Exec::new(Path::new("/bin"), Duration::from_millis(deadline_ms))
+    Exec::new(
+        &ToolDirs::one(Path::new("/bin")),
+        Duration::from_millis(deadline_ms),
+    )
 }
 
 fn say(exec: &Exec, script: &str) -> Result<(bool, String), RunnerError> {
@@ -96,7 +100,7 @@ fn a_program_that_is_busy_for_a_moment_is_tried_again_and_one_that_stays_busy_is
     let script = dir.path().join("tool");
     fs::write(&script, "#!/bin/sh\necho ready\n").unwrap();
     fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
-    let exec = Exec::new(dir.path(), Duration::from_secs(5));
+    let exec = Exec::new(&ToolDirs::one(dir.path()), Duration::from_secs(5));
     // Open for writing, `exec` of it is refused (ETXTBSY) until it is closed.
     let writer: File = OpenOptions::new().append(true).open(&script).unwrap();
     let closer = std::thread::spawn(move || {
@@ -122,4 +126,27 @@ fn a_program_that_is_not_there_is_an_error_at_once_and_is_not_tried_again() {
     let started = Instant::now();
     assert!(sh(5000).run("no-such-program", &[]).is_err());
     assert!(started.elapsed() < Duration::from_millis(200));
+}
+
+#[test]
+fn a_program_is_taken_from_the_first_folder_that_has_it_and_the_path_is_the_list() {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    let (first, second) = (
+        sysdeck_testutil::TempDir::new("lvm-exec-1st"),
+        sysdeck_testutil::TempDir::new("lvm-exec-2nd"),
+    );
+    for (dir, name, body) in [
+        (&first, "lvs", "echo first-lvs"),
+        (&second, "lvs", "echo second-lvs"),
+        (&second, "mount", "echo \"$PATH\""),
+    ] {
+        let path = dir.path().join(name);
+        fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let list = format!("{}:{}", first.path().display(), second.path().display());
+    let exec = Exec::new(&ToolDirs::parse(&list).unwrap(), Duration::from_secs(5));
+    assert_eq!(exec.run("lvs", &[]).unwrap().stdout, "first-lvs\n");
+    assert_eq!(exec.run("mount", &[]).unwrap().stdout, format!("{list}\n"));
 }

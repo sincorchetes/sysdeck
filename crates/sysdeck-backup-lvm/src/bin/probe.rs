@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use sysdeck_backup_proc::ToolDirs;
 
 use sysdeck_backup_lvm::{Exec, FileJournal, FlockLiveness, LvmRunner, RunLock};
 use sysdeck_backup_snap::{
@@ -106,7 +107,10 @@ impl Capture for ProbeCapture {
 }
 
 fn exec(options: &Options, deadline: u64) -> Exec {
-    let exec = Exec::new(&options.bin_dir, Duration::from_secs(deadline));
+    let exec = Exec::new(
+        &ToolDirs::one(&options.bin_dir),
+        Duration::from_secs(deadline),
+    );
     if options.verbose {
         exec.showing_errors()
     } else {

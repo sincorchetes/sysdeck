@@ -1,4 +1,4 @@
-//! `sysdeck-backup-run-btrfs CLASS [--bin-dir DIR] [--mount-root DIR] [--volumes FILE]`: one class of
+//! `sysdeck-backup-run-btrfs CLASS [--bin-dir DIRS] [--mount-root DIR] [--volumes FILE]`: one class of
 //! the Btrfs backups, serving the one connection that systemd gives it as its standard input and
 //! output (`Accept=yes`), and then ending. `CLASS` is `btrfs-snapshot` or `btrfs-mount`; each serves
 //! only the verbs of its job, so the unit of one cannot be made to do the other's work. It holds no
@@ -46,7 +46,7 @@ fn connection() -> std::io::Result<UnixStream> {
 /// close.
 fn class_serving(options: &RunLine, stream: &UnixStream) -> Result<Served, &'static str> {
     let runner = CommandRunner::new(
-        RealExec::new(&options.bin_dir, Deadlines::STANDARD),
+        RealExec::new(&options.bin_dirs, Deadlines::STANDARD),
         RealHost::new(),
     );
     let served = match options.class {
@@ -153,7 +153,10 @@ mod tests {
             "/v",
         ])
         .unwrap();
-        assert_eq!(snapshot.bin_dir, PathBuf::from("/b"));
+        assert_eq!(
+            snapshot.bin_dirs,
+            sysdeck_backup_proc::ToolDirs::one(std::path::Path::new("/b"))
+        );
         assert_eq!(snapshot.mount_root, PathBuf::from("/m"));
         assert_eq!(snapshot.volumes, Some(PathBuf::from("/v")));
     }

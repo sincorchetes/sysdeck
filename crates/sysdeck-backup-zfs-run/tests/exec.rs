@@ -5,6 +5,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use sysdeck_backup_proc::ToolDirs;
 use sysdeck_backup_zfs::{Call, Exec, ExecError, MOST_OUTPUT, Output, Tool};
 use sysdeck_backup_zfs_run::{Deadlines, RealExec};
 use sysdeck_testutil::TempDir;
@@ -32,7 +33,7 @@ fn tools(script: &str) -> TempDir {
 
 fn quick(dir: &Path, ms: u64) -> RealExec {
     RealExec::new(
-        dir,
+        &ToolDirs::one(dir),
         Deadlines {
             quick: Duration::from_millis(ms),
             slow: Duration::from_secs(30),
@@ -208,5 +209,35 @@ fn a_tool_that_is_busy_to_exec_is_tried_again_and_one_that_is_missing_is_not() {
     assert!(
         started.elapsed() < Duration::from_millis(300),
         "no second try"
+    );
+}
+
+#[test]
+fn a_tool_is_taken_from_the_first_folder_that_has_it_and_the_path_is_the_list() {
+    let (first, second) = (TempDir::new("zfs-run-1st"), TempDir::new("zfs-run-2nd"));
+    for (dir, name, body) in [
+        (&first, "zfs", "echo first-zfs"),
+        (&second, "zfs", "echo second-zfs"),
+        (&second, "mount", "echo \"$PATH\""),
+    ] {
+        let path = dir.path().join(name);
+        fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let list = format!("{}:{}", first.path().display(), second.path().display());
+    let mut run = RealExec::new(
+        &ToolDirs::parse(&list).unwrap(),
+        Deadlines {
+            quick: Duration::from_secs(5),
+            slow: Duration::from_secs(30),
+        },
+    );
+    assert_eq!(
+        run.run(&call(Tool::Zfs, &[])),
+        Ok(Output::ok("first-zfs\n"))
+    );
+    assert_eq!(
+        run.run(&call(Tool::Mount, &[])),
+        Ok(Output::ok(&format!("{list}\n")))
     );
 }

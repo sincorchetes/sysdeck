@@ -2,11 +2,11 @@
 //! deadline and a cap on what it may print.
 
 use std::io::Read;
-use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use sysdeck_backup_proc::ToolDirs;
 use sysdeck_backup_snap::RunnerError;
 
 /// More than this on the standard output is not a listing of ours.
@@ -16,7 +16,7 @@ const BUSY_TRIES: u32 = 20;
 const BUSY_WAIT: Duration = Duration::from_millis(25);
 
 pub struct Exec {
-    bin_dir: PathBuf,
+    bin_dirs: ToolDirs,
     deadline: Duration,
     show_errors: bool,
 }
@@ -27,10 +27,10 @@ pub struct Output {
 }
 
 impl Exec {
-    /// The programs are looked up in `bin_dir` only, never by `PATH`.
-    pub fn new(bin_dir: &Path, deadline: Duration) -> Self {
+    /// Each program is the one of the first folder of `bin_dirs` that has it, never one found by `PATH`.
+    pub fn new(bin_dirs: &ToolDirs, deadline: Duration) -> Self {
         Self {
-            bin_dir: bin_dir.to_path_buf(),
+            bin_dirs: bin_dirs.clone(),
             deadline,
             show_errors: false,
         }
@@ -51,12 +51,12 @@ impl Exec {
         } else {
             Stdio::null()
         };
-        let mut command = Command::new(self.bin_dir.join(program));
+        let mut command = Command::new(self.bin_dirs.find(program));
         command
             .args(args)
             .env_clear()
             .env("LC_ALL", "C")
-            .env("PATH", &self.bin_dir)
+            .env("PATH", self.bin_dirs.path_env())
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(stderr);

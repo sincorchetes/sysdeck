@@ -16,6 +16,7 @@ DATADIR     ?= $(PREFIX)/share
 UNITDIR     ?= $(PREFIX)/lib/systemd/system
 SYSUSERSDIR ?= $(PREFIX)/lib/sysusers.d
 TMPFILESDIR ?= $(PREFIX)/lib/tmpfiles.d
+MODULESLOADDIR ?= $(PREFIX)/lib/modules-load.d
 UDEVDIR     ?= $(PREFIX)/lib/udev/rules.d
 # Where `cargo build --release` left the programs.
 TARGET      ?= ../target/release
@@ -47,10 +48,11 @@ ZFS_CLASSES = read dataset pool create destroy key
 
 # The two classes of the system backups that hold CAP_SYS_ADMIN (see docs/design/backups.md).
 BACKUP_CLASSES = snapshot mount capture restore zfs-snapshot zfs-mount btrfs-snapshot btrfs-mount
-# The one folder that has lvs, vgs, lvcreate, lvchange, lvremove, blkid, mount and umount: the
-# classes look for their programs there and nowhere else. Where `mount` is in another folder than
-# LVM (a system that has not merged /usr), make a folder of links and point this at it.
-TOOLDIR     ?= /usr/sbin
+# The folders of the programs the classes run (lvs, lvcreate, blkid, mount, btrfs, zfs...), as a
+# list like PATH: absolute, no empty part, no repeats. Each program is taken from the first folder
+# that has it, and the same list is the PATH of the program. A system that has not merged /usr
+# keeps them in two folders (Debian: btrfs and mount in /usr/bin, lvm in /usr/sbin).
+TOOLDIR     ?= /usr/sbin:/usr/bin
 
 # The folder of the repository of the backups, which the unit that copies may write, and the
 # option of the driver of a run that makes it copy: empty, a run is a trial and copies nothing.
@@ -159,6 +161,7 @@ install:
 	$(SUBST) udev.rules.in | install -Dm0644 /dev/stdin $(DESTDIR)$(UDEVDIR)/70-sysdeck.rules
 	install -Dm0644 sysusers.conf $(DESTDIR)$(SYSUSERSDIR)/sysdeck.conf
 	install -Dm0644 tmpfiles.conf $(DESTDIR)$(TMPFILESDIR)/sysdeck.conf
+	install -Dm0644 modules-load.conf $(DESTDIR)$(MODULESLOADDIR)/sysdeck-backup.conf
 	install -Dm0644 ../data/polkit/org.sysdeck.policy $(DESTDIR)$(DATADIR)/polkit-1/actions/org.sysdeck.policy
 	install -Dm0644 polkit-rules.js $(DESTDIR)$(DATADIR)/polkit-1/rules.d/60-sysdeck.rules
 	# The font of the icons, with its license beside it, as the OFL asks.
@@ -192,7 +195,7 @@ uninstall:
 	rm -f $(DESTDIR)$(DATADIR)/polkit-1/rules.d/60-sysdeck.rules
 	# What sysdeck set in the kernel does not outlive it.
 	if [ -z "$(DESTDIR)" ]; then rm -f /etc/sysctl.d/90-sysdeck.conf /etc/systemd/logind.conf.d/90-sysdeck.conf; fi
-	rm -f $(DESTDIR)$(TMPFILESDIR)/sysdeck.conf
+	rm -f $(DESTDIR)$(TMPFILESDIR)/sysdeck.conf $(DESTDIR)$(MODULESLOADDIR)/sysdeck-backup.conf
 	rm -f $(DESTDIR)$(UDEVDIR)/70-sysdeck.rules $(DESTDIR)$(SYSUSERSDIR)/sysdeck.conf \
 		$(DESTDIR)$(DATADIR)/polkit-1/actions/org.sysdeck.policy
 

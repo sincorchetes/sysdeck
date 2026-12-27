@@ -1,4 +1,4 @@
-//! `sysdeck-backup-run-zfs CLASS [--bin-dir DIR] [--mount-root DIR] [--volumes FILE]`: one class of the
+//! `sysdeck-backup-run-zfs CLASS [--bin-dir DIRS] [--mount-root DIR] [--volumes FILE]`: one class of the
 //! ZFS backups, serving the one connection that systemd gives it as its standard input and output
 //! (`Accept=yes`), and then ending. `CLASS` is `zfs-snapshot` or `zfs-mount`; each serves only the
 //! verbs of its job, so the unit of one cannot be made to do the other's work. It holds no
@@ -44,7 +44,7 @@ fn connection() -> std::io::Result<UnixStream> {
 /// The class, with the list of datasets held to if it makes snapshots. A class that cannot have
 /// what it needs serves nothing: the client sees the connection close.
 fn class_serving(options: &RunLine, stream: &UnixStream) -> Result<Served, &'static str> {
-    let runner = CommandRunner::new(RealExec::new(&options.bin_dir, Deadlines::STANDARD));
+    let runner = CommandRunner::new(RealExec::new(&options.bin_dirs, Deadlines::STANDARD));
     let served = match options.class {
         Class::ZfsMount => serve_zfs(
             Class::ZfsMount,
@@ -141,7 +141,10 @@ mod tests {
     #[test]
     fn the_lines_of_the_units_are_read() {
         let snapshot = read(&["zfs-snapshot", "--bin-dir", "/b", "--volumes", "/v"]).unwrap();
-        assert_eq!(snapshot.bin_dir, PathBuf::from("/b"));
+        assert_eq!(
+            snapshot.bin_dirs,
+            sysdeck_backup_proc::ToolDirs::one(std::path::Path::new("/b"))
+        );
         assert_eq!(snapshot.volumes, Some(PathBuf::from("/v")));
         let mount = read(&["zfs-mount", "--bin-dir", "/b", "--mount-root", "/m"]).unwrap();
         assert_eq!(mount.mount_root, PathBuf::from("/m"));

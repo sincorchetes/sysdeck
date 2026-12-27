@@ -5,22 +5,23 @@
 
 use std::ffi::OsString;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use sysdeck_backup_proc::ToolDirs;
 use sysdeck_cli::{Opt, Parsed, Spec, handle};
 
 use crate::Class;
 
 /// What follows the name of the program, in its `usage`.
-pub const SYNOPSIS: &str = "CLASS [--bin-dir DIR] [--mount-root DIR] [--volumes FILE]";
+pub const SYNOPSIS: &str = "CLASS [--bin-dir DIRS] [--mount-root DIR] [--volumes FILE]";
 
 /// The three options, for the `options` of the table of each program.
 pub const OPTIONS: &[Opt<'static>] = &[
     Opt {
         long: "bin-dir",
         short: None,
-        value: Some("DIR"),
-        help: "The folder of the tools it runs (by default /run/current-system/sw/bin).",
+        value: Some("DIRS"),
+        help: "The folders of the tools it runs, absolute and separated by ':' like a PATH; each tool is the one of the first folder that has it (by default /run/current-system/sw/bin).",
     },
     Opt {
         long: "mount-root",
@@ -40,7 +41,8 @@ pub const OPTIONS: &[Opt<'static>] = &[
 #[derive(Debug, PartialEq, Eq)]
 pub struct RunLine {
     pub class: Class,
-    pub bin_dir: PathBuf,
+    /// Where the tools are: the folders of `--bin-dir`, in the order they are looked in.
+    pub bin_dirs: ToolDirs,
     pub mount_root: PathBuf,
     pub volumes: Option<PathBuf>,
 }
@@ -57,12 +59,13 @@ impl RunLine {
             .and_then(Class::parse)
             .filter(|class| accepts.contains(class))
             .ok_or("that is not a class this program serves")?;
+        let bin_dirs = match parsed.value("bin-dir") {
+            Some(list) => ToolDirs::parse(list)?,
+            None => ToolDirs::one(Path::new("/run/current-system/sw/bin")),
+        };
         Ok(Self {
             class,
-            bin_dir: parsed.value("bin-dir").map_or_else(
-                || PathBuf::from("/run/current-system/sw/bin"),
-                PathBuf::from,
-            ),
+            bin_dirs,
             mount_root: parsed
                 .value("mount-root")
                 .map_or_else(|| PathBuf::from("/run/sysdeck-backup-mnt"), PathBuf::from),
