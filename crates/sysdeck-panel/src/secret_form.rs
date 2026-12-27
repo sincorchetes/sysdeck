@@ -7,14 +7,25 @@ use crossterm::event::KeyCode;
 /// Longest secret taken, in bytes.
 pub const MAX_SECRET: usize = 1024;
 
-/// What a key did to the form.
-#[derive(Debug, PartialEq, Eq)]
+/// What a key did to the form. The secrets are in no `Debug` of this, so that a log line, a
+/// failed comparison or the message of a panic never has them: only how many there are.
+#[derive(PartialEq, Eq)]
 pub enum SecretOutcome {
     /// Still on screen.
     Open,
     Cancelled,
     /// Every secret was typed: here they are, in the order they were asked.
     Submit(Vec<String>),
+}
+
+impl std::fmt::Debug for SecretOutcome {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Open => f.write_str("Open"),
+            Self::Cancelled => f.write_str("Cancelled"),
+            Self::Submit(secrets) => write!(f, "Submit([hidden; {}])", secrets.len()),
+        }
+    }
 }
 
 pub struct SecretForm {
