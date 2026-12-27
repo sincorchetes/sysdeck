@@ -168,6 +168,18 @@ fn keep_and_replace(path: &Path, temp: &Path) -> io::Result<()> {
     fs::rename(temp, path)
 }
 
+/// Takes away what `write_if_unchanged` kept of the file from before (`<file>.bak`), for when
+/// it must not outlive the change: it holds the ways in that the file had then. One that is not
+/// there is fine. The name is taken away; what the disk held under it is not wiped.
+pub fn forget_previous(path: &Path) -> Result<(), Error> {
+    let _turn = Turn::take_for(&sibling(path, "lock"), WAIT)?;
+    match fs::remove_file(sibling(path, "bak")) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error.into()),
+        _ => {}
+    }
+    sync_folder(path)
+}
+
 fn sync_folder(path: &Path) -> Result<(), Error> {
     let folder = path.parent().ok_or(Error::Unsafe)?;
     File::open(folder)?.sync_all()?;

@@ -107,6 +107,6 @@ impl State {
         let params = self.params;
         let mut next = self.editable(now)?;
         next.set_slot(SlotKind::Own, password, params)?;
-        self.save(next)
+        self.save_slots(next)
     }
 }

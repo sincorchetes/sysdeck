@@ -32,7 +32,7 @@ impl Scratch {
     }
 }
 
-fn fields(name: &str, secret: &str) -> Fields {
+pub(super) fn fields(name: &str, secret: &str) -> Fields {
     Fields {
         name: name.into(),
         attributes: BTreeMap::from([("user".to_owned(), "ana".to_owned())]),
