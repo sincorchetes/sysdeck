@@ -3,8 +3,11 @@
 //! Numbers and not names: nothing here reads a file of accounts.
 
 use std::fs;
-use std::os::unix::fs::{MetadataExt, lchown};
+use std::os::unix::fs::MetadataExt;
 use std::path::Path;
+
+use rustix::fs::FileType;
+use sysdeck_backup_restore::{Dir, RestoreError};
 
 /// A folder of a repository that was just made holds a handful of files; a tree this deep or
 /// this wide is not that, and is left alone.
@@ -32,27 +35,42 @@ impl Owner {
     }
 }
 
-/// Gives `root` and everything under it to `owner`. Links are changed, never followed.
+/// Gives the folder `root` and everything under it to `owner`. Links are changed, never followed.
+///
+/// Root runs this over a tree that may already belong to somebody else (the tool gives the
+/// repository again after writing to it), so no path is walked: each folder is opened from the one
+/// that holds it, never through a link, and each entry is given by its name in that open folder.
+/// A folder that is swapped for a link while this runs is not entered, and what is given is in
+/// the folder that was opened. The folders are given after what is in them, and `root` last.
 pub fn give(root: &Path, owner: Owner) -> std::io::Result<()> {
-    let mut left = MAX_ENTRIES;
-    walk(root, owner, 0, &mut left)
+    let name = root.file_name().and_then(|name| name.to_str());
+    let (Some(parent), Some(name)) = (root.parent(), name) else {
+        return Err(std::io::Error::other("not a folder with a name"));
+    };
+    let parent = Dir::open(parent).map_err(failed)?;
+    // `root` itself is the first entry.
+    let mut left = MAX_ENTRIES - 1;
+    inside(&parent.child(name).map_err(failed)?, owner, 1, &mut left).map_err(failed)?;
+    parent.give(name, owner.uid, owner.gid).map_err(failed)
 }
 
-fn walk(path: &Path, owner: Owner, depth: usize, left: &mut usize) -> std::io::Result<()> {
-    *left = left
-        .checked_sub(1)
-        .ok_or_else(|| std::io::Error::other("too many entries"))?;
-    lchown(path, Some(owner.uid), Some(owner.gid))?;
-    let is_dir = fs::symlink_metadata(path)?.file_type().is_dir();
-    if is_dir {
-        if depth >= MAX_DEPTH {
-            return Err(std::io::Error::other("too deep"));
+fn inside(dir: &Dir, owner: Owner, depth: usize, left: &mut usize) -> Result<(), RestoreError> {
+    for (name, kind) in dir.names()? {
+        *left = left.checked_sub(1).ok_or(RestoreError::TooMany)?;
+        let name = std::str::from_utf8(&name).map_err(|_| RestoreError::Io)?;
+        if kind == FileType::Directory {
+            if depth >= MAX_DEPTH {
+                return Err(RestoreError::TooDeep);
+            }
+            inside(&dir.child(name)?, owner, depth + 1, left)?;
         }
-        for entry in fs::read_dir(path)? {
-            walk(&entry?.path(), owner, depth + 1, left)?;
-        }
+        dir.give(name, owner.uid, owner.gid)?;
     }
     Ok(())
+}
+
+fn failed(error: RestoreError) -> std::io::Error {
+    std::io::Error::other(format!("{error:?}"))
 }
 
 /// The owner of a path, as numbers.
