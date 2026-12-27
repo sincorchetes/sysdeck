@@ -2,11 +2,11 @@
 //! asked, and what the layer of Btrfs makes of what comes back. The process itself is
 //! `sysdeck-backup-proc`.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use sysdeck_backup_btrfs::{Call, Exec, ExecError, MOST_OUTPUT, Output, Tool};
-use sysdeck_backup_proc as proc;
+use sysdeck_backup_proc::{self as proc, ToolDirs};
 
 /// How long each kind of call has. Reading and making a snapshot are quick; deleting one, mounting and
 /// unmounting may wait for the file system or for whoever has the files open.
@@ -34,21 +34,21 @@ impl Deadlines {
 }
 
 pub struct RealExec {
-    bin_dir: PathBuf,
+    bin_dirs: ToolDirs,
     deadlines: Deadlines,
 }
 
 impl RealExec {
-    /// The tools are looked up in `bin_dir` only, never by `PATH`.
-    pub fn new(bin_dir: &Path, deadlines: Deadlines) -> Self {
+    /// Each tool is the one of the first folder of `bin_dirs` that has it, never one found by `PATH`.
+    pub fn new(bin_dirs: &ToolDirs, deadlines: Deadlines) -> Self {
         Self {
-            bin_dir: bin_dir.to_path_buf(),
+            bin_dirs: bin_dirs.clone(),
             deadlines,
         }
     }
 
     fn program(&self, tool: Tool) -> PathBuf {
-        self.bin_dir.join(match tool {
+        self.bin_dirs.find(match tool {
             Tool::Btrfs => "btrfs",
             Tool::Mount => "mount",
             Tool::Umount => "umount",
@@ -65,7 +65,7 @@ impl Exec for RealExec {
         let done = proc::run(
             &self.program(call.tool),
             &call.args,
-            &self.bin_dir,
+            &self.bin_dirs.path_env(),
             self.deadlines.of(call),
             MOST_OUTPUT,
         )

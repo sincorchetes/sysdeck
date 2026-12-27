@@ -15,6 +15,10 @@
     deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
 )]
 
+mod dirs;
+
+pub use dirs::{MOST_FOLDERS, ToolDirs};
+
 use std::io::Read;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};

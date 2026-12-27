@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use sysdeck_backup_lvm::{Exec, LvmRunner};
+use sysdeck_backup_proc::ToolDirs;
 use sysdeck_backup_snap::{LvRef, LvUuid, LvmName, SnapRef, SnapshotName};
 use sysdeck_testutil::TempDir;
 
@@ -151,9 +152,12 @@ impl Bench {
         if !self.dir.path().join("mountinfo").exists() {
             self.mountinfo("");
         }
-        LvmRunner::new(Exec::new(&self.bin(), deadline), &self.mount_root())
-            .with_mountinfo(&self.dir.path().join("mountinfo"))
-            .with_dm_dir(&self.dm_dir())
+        LvmRunner::new(
+            Exec::new(&ToolDirs::one(&self.bin()), deadline),
+            &self.mount_root(),
+        )
+        .with_mountinfo(&self.dir.path().join("mountinfo"))
+        .with_dm_dir(&self.dm_dir())
     }
 }
 

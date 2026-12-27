@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use sysdeck_backup_btrfs::{Call, Exec, ExecError, MOST_OUTPUT, Output, Tool};
 use sysdeck_backup_btrfs_run::{Deadlines, RealExec};
+use sysdeck_backup_proc::ToolDirs;
 use sysdeck_testutil::TempDir;
 
 const SYSTEM: &str = "PATH=/run/current-system/sw/bin:/usr/bin:/bin";
@@ -31,7 +32,7 @@ fn tools(script: &str) -> TempDir {
 
 fn exec(dir: &Path, quick_ms: u64) -> RealExec {
     RealExec::new(
-        dir,
+        &ToolDirs::one(dir),
         Deadlines {
             quick: Duration::from_millis(quick_ms),
             slow: Duration::from_secs(30),
@@ -145,4 +146,34 @@ fn what_is_not_text_is_read_lossily_so_that_one_strange_name_does_not_stop_the_o
     let said = exec(dir.path(), 5000).run(&call(Tool::Btrfs, &[])).unwrap();
     assert!(said.success);
     assert_eq!(said.stdout, "ID 1 path caf\u{fffd}\n");
+}
+
+#[test]
+fn a_tool_is_taken_from_the_first_folder_that_has_it_and_the_path_is_the_list() {
+    let (first, second) = (TempDir::new("btrfs-run-1st"), TempDir::new("btrfs-run-2nd"));
+    for (dir, name, body) in [
+        (&first, "btrfs", "echo first-btrfs"),
+        (&second, "btrfs", "echo second-btrfs"),
+        (&second, "mount", "echo \"$PATH\""),
+    ] {
+        let path = dir.path().join(name);
+        fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let list = format!("{}:{}", first.path().display(), second.path().display());
+    let mut run = RealExec::new(
+        &ToolDirs::parse(&list).unwrap(),
+        Deadlines {
+            quick: Duration::from_secs(5),
+            slow: Duration::from_secs(30),
+        },
+    );
+    assert_eq!(
+        run.run(&call(Tool::Btrfs, &[])),
+        Ok(Output::ok("first-btrfs\n"))
+    );
+    assert_eq!(
+        run.run(&call(Tool::Mount, &[])),
+        Ok(Output::ok(&format!("{list}\n")))
+    );
 }

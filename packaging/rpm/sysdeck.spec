@@ -137,7 +137,7 @@ install -D -m 0644 packaging/selinux/%{selinuxmodule}.pp.bz2 \
 %make_install -C packaging install-window install-login \
     LOGINDIR=%{_libexecdir}/sysdeck-login SYSCONFDIR=%{_sysconfdir} \
     PREFIX=%{_prefix} BINDIR=%{_bindir} LIBEXECDIR=%{_libexecdir}/%{name} \
-    DATADIR=%{_datadir} UNITDIR=%{_unitdir} SYSUSERSDIR=%{_sysusersdir} TMPFILESDIR=%{_tmpfilesdir} \
+    DATADIR=%{_datadir} UNITDIR=%{_unitdir} SYSUSERSDIR=%{_sysusersdir} TMPFILESDIR=%{_tmpfilesdir} MODULESLOADDIR=%{_modulesloaddir} \
     UDEVDIR=%{_udevrulesdir} TARGET=%{_builddir}/%{name}-%{version}/target/release
 
 %post
@@ -241,6 +241,7 @@ fi
 %{_unitdir}/sysdeck-backup-*.timer
 %{_sysusersdir}/%{name}.conf
 %{_tmpfilesdir}/%{name}.conf
+%{_modulesloaddir}/%{name}-backup.conf
 %{_udevrulesdir}/70-%{name}.rules
 %{_datadir}/dbus-1/system.d/org.sysdeck.*.conf
 %{_datadir}/dbus-1/system-services/org.sysdeck.*.service

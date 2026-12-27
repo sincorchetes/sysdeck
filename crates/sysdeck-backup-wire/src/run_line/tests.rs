@@ -22,7 +22,10 @@ const LVM: &[Class] = &[Class::Snapshot, Class::Mount];
 fn the_defaults_are_the_ones_of_the_units() {
     let line = RunLine::from_parsed(&parsed(&[], &["snapshot"]), LVM).unwrap();
     assert_eq!(line.class, Class::Snapshot);
-    assert_eq!(line.bin_dir, PathBuf::from("/run/current-system/sw/bin"));
+    assert_eq!(
+        line.bin_dirs,
+        ToolDirs::one(Path::new("/run/current-system/sw/bin"))
+    );
     assert_eq!(line.mount_root, PathBuf::from("/run/sysdeck-backup-mnt"));
     assert_eq!(line.volumes, None);
 }
@@ -31,7 +34,7 @@ fn the_defaults_are_the_ones_of_the_units() {
 fn each_option_is_its_own_field() {
     let given = [("bin-dir", "/b"), ("mount-root", "/m"), ("volumes", "/v")];
     let line = RunLine::from_parsed(&parsed(&given, &["mount"]), LVM).unwrap();
-    assert_eq!(line.bin_dir, PathBuf::from("/b"));
+    assert_eq!(line.bin_dirs, ToolDirs::one(Path::new("/b")));
     assert_eq!(line.mount_root, PathBuf::from("/m"));
     assert_eq!(line.volumes, Some(PathBuf::from("/v")));
 }
@@ -40,7 +43,7 @@ fn each_option_is_its_own_field() {
 fn the_last_value_of_an_option_given_twice_wins() {
     let given = [("bin-dir", "/first"), ("bin-dir", "/second")];
     let line = RunLine::from_parsed(&parsed(&given, &["mount"]), LVM).unwrap();
-    assert_eq!(line.bin_dir, PathBuf::from("/second"));
+    assert_eq!(line.bin_dirs, ToolDirs::one(Path::new("/second")));
 }
 
 #[test]
@@ -106,7 +109,7 @@ fn the_line_of_a_unit_is_read() {
     let (line, out, err) = read(&["snapshot", "--bin-dir", "/t", "--volumes", "/etc/v"]);
     let line = line.unwrap();
     assert_eq!(line.class, Class::Snapshot);
-    assert_eq!(line.bin_dir, PathBuf::from("/t"));
+    assert_eq!(line.bin_dirs, ToolDirs::one(Path::new("/t")));
     assert_eq!(line.volumes, Some(PathBuf::from("/etc/v")));
     assert!(out.is_empty() && err.is_empty());
 }
@@ -137,5 +140,18 @@ fn what_is_wrong_ends_with_two_and_says_why() {
         assert_eq!(line, Err(2), "{args:?}");
         assert!(out.is_empty(), "{args:?}");
         assert!(err.contains("Try 'sysdeck-backup-run --help'."), "{err}");
+    }
+}
+
+#[test]
+fn the_folders_of_the_tools_are_a_list_and_a_bad_list_ends_with_two_and_says_why() {
+    let (line, _, _) = read(&["snapshot", "--bin-dir", "/usr/sbin:/usr/bin"]);
+    let dirs = line.unwrap().bin_dirs;
+    assert_eq!(dirs.path_env(), PathBuf::from("/usr/sbin:/usr/bin"));
+    for bad in ["", "/a::/b", ":/a", "bin", "/a:/a"] {
+        let (line, out, err) = read(&["snapshot", "--bin-dir", bad]);
+        assert_eq!(line, Err(2), "{bad:?}");
+        assert!(out.is_empty(), "{bad:?}");
+        assert!(err.contains("--bin-dir"), "{bad:?}: {err}");
     }
 }

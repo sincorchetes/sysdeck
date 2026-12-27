@@ -1,4 +1,4 @@
-//! `sysdeck-backup-run CLASS [--bin-dir DIR] [--mount-root DIR] [--volumes FILE]`: one class of the
+//! `sysdeck-backup-run CLASS [--bin-dir DIRS] [--mount-root DIR] [--volumes FILE]`: one class of the
 //! backups, serving the one connection that systemd gives it as its standard input and output
 //! (`Accept=yes`), and then ending. `CLASS` is `snapshot` or `mount`; each serves only the verbs of
 //! its job, whatever it is asked, so the unit of one cannot be made to do the other's work (see
@@ -47,7 +47,7 @@ fn connection() -> std::io::Result<UnixStream> {
 /// what it needs serves nothing: the client sees the connection close.
 fn class_serving(options: &RunLine, stream: &UnixStream) -> Result<Served, &'static str> {
     let runner = LvmRunner::new(
-        Exec::new(&options.bin_dir, COMMAND_WAIT),
+        Exec::new(&options.bin_dirs, COMMAND_WAIT),
         &options.mount_root,
     );
     let served = match options.class {
@@ -141,7 +141,10 @@ mod tests {
     #[test]
     fn the_lines_of_the_units_are_read() {
         let line = read(&["snapshot", "--bin-dir", "/b", "--volumes", "/v"]).unwrap();
-        assert_eq!(line.bin_dir, std::path::PathBuf::from("/b"));
+        assert_eq!(
+            line.bin_dirs,
+            sysdeck_backup_proc::ToolDirs::one(std::path::Path::new("/b"))
+        );
         assert_eq!(line.volumes, Some(std::path::PathBuf::from("/v")));
     }
 }
