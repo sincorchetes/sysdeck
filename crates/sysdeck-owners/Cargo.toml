@@ -12,7 +12,7 @@ path = "src/bin/sysdeck-owners-probe.rs"
 [dependencies]
 sysdeck-cli.workspace = true
 futures-util.workspace = true
-rustix = { workspace = true, features = ["process", "net", "event"] }
+rustix = { workspace = true, features = ["process", "net", "event", "fs"] }
 sha2 = "0.11"
 tokio = { workspace = true, features = ["sync"] }
 zbus.workspace = true

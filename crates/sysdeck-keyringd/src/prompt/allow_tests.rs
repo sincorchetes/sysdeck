@@ -50,7 +50,17 @@ async fn on_the_bus(
         .unwrap();
     prompter.request_name(PROMPTER).await.unwrap();
     let client = bus.connect().await;
-    (bus, prompter, OnTheBus(client), asked)
+    let told = OnTheBus::telling(client, Arc::new(Says(true)));
+    (bus, prompter, told, asked)
+}
+
+/// An identity that says the same of whoever holds the name.
+struct Says(bool);
+
+impl Identity for Says {
+    fn is_the_prompter(&self, _: &str) -> BoxFuture<'_, bool> {
+        Box::pin(async move { self.0 })
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -85,7 +95,7 @@ async fn an_answer_that_is_not_one_is_a_prompter_that_cannot_be_trusted() {
 #[tokio::test(flavor = "multi_thread")]
 async fn with_no_prompter_the_answer_is_unreachable() {
     let bus = PrivateBus::start();
-    let prompter = OnTheBus(bus.connect().await);
+    let prompter = OnTheBus::telling(bus.connect().await, Arc::new(Says(true)));
     assert!(prompter.allow("/bin/x", Action::Read).await.is_err());
 }
 

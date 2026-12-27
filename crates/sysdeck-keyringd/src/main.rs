@@ -7,7 +7,7 @@ use sysdeck_keyringd::{
     cli,
     config::{idle_limit, secret_service_enabled, vault_folder},
     owners, peer,
-    prompt::OnTheBus,
+    prompt::{Desk, Identity, Installed, OnTheBus, Remembered},
     secret_service::{self, Claim},
     service::{NAME, PATH, Service, ask_to_lock, unsaved::Unsaved},
     shared::Shared,
@@ -122,7 +122,21 @@ async fn serve_secret_service(shared: &Arc<Shared>, session: &Connection, progra
         );
         return;
     }
-    let prompter = Arc::new(OnTheBus(session.clone()));
+    // The same probe tells the programs that ask for secrets and the prompter that is asked
+    // about them.
+    let identity: Arc<dyn Identity> = Arc::new(Remembered::new(Installed::new(
+        session.clone(),
+        programs.clone(),
+    )));
+    // Where the prompter says it is there, before nobody can read which program it is.
+    if let Err(error) = session
+        .object_server()
+        .at(PATH, Desk::new(identity.clone()))
+        .await
+    {
+        eprintln!("sysdeck-keyringd: the prompter cannot say it is there: {error}");
+    }
+    let prompter = Arc::new(OnTheBus::telling(session.clone(), identity));
     let peers = Arc::new(peer::OnTheBus::new(session.clone(), programs));
     match secret_service::serve(session, shared.clone(), prompter, peers).await {
         Ok(Claim::Served) => eprintln!("sysdeck-keyringd: the Secret Service is served"),
@@ -136,7 +150,7 @@ async fn serve_secret_service(shared: &Arc<Shared>, session: &Connection, progra
 /// The agent of NetworkManager: served on the system bus and told to NetworkManager whenever it
 /// is there. A failure is said and the rest goes on.
 async fn serve_networkmanager(shared: &Arc<Shared>, session: &Connection, system: &Connection) {
-    let prompter = Arc::new(OnTheBus(session.clone()));
+    let prompter = Arc::new(OnTheBus::new(session.clone()));
     let agent = Agent::new(shared.clone(), prompter, session.clone());
     if let Err(error) = agent::serve(system, agent).await {
         eprintln!("sysdeck-keyringd: the agent of NetworkManager is not served: {error}");

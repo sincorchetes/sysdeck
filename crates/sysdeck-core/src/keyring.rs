@@ -96,6 +96,19 @@ pub trait Unsaved {
     fn get_notes(&self, id: &str) -> zbus::Result<zbus::OwnedFd>;
 }
 
+/// Where the window that asks for the password of the keyring says that it is there, before it
+/// makes its memory private: the keyring reads which program it is then, and believes its
+/// answers afterwards. It never starts the keyring: with none running there is nobody to tell.
+#[zbus::proxy(
+    interface = "org.sysdeck.Keyring1.Prompter",
+    default_service = "org.sysdeck.Keyring1",
+    default_path = "/org/sysdeck/Keyring1"
+)]
+pub trait PrompterDesk {
+    #[zbus(no_autostart)]
+    fn here(&self) -> zbus::Result<()>;
+}
+
 /// Whether the keyring is there and open, asked **without starting it**: a program that only
 /// wants to know must not make the service start (and make a folder) for a user who never
 /// made a keyring.
