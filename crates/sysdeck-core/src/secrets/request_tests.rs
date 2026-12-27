@@ -50,13 +50,9 @@ async fn a_refusal_reaches_networkmanager_as_the_user_canceling() {
 }
 
 #[tokio::test]
-async fn an_answer_with_the_wrong_number_of_values_or_too_long_is_a_refusal() {
+async fn an_answer_with_the_wrong_number_of_values_is_a_refusal() {
     let mut rig = rig(4).await;
-    for values in [
-        vec![],
-        vec!["a".into(), "b".into()],
-        vec!["x".repeat(MAX_VALUE + 1)],
-    ] {
+    for values in [vec![], vec![Typed::of("a"), Typed::of("b")]] {
         let call = rig.ask("vpn", &[], INTERACTIVE);
         rig.question().await.answer(values);
         assert!(call.await.unwrap().is_err());

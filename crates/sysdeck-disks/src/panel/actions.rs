@@ -2,6 +2,7 @@
 
 use crossterm::event::KeyCode;
 use rust_i18n::t;
+use sysdeck_core::typed::Typed;
 use sysdeck_panel::{LineForm, LineOutcome, SecretForm, SecretOutcome};
 
 use super::{DisksPanel, Modal, Row, SecretPurpose};
@@ -222,7 +223,7 @@ impl DisksPanel {
         }
     }
 
-    fn submit_secret(&mut self, purpose: SecretPurpose, mut secrets: Vec<String>) {
+    fn submit_secret(&mut self, purpose: SecretPurpose, mut secrets: Vec<Typed>) {
         match purpose {
             SecretPurpose::Unlock { block_path } => {
                 if let Some(passphrase) = secrets.pop() {

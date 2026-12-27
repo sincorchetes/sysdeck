@@ -8,6 +8,7 @@
 use std::{num::NonZeroUsize, time::Duration};
 
 use futures_util::{StreamExt, future::BoxFuture};
+use sysdeck_core::typed::Typed;
 use tokio::sync::{OnceCell, mpsc};
 use zbus::{
     Connection, MatchRule, MessageStream, OwnedObjectPath, Proxy, message::Type, proxy::MethodFlags,
@@ -194,7 +195,7 @@ impl Storage for Bus {
                         IF_ENC,
                         "Unlock",
                         OwnedObjectPath,
-                        &(passphrase.as_str(), &empty)
+                        &(passphrase.expose(), &empty)
                     )
                 }
                 Action::Lock { block } => {
@@ -228,7 +229,7 @@ impl Storage for Bus {
                     ..
                 } => {
                     require_block(&block)?;
-                    self.format_block(&block, fs, &label, passphrase.as_deref())
+                    self.format_block(&block, fs, &label, passphrase.as_ref().map(Typed::expose))
                         .await
                 }
                 Action::CreatePartition {
@@ -241,8 +242,14 @@ impl Storage for Bus {
                 } => {
                     require_block(&disk)?;
                     let place = (offset, size);
-                    self.create_partition(&disk, place, fs, &label, passphrase.as_deref())
-                        .await
+                    self.create_partition(
+                        &disk,
+                        place,
+                        fs,
+                        &label,
+                        passphrase.as_ref().map(Typed::expose),
+                    )
+                    .await
                 }
                 Action::DeletePartition { partition, .. } => {
                     require_block(&partition)?;

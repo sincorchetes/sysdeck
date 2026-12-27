@@ -72,6 +72,19 @@ impl Typed {
     }
 }
 
+/// A copy has room of its own and is wiped by itself.
+impl Clone for Typed {
+    fn clone(&self) -> Self {
+        Self::of(self.expose())
+    }
+}
+
+impl From<&str> for Typed {
+    fn from(text: &str) -> Self {
+        Self::of(text)
+    }
+}
+
 impl Default for Typed {
     fn default() -> Self {
         Self::new()
@@ -102,6 +115,18 @@ mod tests {
         assert!(!typed.is_empty());
         assert_eq!(Typed::of("seña"), typed);
         assert_ne!(Typed::of("sena"), typed);
+    }
+
+    #[test]
+    fn a_copy_is_the_same_secret_with_room_of_its_own() {
+        let typed = Typed::of("hunter2");
+        let mut copy = typed.clone();
+        assert_eq!(copy, typed);
+        assert_eq!(copy.0.capacity(), typed.0.capacity());
+        copy.push('!');
+        assert_eq!(typed.expose(), "hunter2", "the original is not touched");
+        assert_eq!(Typed::from("hunter2"), typed);
+        assert!(Typed::default().is_empty());
     }
 
     #[test]

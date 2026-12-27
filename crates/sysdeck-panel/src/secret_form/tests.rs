@@ -111,7 +111,7 @@ fn escape_gives_up() {
 
 #[test]
 fn the_secrets_are_in_no_debug_of_the_outcome_and_how_many_there_are_is() {
-    let submitted = SecretOutcome::Submit(vec!["hunter2".to_owned(), "swordfish".to_owned()]);
+    let submitted = SecretOutcome::Submit(vec!["hunter2".into(), "swordfish".into()]);
     let shown = format!("{submitted:?}");
     assert!(
         !shown.contains("hunter2") && !shown.contains("swordfish"),

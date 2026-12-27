@@ -174,7 +174,12 @@ impl Agent {
         let answer = answer.await;
         self.forget(&cancelled);
         match answer {
-            Ok(Some(values)) => Ok(fields::reply(&setting_name, &keys, values)),
+            // What goes on the bus is a copy that the bus library makes and nobody wipes: this
+            // is where the secrets stop being ours to wipe.
+            Ok(Some(values)) => {
+                let given = values.iter().map(|v| v.expose().to_owned()).collect();
+                Ok(fields::reply(&setting_name, &keys, given))
+            }
             _ => Err(AgentError::UserCanceled("not given".into())),
         }
     }
