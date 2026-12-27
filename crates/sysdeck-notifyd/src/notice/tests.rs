@@ -183,3 +183,31 @@ fn tags_are_taken_out_and_a_lone_sign_is_left() {
         "<b> &lt; \"'"
     );
 }
+
+#[test]
+fn many_signs_that_nothing_closes_are_all_left_and_take_no_time() {
+    let body = "<a".repeat(2 * 1024 * 1024);
+    let started = std::time::Instant::now();
+    assert_eq!(without_markup(&body), body);
+    assert!(started.elapsed() < Duration::from_secs(2));
+}
+
+#[test]
+fn a_tag_before_a_sign_that_nothing_closes_is_still_taken_out() {
+    assert_eq!(without_markup("<b>x</b> <i <u"), "x <i <u");
+    assert_eq!(without_markup("1 < 2 <b>x</b>"), "1 < 2 x");
+}
+
+#[test]
+fn only_the_start_of_a_body_is_looked_at_and_a_character_is_never_cut() {
+    assert_eq!(start_of("abc", 2), "ab");
+    assert_eq!(start_of("abc", 3), "abc");
+    assert_eq!(start_of("abc", 9), "abc");
+    assert_eq!(start_of("añb", 2), "a");
+    let long = format!("{}<b>late</b>", "x".repeat(MOST_RAW_BODY));
+    let shown = notice("app", "s", &long, &[], &hints(&[]), -1, Timing::default());
+    assert_eq!(shown.body, "x".repeat(MOST_BODY));
+    let tagged = format!("<b>{}</b>", "y".repeat(MOST_RAW_BODY));
+    let shown = notice("app", "s", &tagged, &[], &hints(&[]), -1, Timing::default());
+    assert_eq!(shown.body, "y".repeat(MOST_BODY));
+}

@@ -10,6 +10,9 @@ use zbus::{OwnedVariant, Variant};
 const MOST_APP: usize = 40;
 const MOST_SUMMARY: usize = 160;
 const MOST_BODY: usize = 400;
+/// The bytes of a body that are looked at for tags: what is shown of it is `MOST_BODY`
+/// characters, and a program may send megabytes.
+const MOST_RAW_BODY: usize = 16_384;
 /// The longest a notice that says a time stays.
 const LONGEST: Duration = Duration::from_secs(60);
 /// A notice of low urgency stays no longer than this, whatever the usual time is.
@@ -96,7 +99,7 @@ pub fn notice(
     Notice {
         app: clean(app, MOST_APP),
         summary: clean(summary, MOST_SUMMARY),
-        body: clean(&without_markup(body), MOST_BODY),
+        body: clean(&without_markup(start_of(body, MOST_RAW_BODY)), MOST_BODY),
         urgency,
         lasts: lasts(expire, urgency, passing, timing),
         level,
@@ -150,10 +153,17 @@ pub fn clean(text: &str, most: usize) -> String {
         .collect()
 }
 
-/// Some programs send tags even when told we draw plain text.
+/// The first `most` bytes of `text`, cut where a character ends.
+fn start_of(text: &str, most: usize) -> &str {
+    text.get(..text.floor_char_boundary(most)).unwrap_or(text)
+}
+
+/// Some programs send tags even when told we draw plain text. Each character is looked at
+/// once: after a `<` that nothing closes, nothing later is a tag either.
 fn without_markup(body: &str) -> String {
     let mut plain = String::new();
     let mut rest = body;
+    let mut may_close = true;
     while let Some(open) = rest.find('<') {
         let (before, tag) = rest.split_at(open);
         plain.push_str(before);
@@ -161,7 +171,9 @@ fn without_markup(body: &str) -> String {
             .chars()
             .nth(1)
             .is_some_and(|c| c.is_ascii_alphabetic() || c == '/');
-        match tag.find('>').filter(|_| is_tag) {
+        let close = (is_tag && may_close).then(|| tag.find('>')).flatten();
+        may_close &= !is_tag || close.is_some();
+        match close {
             Some(close) => rest = tag.get(close + 1..).unwrap_or_default(),
             None => {
                 plain.push('<');
