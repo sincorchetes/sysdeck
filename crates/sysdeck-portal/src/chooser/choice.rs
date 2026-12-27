@@ -1,4 +1,6 @@
-//! What the user is choosing from and what the keys do to it. Nothing is chosen until Enter.
+//! What the user is choosing from and what the keys do to it. Nothing is chosen until Enter, and
+//! Enter chooses nothing until the user has pointed at something: the box takes the keyboard
+//! when a program asks, so an Enter that was meant for another window must not share a screen.
 
 use std::collections::BTreeSet;
 
@@ -41,7 +43,8 @@ pub enum Verdict {
 #[derive(Debug, Clone)]
 pub struct Choice {
     items: Vec<Item>,
-    selected: usize,
+    /// The one waiting for Enter: none until a key or a click points at one.
+    selected: Option<usize>,
     /// Whether several may be shared at once.
     several: bool,
     marked: BTreeSet<usize>,
@@ -56,7 +59,7 @@ impl Choice {
         }
         Some(Self {
             items,
-            selected: 0,
+            selected: None,
             several: false,
             marked: BTreeSet::new(),
         })
@@ -76,7 +79,7 @@ impl Choice {
         &self.items
     }
 
-    pub fn selected(&self) -> usize {
+    pub fn selected(&self) -> Option<usize> {
         self.selected
     }
 
@@ -85,17 +88,21 @@ impl Choice {
     }
 
     fn toggle(&mut self) {
-        if !self.marked.remove(&self.selected) && self.marked.len() < MOST_MARKED {
-            self.marked.insert(self.selected);
+        let Some(selected) = self.selected else {
+            return;
+        };
+        if !self.marked.remove(&selected) && self.marked.len() < MOST_MARKED {
+            self.marked.insert(selected);
         }
     }
 
-    /// What Enter shares: what is marked, or if nothing is, the one waiting.
-    fn chosen(&self) -> Vec<usize> {
+    /// What Enter shares: what is marked, or if nothing is, the one waiting. `None` while the
+    /// user has pointed at nothing.
+    fn chosen(&self) -> Option<Vec<usize>> {
         if self.several && !self.marked.is_empty() {
-            self.marked.iter().copied().collect()
+            Some(self.marked.iter().copied().collect())
         } else {
-            vec![self.selected]
+            self.selected.map(|selected| vec![selected])
         }
     }
 
@@ -105,8 +112,8 @@ impl Choice {
         if index >= self.items.len() {
             return Verdict::Open;
         }
-        let already = self.selected == index;
-        self.selected = index;
+        let already = self.selected == Some(index);
+        self.selected = Some(index);
         if self.several {
             self.toggle();
         } else if already {
@@ -118,11 +125,14 @@ impl Choice {
     pub fn handle(&mut self, key: Key) -> Verdict {
         let last = self.items.len().saturating_sub(1);
         match key {
-            Key::Up => self.selected = self.selected.saturating_sub(1),
-            Key::Down => self.selected = self.selected.saturating_add(1).min(last),
+            // The first arrow points at the first one, whichever arrow it is.
+            Key::Up => self.selected = Some(self.selected.map_or(0, |at| at.saturating_sub(1))),
+            Key::Down => {
+                self.selected = Some(self.selected.map_or(0, |at| at.saturating_add(1).min(last)));
+            }
             Key::Number(number) => {
                 if let Some(index) = number.checked_sub(1).filter(|index| *index <= last) {
-                    self.selected = index;
+                    self.selected = Some(index);
                 }
             }
             Key::Space => {
@@ -130,7 +140,7 @@ impl Choice {
                     self.toggle();
                 }
             }
-            Key::Enter => return Verdict::Chosen(self.chosen()),
+            Key::Enter => return self.chosen().map_or(Verdict::Open, Verdict::Chosen),
             Key::Escape => return Verdict::Cancelled,
         }
         Verdict::Open

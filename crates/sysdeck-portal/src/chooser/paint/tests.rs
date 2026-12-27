@@ -31,7 +31,15 @@ fn text(lines: &[(String, Role)]) -> Vec<&str> {
 #[test]
 fn the_window_names_the_program_and_lists_every_screen_with_the_one_chosen_marked() {
     rust_i18n::set_locale("en-US");
-    let lines = words("org.example.Meet", &choice(), SCREENS);
+    let untouched = words("org.example.Meet", &choice(), SCREENS);
+    assert!(
+        untouched.iter().all(|(_, role)| *role != Role::Chosen),
+        "nothing waits until the user points at one"
+    );
+    assert!(text(&untouched).contains(&"○ 1  DP-1  2560x1440"));
+    let mut pointed = choice();
+    pointed.handle(crate::chooser::choice::Key::Number(1));
+    let lines = words("org.example.Meet", &pointed, SCREENS);
     let shown = text(&lines);
     assert!(shown[1].starts_with("org.example.Meet wants to see your screen"));
     assert!(shown.contains(&"● 1  DP-1  2560x1440"));
@@ -84,11 +92,9 @@ fn the_screens_say_their_own_name_cleaned() {
         position: (0, 0),
         size: (1, 2),
     };
-    let lines = words(
-        "x",
-        &Choice::new(vec![Item::Screen(screen)]).unwrap(),
-        SCREENS,
-    );
+    let mut only = Choice::new(vec![Item::Screen(screen)]).unwrap();
+    only.handle(crate::chooser::choice::Key::Down);
+    let lines = words("x", &only, SCREENS);
     assert!(text(&lines).contains(&"● 1  DP-1  1x2"));
 }
 
@@ -96,6 +102,7 @@ fn the_screens_say_their_own_name_cleaned() {
 fn with_several_each_line_says_whether_it_is_marked_and_the_help_says_how() {
     rust_i18n::set_locale("en-US");
     let mut choice = choice().several(true);
+    choice.handle(crate::chooser::choice::Key::Number(1));
     choice.handle(crate::chooser::choice::Key::Space);
     let lines = words("x", &choice, SCREENS);
     let shown = text(&lines);

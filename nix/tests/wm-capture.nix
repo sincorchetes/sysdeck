@@ -258,9 +258,14 @@ pkgs.testers.runNixOSTest {
     machine.execute(
         alice(f"{call} Start 'oossa{{sv}}' {request}3 {session} test.app \"\" 0 > /tmp/started 2>&1 &")
     )
-    # The window to choose is there, over everything, and Enter shares the first screen.
+    # The window to choose is there, over everything. Nothing waits in it until the user points
+    # at one: an Enter by itself shares nothing, and `1` and then Enter share the first screen.
     machine.sleep(5)
     machine.screenshot("choosing")
+    machine.send_key("ret")
+    machine.sleep(2)
+    machine.fail("grep -q streams /tmp/started")
+    machine.send_key("1")
     machine.send_key("ret")
     try:
         machine.wait_until_succeeds("grep -q streams /tmp/started", timeout=60)
@@ -285,6 +290,7 @@ pkgs.testers.runNixOSTest {
     )
     machine.sleep(5)
     machine.screenshot("choosing-picture")
+    machine.send_key("1")
     machine.send_key("ret")
     try:
         machine.wait_until_succeeds("grep -q uri /tmp/shot", timeout=60)
