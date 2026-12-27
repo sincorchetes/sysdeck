@@ -1,0 +1,16 @@
+# sysdeck-logindd: the one drop-in of logind, in place.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-logindd @LIBEXEC@/sysdeck-logindd {
+  include <abstractions/sysdeck-service>
+
+  @LIBEXEC@/sysdeck-logindd mr,
+
+  /etc/systemd/logind.conf.d/ r,
+  /etc/systemd/logind.conf.d/90-sysdeck.conf rwk,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-logindd>
+}

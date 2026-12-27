@@ -1,0 +1,19 @@
+# sysdeck-groupd: /etc/group and /etc/gshadow, in place, and its folder of copies.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-groupd @LIBEXEC@/sysdeck-groupd {
+  include <abstractions/sysdeck-service>
+
+  @LIBEXEC@/sysdeck-groupd mr,
+
+  /etc/group rwk,
+  /etc/gshadow rwk,
+  /etc/passwd r,
+  /var/lib/sysdeck-group/ rw,
+  /var/lib/sysdeck-group/* rwk,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-groupd>
+}

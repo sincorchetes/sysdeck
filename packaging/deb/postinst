@@ -11,6 +11,13 @@ fi
 if [ "$1" = configure ]; then
     systemd-sysusers sysdeck.conf
     systemd-tmpfiles --create sysdeck.conf || :
+    # The profiles of AppArmor of the services, before they are started again below: a service takes
+    # its profile when it starts. Not where AppArmor is not running (a container, another LSM).
+    if [ -d /sys/kernel/security/apparmor ] && command -v apparmor_parser >/dev/null; then
+        for profile in groupd sysctld logindd repod netd powerd fand gpud; do
+            apparmor_parser -r "/etc/apparmor.d/sysdeck-$profile" || :
+        done
+    fi
     # Not in a container or a chroot, where there is nothing to tell.
     if [ -d /run/systemd/system ]; then
         udevadm control --reload || :

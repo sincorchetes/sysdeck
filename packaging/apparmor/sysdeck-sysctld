@@ -1,0 +1,16 @@
+# sysdeck-sysctld: the one drop-in of sysctl, in place. systemd-sysctl applies it, as root.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-sysctld @LIBEXEC@/sysdeck-sysctld {
+  include <abstractions/sysdeck-service>
+
+  @LIBEXEC@/sysdeck-sysctld mr,
+
+  /etc/sysctl.d/ r,
+  /etc/sysctl.d/90-sysdeck.conf rwk,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-sysctld>
+}

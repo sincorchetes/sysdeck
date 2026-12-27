@@ -1,0 +1,28 @@
+# sysdeck-powerd: a power profile, the savings of USB and SATA, and how a battery is charged. The files
+# are named, not all of /sys/devices: the real path of a link of sysfs is the one that counts.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-powerd @LIBEXEC@/sysdeck-powerd {
+  include <abstractions/sysdeck-service>
+
+  @LIBEXEC@/sysdeck-powerd mr,
+
+  /sys/devices/** r,
+  /sys/class/** r,
+  /sys/firmware/acpi/** r,
+
+  /sys/firmware/acpi/platform_profile w,
+  /sys/devices/virtual/platform-profile/platform-profile-*/profile w,
+  /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference w,
+  /sys/devices/**/power_supply/*/charge_behaviour w,
+  /sys/devices/**/power_supply/*/charge_control_end_threshold w,
+  /sys/devices/**/power_supply/*/charge_control_start_threshold w,
+  /sys/devices/**/power/control w,
+  /sys/devices/**/power/autosuspend_delay_ms w,
+  /sys/devices/**/scsi_host/host*/link_power_management_policy w,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-powerd>
+}

@@ -10,3 +10,11 @@ if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
             sysdeck-sysctld.service sysdeck-logindd.service sysdeck-netd.service \
             sysdeck-selinuxd.service || :
 fi
+
+# The profiles go after the services, which were stopped above: a process that stays in a profile that
+# was removed keeps its limits until it ends. The files stay (they are configuration) until it is purged.
+if [ "$1" = remove ] && [ -d /sys/kernel/security/apparmor ] && command -v apparmor_parser >/dev/null; then
+    for profile in groupd sysctld logindd repod netd powerd fand gpud; do
+        apparmor_parser -R "/etc/apparmor.d/sysdeck-$profile" || :
+    done
+fi

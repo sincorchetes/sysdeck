@@ -1,0 +1,18 @@
+# sysdeck-gpud: power1_cap of the display controllers.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-gpud @LIBEXEC@/sysdeck-gpud {
+  include <abstractions/sysdeck-service>
+
+  @LIBEXEC@/sysdeck-gpud mr,
+
+  /sys/devices/** r,
+  /sys/class/hwmon/** r,
+  /sys/class/drm/** r,
+  /sys/devices/**/hwmon/hwmon*/power1_cap w,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-gpud>
+}
