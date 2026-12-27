@@ -1,0 +1,16 @@
+# sysdeck-ufwd: asks polkit and writes to the journal; the only thing it does about ufw is to send the
+# request, over a socket, to the program that runs it (sysdeck-ufw-run). It writes no file.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-ufwd @LIBEXEC@/sysdeck-ufwd {
+  include <abstractions/sysdeck-service>
+
+  @LIBEXEC@/sysdeck-ufwd mr,
+
+  /run/sysdeck-ufw.sock rw,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-ufwd>
+}

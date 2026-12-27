@@ -16,7 +16,11 @@ NoNewPrivileges=true
 # A root process that could talk to systemd or D-Bus could leave this sandbox: no Unix sockets
 # (the connection it serves is handed to it already open) and nothing of them to be seen.
 RestrictAddressFamilies=AF_NETLINK AF_INET AF_INET6
-InaccessiblePaths=-/run/systemd -/run/dbus
+# Not `/run/systemd`: systemd makes the inaccessible paths from nodes it keeps in
+# `/run/systemd/inaccessible`, so hiding the folder stops the unit from starting (226/NAMESPACE,
+# found on Debian 13), and hiding its private socket is a `mounton` that SELinux denies to `init_t`
+# (found on AlmaLinux 10). With no `AF_UNIX` the process cannot connect to either; that is the wall.
+InaccessiblePaths=-/run/dbus
 IPAddressDeny=any
 
 # Only the rules and the locks. Not ufw.conf nor the .init scripts, which run as root at boot.

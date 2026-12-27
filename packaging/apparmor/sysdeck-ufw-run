@@ -1,0 +1,41 @@
+# sysdeck-ufw-run: runs ufw with a fixed list of arguments, as root with CAP_NET_ADMIN and CAP_NET_RAW.
+# ufw is a program of Python that starts iptables, so they run inside this profile (`ix`). It may write
+# user.rules and user6.rules and the locks, and nothing else of /etc/ufw: ufw.conf and the *.init files
+# are read as code by root at boot. It does not reach systemd or the bus.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-ufw-run @LIBEXEC@/sysdeck-ufw-run {
+  include <abstractions/base>
+  include <abstractions/python>
+  include <abstractions/nameservice>
+
+  @LIBEXEC@/sysdeck-ufw-run mr,
+
+  capability net_admin,
+  capability net_raw,
+  network netlink raw,
+  network inet stream,
+  network inet6 stream,
+
+  /usr/sbin/ r,
+  /usr/sbin/ufw rix,
+  /usr/bin/python3* rix,
+  /usr/sbin/{ip6tables,iptables}* rix,
+  /usr/sbin/xtables-* rix,
+
+  /etc/ufw/ r,
+  /etc/ufw/** r,
+  /etc/ufw/user.rules rwk,
+  /etc/ufw/user6.rules rwk,
+  /etc/default/ufw r,
+  /run/ufw.lock rwk,
+  /run/xtables.lock rwk,
+
+  # ufw and iptables make their temporary files here: the unit has a private /tmp.
+  /{tmp,var/tmp}/* rwk,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-ufw-run>
+}

@@ -14,7 +14,7 @@ if [ "$1" = configure ]; then
     # The profiles of AppArmor of the services, before they are started again below: a service takes
     # its profile when it starts. Not where AppArmor is not running (a container, another LSM).
     if [ -d /sys/kernel/security/apparmor ] && command -v apparmor_parser >/dev/null; then
-        for profile in groupd sysctld logindd repod netd powerd fand gpud daemon signalsd priorityd selinuxd; do
+        for profile in groupd sysctld logindd repod netd powerd fand gpud daemon signalsd priorityd selinuxd ufwd ufw-run; do
             apparmor_parser -r "/etc/apparmor.d/sysdeck-$profile" || :
         done
     fi

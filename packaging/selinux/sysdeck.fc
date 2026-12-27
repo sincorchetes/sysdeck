@@ -1,5 +1,8 @@
 # The programs of the services: /usr/libexec/sysdeck on the RHEL family, /usr/lib/sysdeck on Arch. Each
 # path is written whole: the rule with the longest fixed part wins, and `/usr/libexec(/.*)?` is `bin_t`.
+/usr/libexec/sysdeck/sysdeck-ufwd	--	gen_context(system_u:object_r:sysdeck_ufwd_exec_t,s0)
+/usr/lib/sysdeck/sysdeck-ufwd	--	gen_context(system_u:object_r:sysdeck_ufwd_exec_t,s0)
+/run/sysdeck-ufw\.sock	-s	gen_context(system_u:object_r:sysdeck_ufw_sock_t,s0)
 /usr/libexec/sysdeck/sysdeck-gpud	--	gen_context(system_u:object_r:sysdeck_gpud_exec_t,s0)
 /usr/lib/sysdeck/sysdeck-gpud	--	gen_context(system_u:object_r:sysdeck_gpud_exec_t,s0)
 /usr/libexec/sysdeck/sysdeck-fand	--	gen_context(system_u:object_r:sysdeck_fand_exec_t,s0)
