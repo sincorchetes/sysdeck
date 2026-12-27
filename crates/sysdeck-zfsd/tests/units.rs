@@ -116,7 +116,7 @@ fn no_class_can_reach_systemd_the_network_or_write_anything() {
         assert!(has(service, "RestrictAddressFamilies=AF_NETLINK"), "{word}");
         assert!(has(service, "IPAddressDeny=any"), "{word}");
         assert!(
-            has(service, "InaccessiblePaths=-/run/systemd -/run/dbus"),
+            has(service, "TemporaryFileSystem=/run/systemd:ro"),
             "{word}"
         );
         assert!(

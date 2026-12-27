@@ -195,7 +195,7 @@ fn the_class_that_makes_snapshots_is_sandboxed_and_writes_nothing() {
         "ProtectSystem=strict",
         "ProtectHome=true",
         "PrivateTmp=true",
-        "InaccessiblePaths=-/run/systemd -/run/dbus",
+        "TemporaryFileSystem=/run/systemd:ro",
         "RestrictNamespaces=true",
         "ProtectProc=invisible",
         "SystemCallFilter=~kill pidfd_send_signal",

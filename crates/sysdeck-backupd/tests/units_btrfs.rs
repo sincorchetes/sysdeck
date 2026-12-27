@@ -204,7 +204,7 @@ fn the_class_that_makes_snapshots_is_sandboxed_and_writes_only_where_the_runs_mo
         "ProtectHome=true",
         "PrivateTmp=true",
         "PrivateNetwork=true",
-        "InaccessiblePaths=-/run/systemd -/run/dbus",
+        "TemporaryFileSystem=/run/systemd:ro",
         "RestrictNamespaces=true",
         "ProtectProc=invisible",
         "SystemCallFilter=~kill pidfd_send_signal",
