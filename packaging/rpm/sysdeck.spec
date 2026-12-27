@@ -36,6 +36,8 @@ BuildRequires:  selinux-policy-devel
 # Where the policy goes: `targeted`, the one of RHEL and Fedora.
 %global selinuxtype targeted
 %global selinuxmodule sysdeck
+# The services that have a domain of their own (packaging/selinux).
+%global sysdeck_domain_services sysdeck-groupd.service sysdeck-sysctld.service sysdeck-logindd.service sysdeck-repod.service sysdeck-netd.service sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service
 
 Requires:       dbus
 # Where there is a policy of SELinux, its rules for the services come with the package: without
@@ -161,10 +163,26 @@ systemd-tmpfiles --create %{_tmpfilesdir}/%{name}.conf >/dev/null 2>&1 || :
 %post selinux
 %selinux_modules_install -s %{selinuxtype} %{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule}.pp.bz2
 %selinux_relabel_post -s %{selinuxtype}
+# A service that was running keeps the domain it started in until it is started again: the ones that
+# have a domain of their own now are restarted (they start again on the next call, by D-Bus).
+systemctl try-restart %{sysdeck_domain_services} >/dev/null 2>&1 || :
+
+%preun selinux
+# Before the module goes: a process that is in a domain that no longer exists cannot be signalled by
+# systemd, and the bus refuses to talk to it, so the service would stay broken until a reboot.
+if [ $1 -eq 0 ]; then
+    systemctl stop %{sysdeck_domain_services} >/dev/null 2>&1 || :
+fi
 
 %postun selinux
 if [ $1 -eq 0 ]; then
     %selinux_modules_uninstall -s %{selinuxtype} %{selinuxmodule}
+    # What had a type of the module has none now (`unlabeled_t`), and systemd could not run the
+    # programs: they get the ones of the rest of the policy again.
+    restorecon -RF %{_libexecdir}/%{name} %{_sysconfdir}/sysctl.d/90-sysdeck.conf \
+        %{_sysconfdir}/systemd/logind.conf.d %{_sysconfdir}/netplan %{_sharedstatedir}/sysdeck-group \
+        %{_sharedstatedir}/sysdeck-repo %{_sharedstatedir}/sysdeck-net /run/sysdeck-fan \
+        >/dev/null 2>&1 || :
     %selinux_relabel_post -s %{selinuxtype}
 fi
 

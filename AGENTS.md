@@ -111,6 +111,7 @@ The detailed decisions, documented exceptions and their security reasoning live 
 | Calculator: the arithmetic of `sysdeck-calc` (grammar, precedence, bounds, `f64` shown with 12 digits), then its panel and scientific view | `docs/design/calculator.md` |
 | Finder: find files by name in the home of the user, over an index that a program of the user builds on a timer; no `inotify`, no system-wide index, no new dependency (decided, not built yet) | `docs/design/finder.md` |
 | Packaging (NixOS module, RPM, deb, Arch) | `docs/design/packaging.md` |
+| Mandatory access control of the services: a domain of SELinux (built for the first services) and a profile of AppArmor (not built) for each | `docs/design/mac-policies.md` |
 | Command line of every program: `-h`, `--version`, the table of options (`sysdeck-cli`), which commit a build is | `docs/design/cli.md` |
 | NixOS module audit: every binary, unit, option and parameter against what the module installs | `docs/design/nixos-module-audit.md` |
 | The font of the icons (own, OFL, built from `tools/icon-font`) | `docs/design/icon-font.md` |
