@@ -4,7 +4,10 @@
 use std::{
     ffi::{CString, OsStr},
     fs, io,
-    os::unix::{ffi::OsStrExt, process::CommandExt},
+    os::{
+        fd::OwnedFd,
+        unix::{ffi::OsStrExt, process::CommandExt},
+    },
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
@@ -17,7 +20,7 @@ use nix::{
     },
 };
 
-use crate::{Account, Ids, Request, System};
+use crate::{Account, Ids, Request, System, journal};
 
 pub struct Os;
 
@@ -129,11 +132,20 @@ impl System for Os {
         chdir(path).map_err(io::Error::from)
     }
 
+    fn journal_stream(&mut self, identifier: &str) -> io::Result<OwnedFd> {
+        journal::open(Path::new(journal::SOCKET), identifier)
+    }
+
     /// The environment is exactly the one given, and the input is `/dev/null`: it was a pipe that
-    /// carried the environment, and the session is not to read it.
-    fn exec(&mut self, request: &Request) -> io::Error {
+    /// carried the environment, and the session is not to read it. Both outputs are `output`.
+    fn exec(&mut self, request: &Request, output: OwnedFd) -> io::Error {
+        let errors = match output.try_clone() {
+            Ok(errors) => errors,
+            Err(error) => return error,
+        };
         let mut command = Command::new(&request.program);
         command.args(&request.args).env_clear();
+        command.stdout(output).stderr(errors);
         // The input is the program's own only if the worker asked for it, to leave it a secret.
         command.stdin(if request.keep_input {
             Stdio::inherit()

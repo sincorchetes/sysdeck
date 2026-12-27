@@ -1,4 +1,4 @@
-use std::{collections::VecDeque, ffi::OsString, io};
+use std::{collections::VecDeque, ffi::OsString, fs::File, io, os::fd::OwnedFd};
 
 use super::*;
 
@@ -144,9 +144,16 @@ impl System for Fake {
         }
     }
 
-    fn exec(&mut self, request: &Request) -> io::Error {
+    fn journal_stream(&mut self, identifier: &str) -> io::Result<OwnedFd> {
+        self.step("journal_stream", format!("journal_stream {identifier}"))?;
+        Ok(File::open("/dev/null")?.into())
+    }
+
+    fn exec(&mut self, request: &Request, _: OwnedFd) -> io::Error {
         self.calls
             .push(format!("exec {}", request.program.to_string_lossy()));
+        // The stream is the last thing before the session: nothing is opened after it.
+        assert!(self.calls[self.calls.len() - 2].starts_with("journal_stream "));
         io::Error::other("exec was faked")
     }
 }
@@ -154,7 +161,7 @@ impl System for Fake {
 fn request() -> Request {
     Request {
         user: "ana".to_owned(),
-        program: OsString::from("niri-session"),
+        program: OsString::from("/usr/bin/niri-session"),
         args: vec![],
         env: vec![],
         keep_input: false,

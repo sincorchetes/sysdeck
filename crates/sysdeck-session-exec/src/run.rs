@@ -3,7 +3,7 @@
 
 use std::{convert::Infallible, path::Path};
 
-use crate::{Account, Error, Ids, Request, System};
+use crate::{Account, Error, Ids, Request, System, journal};
 
 /// Starts the session of `request.user`, or says why it did not.
 pub fn run(system: &mut impl System, request: &Request) -> Error {
@@ -42,7 +42,15 @@ fn start(system: &mut impl System, request: &Request) -> Result<Infallible, Erro
         .new_session()
         .map_err(Error::step("starting a session"))?;
     enter_home(system, &account)?;
-    Err(Error::Exec(system.exec(request)))
+    // Opened as the user, so that the journal has the lines of the session as theirs. The output
+    // this program was given is that of the login manager, where the logins are audited: a
+    // session with no stream of its own is not started, and never writes there.
+    let output = system
+        .journal_stream(&journal::identifier(&request.program))
+        .map_err(Error::step(
+            "opening a stream of the journal for the session",
+        ))?;
+    Err(Error::Exec(system.exec(request, output)))
 }
 
 /// Only the three standard descriptors may be open. A descriptor that the worker left open would

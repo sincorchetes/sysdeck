@@ -4,6 +4,7 @@
 
 use std::{
     io,
+    os::fd::OwnedFd,
     path::{Path, PathBuf},
 };
 
@@ -61,6 +62,9 @@ pub trait System {
     fn die_with_parent(&mut self) -> io::Result<()>;
     fn new_session(&mut self) -> io::Result<()>;
     fn change_directory(&mut self, path: &Path) -> io::Result<()>;
-    /// Replaces this process with the session. It only returns, with the reason, if it could not.
-    fn exec(&mut self, request: &Request) -> io::Error;
+    /// A stream of the journal for the lines of `identifier`, as whoever this process is by now.
+    fn journal_stream(&mut self, identifier: &str) -> io::Result<OwnedFd>;
+    /// Replaces this process with the session, which writes to `output` and nowhere else. It
+    /// only returns, with the reason, if it could not.
+    fn exec(&mut self, request: &Request, output: OwnedFd) -> io::Error;
 }

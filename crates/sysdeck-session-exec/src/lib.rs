@@ -14,6 +14,9 @@
 //! - After dropping it **checks** that the real, effective and saved ids are the user's, that the
 //!   groups are exactly theirs, and that it cannot become root again. If any check fails nothing
 //!   is run.
+//! - The session does not write where the login manager does: after the drop it opens a stream
+//!   of the journal of its own, which journald has as the user's, and the session gets that as
+//!   its output. If it cannot, nothing is run ([`journal`]).
 //!
 //! The logic is in [`run`], against the [`System`] trait, so that a test can see the order of the
 //! steps and the checks with a system that fakes the calls (dropping privileges for real needs
@@ -23,6 +26,7 @@
 pub mod cli;
 pub mod error;
 pub mod input;
+pub mod journal;
 pub mod os;
 pub mod request;
 pub mod run;
