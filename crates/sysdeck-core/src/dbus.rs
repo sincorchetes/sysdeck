@@ -7,6 +7,7 @@ use zbus::{Connection, OwnedObjectPath, proxy::CacheProperties};
 pub mod blocking;
 mod boot;
 mod control;
+pub mod owner;
 mod security;
 mod units;
 mod usage;

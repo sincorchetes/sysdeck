@@ -1,5 +1,6 @@
 //! `org.sysdeck.KeyringPrompt1` on the session bus: the keyring asks, the box on the screen
-//! answers. What the user types goes back to the keyring in a pipe.
+//! answers. What the user types goes back to the keyring in a pipe, so only the keyring may
+//! ask: a call from any other program of the session is refused before a box is shown.
 
 use std::{
     collections::HashMap,
@@ -9,12 +10,15 @@ use std::{
     },
 };
 
-use sysdeck_core::keyring::{
-    pipe,
-    prompt::{Action, Kind, NAME, PATH, detail},
+use sysdeck_core::{
+    dbus::owner::{Refused, require_owner},
+    keyring::{
+        self, pipe,
+        prompt::{Action, Kind, NAME, PATH, detail},
+    },
 };
 use tokio::sync::oneshot;
-use zbus::{Connection, OwnedFd, fdo, interface};
+use zbus::{Connection, OwnedFd, fdo, interface, message::Header};
 
 use crate::ask::{Question, Wants};
 
@@ -68,7 +72,12 @@ impl Prompter {
         &self,
         kind: &str,
         details: HashMap<String, String>,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
     ) -> fdo::Result<(bool, OwnedFd)> {
+        require_owner(connection, header.sender(), keyring::NAME)
+            .await
+            .map_err(|Refused(why)| fdo::Error::AccessDenied(why))?;
         let kind =
             Kind::parse(kind).ok_or_else(|| fdo::Error::InvalidArgs("not a question".into()))?;
         let attempts_left = details
