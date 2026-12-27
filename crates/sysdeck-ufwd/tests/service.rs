@@ -3,7 +3,10 @@
 use std::sync::{Arc, Mutex};
 
 use sysdeck_audit::Journal;
-use sysdeck_authz::{AuthError, testing::Scripted};
+use sysdeck_authz::{
+    AuthError, Details,
+    testing::{Scripted, assert_told},
+};
 use sysdeck_core::{
     daemon::{add_ufw_rule, delete_ufw_rule, list_ufw_rules},
     ufw::NewRule,
@@ -34,6 +37,7 @@ struct Rig {
     client: Connection,
     asked: Seen,
     questions: Arc<Mutex<Vec<(String, String, bool)>>>,
+    told: Arc<Mutex<Vec<Details>>>,
     lines: Lines,
 }
 
@@ -56,6 +60,7 @@ async fn rig(name: &str, answer: Result<(), AuthError>) -> Rig {
     let lines = Lines::default();
     let polkit = Scripted::new(answer);
     let questions = polkit.asked.clone();
+    let told = polkit.told.clone();
     let service = UfwService::new(SocketWorker::new(socket), polkit, lines.clone());
     let server = bus
         .builder()
@@ -71,6 +76,7 @@ async fn rig(name: &str, answer: Result<(), AuthError>) -> Rig {
         client,
         asked,
         questions,
+        told,
         lines,
     }
 }
@@ -112,6 +118,13 @@ async fn what_polkit_allows_reaches_the_worker_and_is_noted() {
         ]
     );
     assert_eq!(rig.lines.0.lock().unwrap().len(), 3);
+    let policy = include_str!("../../../data/polkit/org.sysdeck.policy");
+    let added = format!("add ufw rule {}", web().args().join(" "));
+    let added = [("change", added.as_str())];
+    assert_told(&rig.told, 0, &added, policy, ACTION_UFW_MANAGE);
+    assert_told(&rig.told, 1, &[], policy, ACTION_UFW_READ);
+    let deleted = [("change", "delete ufw rule allow 22/tcp")];
+    assert_told(&rig.told, 2, &deleted, policy, ACTION_UFW_MANAGE);
 }
 
 #[tokio::test(flavor = "multi_thread")]

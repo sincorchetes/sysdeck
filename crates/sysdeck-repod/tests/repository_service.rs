@@ -8,7 +8,10 @@ use std::{
 };
 
 use sysdeck_audit::Journal;
-use sysdeck_authz::{AuthError, Authorizer, testing::Scripted};
+use sysdeck_authz::{
+    AuthError, Authorizer,
+    testing::{Scripted, assert_told},
+};
 use sysdeck_core::{
     daemon::{
         NewRepository, add_repository, delete_apt_source, edit_apt_source, edit_repository,
@@ -104,6 +107,7 @@ fn acme(url: &str) -> NewRepository {
 async fn with_a_yes_from_polkit_a_repository_is_added_and_removed() {
     let authorizer = Scripted::new(Ok(()));
     let asked = authorizer.asked.clone();
+    let told = authorizer.told.clone();
     let rig = Rig::start("yes", "fedora", authorizer).await;
     add_repository(&rig.client, &acme("https://e.org/r"), true)
         .await
@@ -124,6 +128,16 @@ async fn with_a_yes_from_polkit_a_repository_is_added_and_removed() {
             .iter()
             .all(|(_, action, i)| action == ACTION_REPOSITORIES && *i)
     );
+    let policy = include_str!("../../../data/polkit/org.sysdeck.policy");
+    let removed = [("change", "remove repository acme")];
+    assert_told(&told, 1, &removed, policy, ACTION_REPOSITORIES);
+    let told = told.lock().unwrap();
+    let added: Vec<_> = told[0].pairs().collect();
+    let [("change", added)] = added[..] else {
+        panic!("{added:?}")
+    };
+    let begins = "add repository acme from https://e.org/r with key 4B50 3113";
+    assert!(added.starts_with(begins), "{added}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -172,7 +186,9 @@ async fn a_repository_that_is_there_is_edited_only_with_a_yes() {
     let changes = Changes(vec![("name".into(), "Mine".into())]);
     let old = "[epel]\nname=EPEL\nmetalink=https://m/\ngpgcheck=1\n";
     for (answer, edited) in [(Ok(()), true), (Err(AuthError::NotAuthorized), false)] {
-        let rig = Rig::start(&format!("edit-{edited}"), "fedora", Scripted::new(answer)).await;
+        let authorizer = Scripted::new(answer);
+        let told = authorizer.told.clone();
+        let rig = Rig::start(&format!("edit-{edited}"), "fedora", authorizer).await;
         let file = rig.root.join("etc/yum.repos.d/epel.repo");
         fs::write(&file, old).unwrap();
         let result = edit_repository(&rig.client, "epel", &changes, true).await;
@@ -180,6 +196,9 @@ async fn a_repository_that_is_there_is_edited_only_with_a_yes() {
         let text = fs::read_to_string(&file).unwrap();
         assert_eq!(text != old, edited, "{text}");
         assert!(rig.last_line().contains("edit repository epel"));
+        let policy = include_str!("../../../data/polkit/org.sysdeck.policy");
+        let change = [("change", "edit repository epel: name=Mine")];
+        assert_told(&told, 0, &change, policy, ACTION_REPOSITORIES);
     }
 }
 

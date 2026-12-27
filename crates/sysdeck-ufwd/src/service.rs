@@ -1,7 +1,7 @@
 //! The `org.sysdeck.Ufw1` D-Bus object.
 
 use sysdeck_audit::{Journal, note_request};
-use sysdeck_authz::{Authorizer, require};
+use sysdeck_authz::{Authorizer, Details, require_for};
 use sysdeck_core::{
     ufw::{NewRule, delete_args, protocol::Request},
     wire::{ACTION_UFW_MANAGE, ACTION_UFW_READ},
@@ -105,7 +105,15 @@ impl<W: Worker, A: Authorizer, J: Journal> UfwService<W, A, J> {
         header: &Header<'_>,
         connection: &Connection,
     ) -> fdo::Result<Vec<String>> {
-        let result = self.decide(request, action, interactive, header).await;
+        // A change says which it is, with the line that goes to the journal; a read has
+        // nothing to tell apart.
+        let about = if action == ACTION_UFW_MANAGE {
+            Details::none().with("change", what)
+        } else {
+            Details::none()
+        };
+        let call = (action, &about, interactive);
+        let result = self.decide(request, call, header).await;
         let outcome = result.as_ref().map(|_| ()).map_err(Clone::clone);
         note_request(&self.journal, connection, header, what, 0, &outcome).await;
         result
@@ -114,12 +122,11 @@ impl<W: Worker, A: Authorizer, J: Journal> UfwService<W, A, J> {
     async fn decide(
         &self,
         request: fdo::Result<Request>,
-        action: &str,
-        interactive: bool,
+        (action, about, interactive): (&str, &Details, bool),
         header: &Header<'_>,
     ) -> fdo::Result<Vec<String>> {
         let request = request?;
-        require(&self.authorizer, header, action, interactive).await?;
+        require_for(&self.authorizer, header, action, about, interactive).await?;
         self.worker.ask(&request).await.map_err(fdo::Error::Failed)
     }
 }

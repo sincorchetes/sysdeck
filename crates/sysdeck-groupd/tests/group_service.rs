@@ -8,7 +8,10 @@ use std::{
 };
 
 use sysdeck_audit::Journal;
-use sysdeck_authz::{AuthError, Authorizer, testing::Scripted};
+use sysdeck_authz::{
+    AuthError, Authorizer,
+    testing::{Scripted, assert_told},
+};
 use sysdeck_core::{
     daemon::{add_member, create_group, delete_group, remove_member},
     wire::{ACTION_GROUPS, GROUPS_NAME, GROUPS_PATH},
@@ -85,6 +88,7 @@ impl Rig {
 async fn with_a_yes_from_polkit_a_group_is_made_filled_emptied_and_deleted() {
     let authorizer = Scripted::new(Ok(()));
     let asked = authorizer.asked.clone();
+    let told = authorizer.told.clone();
     let rig = Rig::start("yes", authorizer).await;
     create_group(&rig.client, "team", true).await.unwrap();
     assert!(rig.group().ends_with("team:x:1000:\n"));
@@ -104,6 +108,17 @@ async fn with_a_yes_from_polkit_a_group_is_made_filled_emptied_and_deleted() {
             .iter()
             .all(|(_, action, i)| action == ACTION_GROUPS && *i)
     );
+    let policy = include_str!("../../../data/polkit/org.sysdeck.policy");
+    let changes = [
+        "create group team",
+        "add ana to group team",
+        "add ana to group audio",
+        "remove ana from group team",
+        "delete group team",
+    ];
+    for (at, change) in changes.into_iter().enumerate() {
+        assert_told(&told, at, &[("change", change)], policy, ACTION_GROUPS);
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -3,7 +3,7 @@
 use std::io;
 
 use sysdeck_audit::{Journal, note_request};
-use sysdeck_authz::{Authorizer, require};
+use sysdeck_authz::{Authorizer, Details, require_for};
 use sysdeck_core::{
     repository::{
         Family, Key, Name, Repository, apt,
@@ -68,8 +68,9 @@ where
             printable(&name),
             printable(&url)
         );
+        let call = (what.as_str(), interactive);
         let result = match checked {
-            Ok((repository, key)) => self.add(&repository, &key, interactive, &header).await,
+            Ok((repository, key)) => self.add(&repository, &key, call, &header).await,
             Err(error) => Err(error),
         };
         note_request(&self.journal, connection, &header, &what, 0, &result).await;
@@ -88,8 +89,9 @@ where
     ) -> fdo::Result<()> {
         let changes = Changes(changes);
         let what = format!("edit repository {}: {}", printable(&id), said(&changes.0));
+        let call = (what.as_str(), interactive);
         let result = match writable(&changes) {
-            Ok(()) => self.edit(&id, &changes, interactive, &header).await,
+            Ok(()) => self.edit(&id, &changes, call, &header).await,
             Err(error) => Err(error),
         };
         note_request(&self.journal, connection, &header, &what, 0, &result).await;
@@ -115,8 +117,8 @@ where
         );
         let result = match apt_rewrite(&file, &was, Changes(changes)) {
             Ok(new) => {
-                self.apt(&file, &was, Some(&new), interactive, &header)
-                    .await
+                let call = (what.as_str(), interactive);
+                self.apt(&file, &was, Some(&new), call, &header).await
             }
             Err(error) => Err(error),
         };
@@ -138,7 +140,8 @@ where
             printable(&file),
             printable(&was)
         );
-        let result = self.apt(&file, &was, None, interactive, &header).await;
+        let call = (what.as_str(), interactive);
+        let result = self.apt(&file, &was, None, call, &header).await;
         note_request(&self.journal, connection, &header, &what, 0, &result).await;
         result
     }
@@ -151,12 +154,16 @@ where
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
     ) -> fdo::Result<()> {
-        let result = self.remove(&name, interactive, &header).await;
         let what = format!("remove repository {}", printable(&name));
+        let call = (what.as_str(), interactive);
+        let result = self.remove(&name, call, &header).await;
         note_request(&self.journal, connection, &header, &what, 0, &result).await;
         result
     }
 }
+
+/// What a change is, as the journal says it, and whether the user may be asked to authenticate.
+type Call<'a> = (&'a str, bool);
 
 impl<A: Authorizer, J> RepositoryService<A, J> {
     fn family(&self) -> fdo::Result<Family> {
@@ -165,15 +172,22 @@ impl<A: Authorizer, J> RepositoryService<A, J> {
         })
     }
 
+    /// Asks polkit for a checked change and says which: its journal line, as far as it fits.
+    async fn allow(&self, (what, interactive): Call<'_>, header: &Header<'_>) -> fdo::Result<()> {
+        let about = Details::none().with("change", what);
+        let action = ACTION_REPOSITORIES;
+        require_for(&self.authorizer, header, action, &about, interactive).await
+    }
+
     /// Nothing is touched unless polkit says yes.
     async fn add(
         &self,
         repository: &Repository,
         key: &Key,
-        interactive: bool,
+        call: Call<'_>,
         header: &Header<'_>,
     ) -> fdo::Result<()> {
-        require(&self.authorizer, header, ACTION_REPOSITORIES, interactive).await?;
+        self.allow(call, header).await?;
         self.disk.add(repository, key).map_err(failed)
     }
 
@@ -181,7 +195,7 @@ impl<A: Authorizer, J> RepositoryService<A, J> {
         &self,
         id: &str,
         changes: &Changes,
-        interactive: bool,
+        call: Call<'_>,
         header: &Header<'_>,
     ) -> fdo::Result<()> {
         if self.family()? != Family::Dnf {
@@ -193,7 +207,7 @@ impl<A: Authorizer, J> RepositoryService<A, J> {
         if !self.disk.has(id) {
             return Err(failed(io::ErrorKind::NotFound.into()));
         }
-        require(&self.authorizer, header, ACTION_REPOSITORIES, interactive).await?;
+        self.allow(call, header).await?;
         self.disk.edit(id, changes).map_err(failed)
     }
 
@@ -202,7 +216,7 @@ impl<A: Authorizer, J> RepositoryService<A, J> {
         file: &str,
         was: &str,
         new: Option<&str>,
-        interactive: bool,
+        call: Call<'_>,
         header: &Header<'_>,
     ) -> fdo::Result<()> {
         if self.family()? != Family::Apt {
@@ -214,14 +228,14 @@ impl<A: Authorizer, J> RepositoryService<A, J> {
         if !self.disk.has_apt(file, was) {
             return Err(failed(io::ErrorKind::NotFound.into()));
         }
-        require(&self.authorizer, header, ACTION_REPOSITORIES, interactive).await?;
+        self.allow(call, header).await?;
         self.disk.change_apt(file, was, new).map_err(failed)
     }
 
-    async fn remove(&self, name: &str, interactive: bool, header: &Header<'_>) -> fdo::Result<()> {
+    async fn remove(&self, name: &str, call: Call<'_>, header: &Header<'_>) -> fdo::Result<()> {
         let family = self.family()?;
         let name = Name::parse(name).map_err(invalid)?;
-        require(&self.authorizer, header, ACTION_REPOSITORIES, interactive).await?;
+        self.allow(call, header).await?;
         self.disk.remove(family, &name).map_err(failed)
     }
 }
