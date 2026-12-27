@@ -22,7 +22,8 @@ fn the_steps_go_in_this_order_with_the_user_last_and_the_checks_before_the_sessi
             "die_with_parent",
             "new_session",
             "chdir /home/ana",
-            "exec niri-session",
+            "journal_stream niri-session",
+            "exec /usr/bin/niri-session",
         ]
     );
 }
@@ -154,8 +155,38 @@ fn a_home_that_is_not_there_is_not_a_reason_to_keep_the_user_out() {
     fake.home_is_there = false;
 
     assert!(matches!(run_fake(&mut fake), Error::Exec(_)));
-    let tail = &fake.calls[fake.calls.len() - 3..];
-    assert_eq!(tail, ["chdir /home/ana", "chdir /", "exec niri-session"]);
+    let tail = &fake.calls[fake.calls.len() - 4..];
+    let stream = "journal_stream niri-session";
+    let session = "exec /usr/bin/niri-session";
+    assert_eq!(tail, ["chdir /home/ana", "chdir /", stream, session]);
+}
+
+#[test]
+fn a_session_with_no_stream_of_the_journal_of_its_own_is_not_started() {
+    let mut fake = Fake::new();
+    fake.fails = Some("journal_stream");
+
+    let error = run_fake(&mut fake);
+
+    assert!(
+        matches!(error, Error::Step(what, _) if what.contains("journal")),
+        "{error}"
+    );
+    assert!(!fake.calls.iter().any(|call| call.starts_with("exec")));
+}
+
+#[test]
+fn the_stream_of_the_journal_is_opened_as_the_user_and_never_as_root() {
+    let mut fake = Fake::new();
+
+    run_fake(&mut fake);
+
+    let at = |name: &str| {
+        let found = fake.calls.iter().position(|call| call.starts_with(name));
+        found.unwrap_or_else(|| panic!("{name} in {:?}", fake.calls))
+    };
+    assert!(at("set_uid") < at("journal_stream"));
+    assert!(at("can_become_root_again") < at("journal_stream"));
 }
 
 #[test]
