@@ -164,7 +164,7 @@ impl Service {
         #[zbus(connection)] connection: &Connection,
     ) -> Result<(), Failure> {
         self.enter(&header, "asks the user to unlock").await?;
-        if prompt::unlock(&self.shared, &OnTheBus(connection.clone())).await? {
+        if prompt::unlock(&self.shared, &OnTheBus::new(connection.clone())).await? {
             self.opened(connection).await;
         }
         Ok(())

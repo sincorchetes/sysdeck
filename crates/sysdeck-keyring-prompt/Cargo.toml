@@ -13,7 +13,7 @@ sys-locale = "0.3.2"
 sysdeck-core.workspace = true
 sysdeck-overlay.workspace = true
 sysdeck-strength.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "sync"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "sync", "time"] }
 zbus.workspace = true
 zeroize = "1"
 

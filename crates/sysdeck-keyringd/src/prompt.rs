@@ -6,8 +6,14 @@ use std::{collections::HashMap, sync::Arc};
 
 use futures_util::future::BoxFuture;
 use sysdeck_core::keyring::prompt::{Action, Kind, PrompterProxy, Verdict, detail};
-use zbus::Connection;
+use zbus::{Connection, names::BusName};
 use zeroize::Zeroizing;
+
+pub use desk::Desk;
+#[cfg(test)]
+use identity::MOST_REMEMBERED;
+use identity::owner_of_the_prompter;
+pub use identity::{Identity, Installed, Remembered};
 
 use crate::{
     pipe,
@@ -107,7 +113,52 @@ async fn try_password(
 }
 
 /// The prompter that the session bus has: `sysdeck-keyring-prompt`, which the bus starts.
-pub struct OnTheBus(pub Connection);
+///
+/// A question for a password goes to whoever holds its name: what comes back is tried against
+/// the vault, so a prompter that is not ours gains nothing by answering. The question "may this
+/// program?" is different, since its answer is believed: it is asked only with an `Identity`,
+/// and only of the connection that the identity says is the installed prompter.
+pub struct OnTheBus {
+    connection: Connection,
+    identity: Option<Arc<dyn Identity>>,
+}
+
+impl OnTheBus {
+    /// For the questions of a password only: `allow` is a no.
+    pub fn new(connection: Connection) -> Self {
+        Self {
+            connection,
+            identity: None,
+        }
+    }
+
+    /// Also for "may this program?", asked of the prompter that `identity` tells.
+    pub fn telling(connection: Connection, identity: Arc<dyn Identity>) -> Self {
+        Self {
+            connection,
+            identity: Some(identity),
+        }
+    }
+
+    /// The prompter to ask "may this program?": the connection that holds the name now, if it
+    /// is the installed one. It is addressed by its own name on the bus, so that whoever takes
+    /// the well-known name afterwards is not the one that is asked.
+    async fn told_prompter(&self) -> Result<PrompterProxy<'_>, Unreachable> {
+        let identity = self.identity.as_ref().ok_or(Unreachable)?;
+        let owner = owner_of_the_prompter(&self.connection)
+            .await
+            .ok_or(Unreachable)?;
+        if !identity.is_the_prompter(&owner).await {
+            return Err(Unreachable);
+        }
+        let owner = BusName::try_from(owner).map_err(|_| Unreachable)?;
+        PrompterProxy::builder(&self.connection)
+            .destination(owner)
+            .build()
+            .await
+            .map_err(|_| Unreachable)
+    }
+}
 
 impl Prompter for OnTheBus {
     fn ask(
@@ -117,7 +168,9 @@ impl Prompter for OnTheBus {
         login_changed: bool,
     ) -> BoxFuture<'_, Result<Option<Zeroizing<String>>, Unreachable>> {
         Box::pin(async move {
-            let prompter = PrompterProxy::new(&self.0).await.map_err(|_| Unreachable)?;
+            let prompter = PrompterProxy::new(&self.connection)
+                .await
+                .map_err(|_| Unreachable)?;
             let mut details = HashMap::new();
             if let Some(left) = attempts_left {
                 details.insert(detail::ATTEMPTS_LEFT.to_owned(), left.to_string());
@@ -144,7 +197,7 @@ impl Prompter for OnTheBus {
             (detail::ACTION.to_owned(), action.word().to_owned()),
         ]);
         Box::pin(async move {
-            let prompter = PrompterProxy::new(&self.0).await.map_err(|_| Unreachable)?;
+            let prompter = self.told_prompter().await?;
             let (answered, fd) = prompter
                 .ask(Kind::Allow.name(), details)
                 .await
@@ -158,8 +211,17 @@ impl Prompter for OnTheBus {
     }
 }
 
+mod desk;
+mod identity;
+
 #[cfg(test)]
 pub(crate) mod tests;
 
 #[cfg(test)]
 mod allow_tests;
+
+#[cfg(test)]
+mod identity_tests;
+
+#[cfg(test)]
+mod installed_tests;

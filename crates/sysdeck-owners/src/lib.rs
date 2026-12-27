@@ -15,6 +15,7 @@ use futures_util::future::BoxFuture;
 pub mod args;
 mod bus;
 pub mod channel;
+mod installed;
 pub mod peer;
 mod probe;
 mod program_wire;
@@ -25,6 +26,7 @@ mod wire;
 
 pub use bus::OnTheBus;
 pub use bus::process_of;
+pub use installed::{NotInstalled, is_installed};
 pub use probe::{PROGRAM, Probe, socket_of};
 pub use programs::{Program, Unidentified};
 
