@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::Read;
 use std::ops::Range;
+use std::path::Path;
 
 use sysdeck_backup_wire::{Asked, Kind, PEOPLE_GIDS, PEOPLE_UIDS, RestoreCounts};
 use zbus::fdo;
@@ -33,11 +34,37 @@ impl People {
         }
     }
 
-    /// The person for a user id and the groups of the caller: the first group that is one of a person's.
-    pub fn person(&self, uid: u32, groups: &[u32]) -> Option<Person> {
-        let gid = groups.iter().copied().find(|g| self.gids.contains(g))?;
+    /// The person for a user id and the groups of the caller, as the bus says them. The group is
+    /// the `main` one of the user (what the file of accounts says) if the bus lists it and it is
+    /// one of a person's: what is restored then belongs to the group that the files of that user
+    /// have, and not to one that they share with others. Where that is not known (a user that
+    /// is not in the file), it is the first group of the caller that is one of a person's.
+    pub fn person(&self, uid: u32, groups: &[u32], main: Option<u32>) -> Option<Person> {
+        let is_a_persons = |g: &u32| self.gids.contains(g) && groups.contains(g);
+        let gid = main
+            .filter(is_a_persons)
+            .or_else(|| groups.iter().copied().find(|g| self.gids.contains(g)))?;
         self.uids.contains(&uid).then_some(Person { uid, gid })
     }
+}
+
+/// The most that is read of the file of accounts.
+const MOST_ACCOUNTS: u64 = 1_048_576;
+
+/// The main group of the user `uid` in the file of accounts at `passwd`, if it is there.
+pub fn main_group_of(passwd: &Path, uid: u32) -> Option<u32> {
+    let mut text = String::new();
+    File::open(passwd)
+        .ok()?
+        .take(MOST_ACCOUNTS)
+        .read_to_string(&mut text)
+        .ok()?;
+    text.lines().find_map(|line| {
+        let mut fields = line.split(':').skip(2);
+        let user: u32 = fields.next()?.parse().ok()?;
+        let group: u32 = fields.next()?.parse().ok()?;
+        (user == uid).then_some(group)
+    })
 }
 
 /// 8 bytes of the system: nobody has a say in the name of a run.

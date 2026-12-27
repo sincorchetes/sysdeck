@@ -51,38 +51,45 @@ fn a_person_has_a_user_in_the_range_and_a_group_in_the_range_and_the_first_group
         gids: 100..200,
     };
     assert_eq!(
-        people.person(1000, &[1, 150, 160]),
+        people.person(1000, &[1, 150, 160], None),
         Some(Person {
             uid: 1000,
             gid: 150
         })
     );
     assert_eq!(
-        people.person(1999, &[100]),
+        people.person(1999, &[100], None),
         Some(Person {
             uid: 1999,
             gid: 100
         })
     );
     assert_eq!(
-        people.person(2000, &[150]),
+        people.person(2000, &[150], None),
         None,
         "the user is past the people"
     );
     assert_eq!(
-        people.person(999, &[150]),
+        people.person(999, &[150], None),
         None,
         "the user is one of the system"
     );
     assert_eq!(
-        people.person(1500, &[99, 200]),
+        people.person(1500, &[99, 200], None),
         None,
         "no group is one of a person's"
     );
-    assert_eq!(people.person(1500, &[]), None, "the bus did not say any");
+    assert_eq!(
+        people.person(1500, &[], None),
+        None,
+        "the bus did not say any"
+    );
     let system = People::of_the_system();
-    assert!(system.person(0, &[0]).is_none() && system.person(1000, &[100]).is_some());
-    assert!(system.person(59_999, &[59_999]).is_some() && system.person(60_000, &[100]).is_none());
+    assert!(system.person(0, &[0], None).is_none() && system.person(1000, &[100], None).is_some());
+    assert!(
+        system.person(59_999, &[59_999], None).is_some()
+            && system.person(60_000, &[100], None).is_none()
+    );
 }
 
 #[test]
