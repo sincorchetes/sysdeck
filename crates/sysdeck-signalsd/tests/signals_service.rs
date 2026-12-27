@@ -225,6 +225,26 @@ async fn a_signal_that_is_not_on_the_list_is_refused_before_anything_else() {
         lines[0].contains("\"SIGSEGV\"") && lines[0].contains("refused"),
         "{lines:?}"
     );
+
+    // A name of any length is written down, and answered, no longer than a name is.
+    let long = "SIGTERM\n".repeat(100_000);
+    let reply = rig
+        .client
+        .call_method(
+            Some(SIGNALS_NAME),
+            SIGNALS_PATH,
+            Some(SIGNALS_NAME),
+            "Send",
+            &(31337_u32, 777_u64, long.as_str(), true),
+        )
+        .await;
+    let fdo::Error::InvalidArgs(said) = fdo_error(reply.unwrap_err()) else {
+        panic!("not an invalid argument");
+    };
+    assert!(said.starts_with("\"SIGTERM?SIGTERM?\" is not"), "{said}");
+    let lines = rig.lines.lock().unwrap().clone();
+    assert!(lines[1].contains("\"SIGTERM?SIGTERM?\""), "{lines:?}");
+    assert!(lines[1].len() < 200, "{}", lines[1].len());
 }
 
 #[tokio::test(flavor = "multi_thread")]
