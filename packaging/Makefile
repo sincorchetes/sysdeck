@@ -85,9 +85,6 @@ install-login:
 	install -Dm0644 login/pam/sysdeck-entry.$(PAM_FAMILY) $(DESTDIR)$(SYSCONFDIR)/pam.d/sysdeck-entry
 	install -Dm0644 login/pam/sysdeck-greeter $(DESTDIR)$(SYSCONFDIR)/pam.d/sysdeck-greeter
 	# The security policy of the family: SELinux modules, an AppArmor profile, or none.
-	if [ "$(PAM_FAMILY)" = rhel ]; then for m in sysdeck_login sysdeck_login_files; do \
-		install -Dm0644 login/selinux/$$m.cil $(DESTDIR)$(DATADIR)/selinux/packages/$$m.cil; \
-	done; fi
 	if [ "$(PAM_FAMILY)" = debian ]; then $(LOGIN_SUBST) login/apparmor/sysdeck-entryd \
 		| install -Dm0644 /dev/stdin $(DESTDIR)$(SYSCONFDIR)/apparmor.d/sysdeck-entryd; fi
 

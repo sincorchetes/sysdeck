@@ -1,0 +1,103 @@
+policy_module(sysdeck_login, 0.1.0)
+
+require {
+	type init_t;
+	type unconfined_t;
+}
+
+########################################
+#
+# The login manager (`docs/design/login.md`). It does not run in the domain of display managers any
+# more (`xdm_t`, which has what GDM and SDDM need and a login manager of ours does not): the supervisor
+# has a domain, and the worker that talks to PAM has another that is a program of login.
+#
+
+type sysdeck_entryd_t;
+type sysdeck_entryd_exec_t;
+init_daemon_domain(sysdeck_entryd_t, sysdeck_entryd_exec_t)
+
+type sysdeck_entry_worker_t;
+type sysdeck_entry_worker_exec_t;
+domain_type(sysdeck_entry_worker_t)
+domain_entry_file(sysdeck_entry_worker_t, sysdeck_entry_worker_exec_t)
+auth_login_pgm_domain(sysdeck_entry_worker_t)
+domtrans_pattern(sysdeck_entryd_t, sysdeck_entry_worker_exec_t, sysdeck_entry_worker_t)
+
+type sysdeck_entry_run_t;
+files_type(sysdeck_entry_run_t)
+
+type sysdeck_greeter_unit_t;
+
+systemd_unit_file(sysdeck_greeter_unit_t)
+allow sysdeck_entryd_t sysdeck_greeter_unit_t:service { start stop status };
+
+########################################
+#
+# sysdeck-entryd: the supervisor. It makes the socket of the greeter, starts and stops the unit of the
+# login screen with `systemctl`, and starts a worker for each connection. It links no PAM and reads no
+# password.
+#
+
+require {
+	type kernel_t;
+	type systemd_systemctl_exec_t;
+	type tty_device_t;
+	type user_tty_device_t;
+	type chkpwd_t;
+	attribute userdomain;
+}
+
+logging_send_syslog_msg(sysdeck_entryd_t)
+auth_use_nsswitch(sysdeck_entryd_t)
+miscfiles_read_localization(sysdeck_entryd_t)
+files_read_etc_files(sysdeck_entryd_t)
+
+# The socket and the lock of the seat, in the folder that systemd makes for it. The socket is given to
+# the user of the greeter.
+allow sysdeck_entryd_t self:capability chown;
+allow sysdeck_entryd_t sysdeck_entry_run_t:dir { search add_name write remove_name getattr };
+allow sysdeck_entryd_t sysdeck_entry_run_t:file { create open append lock getattr read write unlink };
+allow sysdeck_entryd_t sysdeck_entry_run_t:sock_file { create setattr unlink getattr };
+allow sysdeck_entryd_t self:unix_stream_socket create_stream_socket_perms;
+allow sysdeck_entryd_t self:unix_dgram_socket { create connect getopt setopt };
+allow sysdeck_entryd_t self:fifo_file rw_fifo_file_perms;
+
+# `systemctl`, to start and stop the login screen (the unit has a type of its own, above).
+allow sysdeck_entryd_t systemd_systemctl_exec_t:file { execute execute_no_trans open read map getattr };
+allow sysdeck_entryd_t init_t:dir search;
+allow sysdeck_entryd_t init_t:file read;
+allow sysdeck_entryd_t init_t:lnk_file read;
+allow sysdeck_entryd_t sysdeck_entry_worker_t:process { noatsecure rlimitinh siginh };
+
+########################################
+#
+# sysdeck-entry-worker: one conversation with the greeter and with PAM, as root. It checks the password
+# (through `unix_chkpwd`, in the domain it has), opens the session with `pam_selinux`, which gives it
+# the context the user must have, and starts the program that drops to the user. It is the one program
+# of the login manager that may change to the context of a user.
+#
+
+allow sysdeck_entry_worker_t self:capability { dac_read_search fowner setuid setgid };
+allow sysdeck_entry_worker_t self:process { setexec setsched };
+allow sysdeck_entry_worker_t sysdeck_entryd_t:unix_stream_socket { read write setopt };
+allow sysdeck_entry_worker_t sysdeck_entry_run_t:dir search;
+allow sysdeck_entry_worker_t sysdeck_entry_run_t:file { open append lock };
+allow sysdeck_entry_worker_t systemd_systemctl_exec_t:file { execute open read };
+allow sysdeck_entry_worker_t chkpwd_t:process { noatsecure rlimitinh siginh };
+# `pam_selinux` gives the terminal of the session to the user.
+allow sysdeck_entry_worker_t tty_device_t:chr_file { getattr relabelfrom };
+allow sysdeck_entry_worker_t user_tty_device_t:chr_file relabelto;
+userdom_spec_domtrans_all_users(sysdeck_entry_worker_t)
+
+# The programs ask for CAP_NET_ADMIN to raise the buffer of a socket of notifications and go on without
+# it, so it is not given: it is not logged either.
+dontaudit sysdeck_entryd_t self:capability net_admin;
+dontaudit sysdeck_entry_worker_t self:capability net_admin;
+# What `domtrans` to the context of any user needs besides `transition` (the interface above has the rest).
+allow sysdeck_entry_worker_t userdomain:process { noatsecure siginh rlimitinh };
+
+# The second login on the same terminal: the first one left it with the type of its user, and
+# `pam_selinux` takes it back and gives it again. And the end of a session: the worker closes it.
+allow sysdeck_entry_worker_t user_tty_device_t:chr_file { getattr relabelfrom };
+allow sysdeck_entry_worker_t tty_device_t:chr_file relabelto;
+allow sysdeck_entry_worker_t userdomain:process signal;

@@ -37,6 +37,7 @@ BuildRequires:  selinux-policy-devel
 %global selinuxtype targeted
 %global selinuxmodule sysdeck
 %global selinuxmodule_backups sysdeck_backups
+%global selinuxmodule_login sysdeck_login
 # The services that have a domain of their own (packaging/selinux).
 %global sysdeck_domain_services sysdeck-groupd.service sysdeck-sysctld.service sysdeck-logindd.service sysdeck-repod.service sysdeck-netd.service sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service sysdeck-selinuxd.service sysdeck-ufwd.service
 
@@ -130,6 +131,8 @@ cargo build --release --offline --locked -j%{_smp_build_ncpus} \
 
 # The policy of SELinux of the services, from its three files.
 make -C packaging/selinux -f %{_datadir}/selinux/devel/Makefile %{selinuxmodule}.pp %{selinuxmodule_backups}.pp
+make -C packaging/login/selinux -f %{_datadir}/selinux/devel/Makefile %{selinuxmodule_login}.pp
+bzip2 -9 -f packaging/login/selinux/%{selinuxmodule_login}.pp
 bzip2 -9 -f packaging/selinux/%{selinuxmodule}.pp packaging/selinux/%{selinuxmodule_backups}.pp
 
 %install
@@ -137,6 +140,8 @@ install -D -m 0644 packaging/selinux/%{selinuxmodule}.pp.bz2 \
     %{buildroot}%{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule}.pp.bz2
 install -D -m 0644 packaging/selinux/%{selinuxmodule_backups}.pp.bz2 \
     %{buildroot}%{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule_backups}.pp.bz2
+install -D -m 0644 packaging/login/selinux/%{selinuxmodule_login}.pp.bz2 \
+    %{buildroot}%{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule_login}.pp.bz2
 %make_install -C packaging install-window install-login \
     LOGINDIR=%{_libexecdir}/sysdeck-login SYSCONFDIR=%{_sysconfdir} \
     PREFIX=%{_prefix} BINDIR=%{_bindir} LIBEXECDIR=%{_libexecdir}/%{name} \
@@ -216,9 +221,9 @@ fi
 %post login
 systemd-sysusers %{_sysusersdir}/sysdeck-login.conf >/dev/null 2>&1 || :
 if selinuxenabled 2>/dev/null; then
-    # What the domain of display managers lacks, and the labels. A failure is shown.
-    semodule -i %{_datadir}/selinux/packages/sysdeck_login.cil \
-        %{_datadir}/selinux/packages/sysdeck_login_files.cil || :
+    # The domains of the login manager, and its labels (the old two modules go first). A failure is shown.
+    semodule -r sysdeck_login_files >/dev/null 2>&1 || :
+    semodule -i %{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule_login}.pp.bz2 || :
     restorecon -RF %{_libexecdir}/sysdeck-login %{_unitdir}/sysdeck-greeter.service || :
 fi
 
@@ -230,7 +235,9 @@ fi
 
 %postun login
 if [ $1 -eq 0 ] && selinuxenabled 2>/dev/null; then
-    semodule -r sysdeck_login_files sysdeck_login || :
+    semodule -r sysdeck_login || :
+    # What had a type of the module has none now, and systemd could not run the programs.
+    restorecon -RF %{_libexecdir}/sysdeck-login %{_unitdir}/sysdeck-greeter.service /run/sysdeck >/dev/null 2>&1 || :
 fi
 
 %files
@@ -278,8 +285,7 @@ fi
 %{_sysusersdir}/sysdeck-login.conf
 %config(noreplace) %{_sysconfdir}/pam.d/sysdeck-entry
 %config(noreplace) %{_sysconfdir}/pam.d/sysdeck-greeter
-%{_datadir}/selinux/packages/sysdeck_login.cil
-%{_datadir}/selinux/packages/sysdeck_login_files.cil
+%{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule_login}.pp.*
 
 %changelog
 * Thu Dec 10 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-25

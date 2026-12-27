@@ -21,8 +21,6 @@ state=/var/lib/sysdeck-login
 apparmor_profile=/etc/apparmor.d/sysdeck-entryd
 # Written by earlier versions of this script; the launcher of the compositor does it now.
 old_dropin=$units/sysdeck-greeter.service.d/10-virtio-gpu.conf
-# SELinux names the units of /etc by their path under /usr/lib, and refuses a rule for the other.
-greeter_unit_rule=/usr/lib/systemd/system/sysdeck-greeter.service
 programs=(sysdeck-entryd sysdeck-entry-worker sysdeck-session-exec sysdeck-greeter sysdeck-window)
 
 die() { echo "install.sh: $*" >&2; exit 1; }
@@ -53,22 +51,27 @@ check() {
   for program in "${programs[@]}"; do
     [ -x "$target/$program" ] || die "$target/$program is not built (see README.md)"
   done
-  if selinux_active && ! command -v semanage >/dev/null; then
-    die "semanage is needed: install policycoreutils-python-utils"
+  if selinux_active; then
+    command -v semodule >/dev/null || die "semodule is needed: install policycoreutils"
+    command -v make >/dev/null && [ -f /usr/share/selinux/devel/Makefile ] ||
+      die "make and selinux-policy-devel are needed to build the SELinux module"
   fi
 }
 
 label_selinux() {
-  semodule -i "$here/selinux/sysdeck_login.cil"
-  semanage fcontext -a -t sysdeck_greeter_unit_t "$greeter_unit_rule" 2>/dev/null ||
-    semanage fcontext -m -t sysdeck_greeter_unit_t "$greeter_unit_rule"
-  restorecon -F "$units/sysdeck-greeter.service"
-  # The domain of display managers, which the policy of the distribution already allows to log
-  # users in. The worker stays in it; PAM moves the session to the user's own.
-  local entryd="$libexec/sysdeck-entryd"
-  semanage fcontext -a -t xdm_exec_t "$entryd" 2>/dev/null ||
-    semanage fcontext -m -t xdm_exec_t "$entryd"
-  restorecon -RF "$libexec"
+  # The policy of the login manager: a module that gives the supervisor and the worker a domain each
+  # (`docs/design/mac-policies.md`), built here against the policy of the machine. It also names the
+  # files, so there is nothing to label by hand.
+  local build
+  build=$(mktemp -d)
+  cp "$here"/selinux/sysdeck_login.te "$here"/selinux/sysdeck_login.fc "$here"/selinux/sysdeck_login.if "$build"/
+  make -C "$build" -f /usr/share/selinux/devel/Makefile sysdeck_login.pp >/dev/null ||
+    { rm -rf "$build"; die "the SELinux module did not build"; }
+  # The two modules of earlier versions, which only patched the domain of display managers.
+  semodule -r sysdeck_login_files 2>/dev/null || true
+  semodule -i "$build/sysdeck_login.pp" || { rm -rf "$build"; die "the SELinux module did not load"; }
+  rm -rf "$build"
+  restorecon -RF "$libexec" "$units/sysdeck-greeter.service"
 }
 
 # Copies $1 to $2 with mode $3, writing in where the programs are.
@@ -154,10 +157,6 @@ do_disable() {
 
 do_uninstall() {
   do_disable
-  if selinux_active; then
-    semanage fcontext -d "$libexec/sysdeck-entryd" 2>/dev/null || true
-    semanage fcontext -d "$greeter_unit_rule" 2>/dev/null || true
-  fi
   if [ -f "$apparmor_profile" ]; then
     apparmor_parser -R "$apparmor_profile" 2>/dev/null || true
     rm -f "$apparmor_profile"
