@@ -79,6 +79,32 @@ fn only_an_address_or_the_signed_index_can_be_added() {
 }
 
 #[test]
+fn the_keys_of_signatures_and_of_the_certificates_are_the_ones_that_decide_trust() {
+    let why = |key: &str| {
+        changes(&[(key, "/etc/pki/mine")])
+            .check()
+            .map_err(|r| r.why)
+    };
+    for key in [
+        "gpgcheck",
+        "pkg_gpgcheck",
+        "gpgkey",
+        "gpgcakey",
+        "sslverify",
+        "sslcacert",
+        "sslclientcert",
+        "sslclientkey",
+    ] {
+        assert!(LOCKED.contains(&key), "{key}");
+        assert_eq!(why(key), Err(Refusal::Key), "{key}");
+    }
+    // What the user asked to be able to change stays changeable.
+    for key in ["name", "enabled", "repo_gpgcheck", "priority", "proxy"] {
+        assert_eq!(why(key), Ok(()), "{key}");
+    }
+}
+
+#[test]
 fn what_decides_trust_and_what_would_add_a_line_are_refused() {
     let why = |list: &[(&str, &str)]| changes(list).check().map_err(|r| r.why);
     for locked in LOCKED {

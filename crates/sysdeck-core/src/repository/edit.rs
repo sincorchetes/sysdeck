@@ -18,8 +18,20 @@ const MAX_VALUE: usize = 500;
 /// Most keys changed at once.
 pub const MAX_CHANGES: usize = 32;
 
-/// What decides which packages are trusted: shown, never changed.
-pub const LOCKED: [&str; 4] = ["gpgcheck", "pkg_gpgcheck", "gpgkey", "sslverify"];
+/// What decides which packages are trusted: shown, never changed. The check of signatures and
+/// its keys, the authority that vouches for a key, and what the address of the repository is
+/// verified against (whether its certificate is checked, against which authorities, and the
+/// certificate that this machine shows).
+pub const LOCKED: [&str; 8] = [
+    "gpgcheck",
+    "pkg_gpgcheck",
+    "gpgkey",
+    "gpgcakey",
+    "sslverify",
+    "sslcacert",
+    "sslclientcert",
+    "sslclientkey",
+];
 /// The keys that can be added to a section that does not have them.
 const ADDABLE: [&str; 2] = ["baseurl", "repo_gpgcheck"];
 /// The keys whose value is an address.
