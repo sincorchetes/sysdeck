@@ -161,3 +161,27 @@ selinux_get_enforce_mode(sysdeck_selinuxd_t)
 selinux_set_enforce_mode(sysdeck_selinuxd_t)
 selinux_set_generic_booleans(sysdeck_selinuxd_t)
 allow sysdeck_selinuxd_t self:capability2 mac_admin;
+
+########################################
+#
+# sysdeck-ufwd: asks polkit, writes to the journal and sends the request to the program that runs ufw,
+# over a socket that systemd listens on. It writes no file. The program that runs ufw (`sysdeck-ufw-run`)
+# has no domain here: ufw is not in the repositories of the RHEL family (firewalld is), so there is
+# nothing for it to run, and on the distributions that have ufw AppArmor or nothing confines it.
+#
+
+sysdeck_daemon_template(ufwd)
+
+type sysdeck_ufw_sock_t;
+files_type(sysdeck_ufw_sock_t)
+
+allow init_t sysdeck_ufw_sock_t:sock_file { create setattr unlink rename getattr write };
+allow sysdeck_ufwd_t sysdeck_ufw_sock_t:sock_file write;
+allow sysdeck_ufwd_t init_t:unix_stream_socket connectto;
+# The runner stays in `unconfined_service_t` (it has no domain, see above), and a connection is made to
+# the domain of the process that serves the socket. This allows only what `sysdeck-ufwd` does with its
+# one socket; it is a concession until the runner has a domain, which needs ufw to write it against.
+gen_require(`
+	type unconfined_service_t;
+')
+allow sysdeck_ufwd_t unconfined_service_t:unix_stream_socket connectto;
