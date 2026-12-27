@@ -5,6 +5,8 @@ use std::{fmt, future::Future};
 
 use zbus::{fdo, message::Header};
 
+use crate::details::Details;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AuthError {
     /// Not allowed, and authenticating would not change that.
@@ -37,6 +39,18 @@ pub trait Authorizer {
         action: &str,
         interactive: bool,
     ) -> impl Future<Output = Result<(), AuthError>> + Send;
+
+    /// The same question, said with what the request is about, for the words that the user
+    /// is shown. An authorizer that shows nothing asks the plain question.
+    fn check_for(
+        &self,
+        caller: &str,
+        action: &str,
+        _details: &Details,
+        interactive: bool,
+    ) -> impl Future<Output = Result<(), AuthError>> + Send {
+        self.check(caller, action, interactive)
+    }
 }
 
 /// Refuses the method call unless the caller named in `header` may do `action`.
@@ -46,11 +60,23 @@ pub async fn require(
     action: &str,
     interactive: bool,
 ) -> fdo::Result<()> {
+    require_for(authorizer, header, action, &Details::none(), interactive).await
+}
+
+/// The same, telling the user what the request is about: `details` fill the `$(key)` of the
+/// message of `action`. An action whose message has a `$(key)` is asked with that key.
+pub async fn require_for(
+    authorizer: &impl Authorizer,
+    header: &Header<'_>,
+    action: &str,
+    details: &Details,
+    interactive: bool,
+) -> fdo::Result<()> {
     let caller = header
         .sender()
         .ok_or_else(|| fdo::Error::AccessDenied("the caller has no bus name".into()))?;
     authorizer
-        .check(caller.as_str(), action, interactive)
+        .check_for(caller.as_str(), action, details, interactive)
         .await
         .map_err(to_dbus_error)
 }

@@ -1,7 +1,7 @@
 //! The `org.sysdeck.Signals1` D-Bus object.
 
 use sysdeck_audit::{Journal, note_request};
-use sysdeck_authz::{Authorizer, require};
+use sysdeck_authz::{Authorizer, Details, require_for};
 use sysdeck_core::{
     host::signal::{Signal, SignalError},
     wire::ACTION_PROCESSES_SIGNAL,
@@ -87,10 +87,15 @@ impl<S: Signaller, A: Authorizer, J> SignalsService<S, A, J> {
                 "the service never signals itself".into(),
             ));
         }
-        require(
+        // What the question shows: which signal, and to which process.
+        let about = Details::none()
+            .with("signal", signal.name())
+            .with("pid", pid);
+        require_for(
             &self.authorizer,
             header,
             ACTION_PROCESSES_SIGNAL,
+            &about,
             interactive,
         )
         .await?;

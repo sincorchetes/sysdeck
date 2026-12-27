@@ -5,7 +5,10 @@ use std::collections::HashMap;
 
 use zbus::{Connection, Variant};
 
-use crate::authorizer::{AuthError, Authorizer};
+use crate::{
+    authorizer::{AuthError, Authorizer},
+    details::Details,
+};
 
 const NO_FLAGS: u32 = 0;
 const ALLOW_USER_INTERACTION: u32 = 1;
@@ -44,8 +47,14 @@ impl PolkitAuthorizer {
     }
 }
 
-impl Authorizer for PolkitAuthorizer {
-    async fn check(&self, caller: &str, action: &str, interactive: bool) -> Result<(), AuthError> {
+impl PolkitAuthorizer {
+    async fn ask(
+        &self,
+        caller: &str,
+        action: &str,
+        details: &Details,
+        interactive: bool,
+    ) -> Result<(), AuthError> {
         let subject = (
             "system-bus-name",
             HashMap::from([("name", Variant::from(caller))]),
@@ -57,10 +66,42 @@ impl Authorizer for PolkitAuthorizer {
         };
         let authority = AuthorityProxy::new(&self.conn).await.map_err(failed)?;
         let (authorized, challenge, _) = authority
-            .check_authorization(subject, action, HashMap::new(), flags, "")
+            .check_authorization(subject, action, details.pairs().collect(), flags, "")
             .await
             .map_err(failed)?;
         decide(authorized, challenge)
+    }
+}
+
+impl Authorizer for PolkitAuthorizer {
+    async fn check(&self, caller: &str, action: &str, interactive: bool) -> Result<(), AuthError> {
+        self.ask(caller, action, &Details::none(), interactive)
+            .await
+    }
+
+    /// Polkit refuses the whole question, with an error, when details come from a caller that
+    /// is neither root nor the owner of the action. A service that is not the owner of its
+    /// action is a mistake of the packaging, and must not be a service that authorizes nothing:
+    /// the question is then asked again without details, and the journal says why. Whatever
+    /// polkit answers to that is the answer; the user sees the message with its `$(key)`.
+    async fn check_for(
+        &self,
+        caller: &str,
+        action: &str,
+        details: &Details,
+        interactive: bool,
+    ) -> Result<(), AuthError> {
+        match self.ask(caller, action, details, interactive).await {
+            Err(AuthError::Failed(why)) if !details.is_empty() => {
+                eprintln!(
+                    "sysdeck-authz: polkit did not take the details of {action} ({why}): \
+                     asked again without them"
+                );
+                self.ask(caller, action, &Details::none(), interactive)
+                    .await
+            }
+            answer => answer,
+        }
     }
 }
 

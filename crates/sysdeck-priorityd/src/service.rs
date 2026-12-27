@@ -1,7 +1,7 @@
 //! The `org.sysdeck.Priority1` D-Bus object.
 
 use sysdeck_audit::{Journal, note_request};
-use sysdeck_authz::{Authorizer, require};
+use sysdeck_authz::{Authorizer, Details, require_for};
 use sysdeck_core::{
     host::priority::{Nice, PriorityError},
     wire::ACTION_PROCESSES_SET_PRIORITY,
@@ -66,13 +66,16 @@ impl<R: Reprioritizer, A: Authorizer, J> PriorityService<R, A, J> {
         interactive: bool,
         header: &Header<'_>,
     ) -> fdo::Result<()> {
+        // What the question shows: which process, and the niceness it would have.
+        let about = Details::none().with("pid", pid).with("nice", nice);
         let nice = Nice::from_value(nice).ok_or_else(|| {
             fdo::Error::InvalidArgs(format!("{nice} is not a niceness sysdeck sets"))
         })?;
-        require(
+        require_for(
             &self.authorizer,
             header,
             ACTION_PROCESSES_SET_PRIORITY,
+            &about,
             interactive,
         )
         .await?;
