@@ -1,14 +1,21 @@
 //! The work behind the methods of `org.sysdeck.Backups1.Restore`: who is asking, the lists, and the
 //! blocking restore. The methods themselves are in `restore_service`, which is thin.
 
+use std::path::Path;
 use sysdeck_audit::{Journal, note_request};
 use sysdeck_authz::{Authorizer, require};
 use sysdeck_backup_snap::RunId;
 use sysdeck_backup_wire::{RestoreRequest, TreeRequest};
 use sysdeck_core::backups::{ACTION_BACKUPS_READ, ACTION_BACKUPS_RESTORE, BACKUPS_RESTORE_ROOT};
+
 use zbus::{Connection, fdo, message::Header, names::BusName};
 
-use crate::restore_parts::{EntryRow, Person, SnapshotRow, denied, hex64, kind_word, shaped};
+/// The file of accounts, where the main group of a user is.
+const ACCOUNTS: &str = "/etc/passwd";
+
+use crate::restore_parts::{
+    EntryRow, Person, SnapshotRow, denied, hex64, kind_word, main_group_of, shaped,
+};
 use crate::{
     places::Place,
     restore_error::{RestoreError, unavailable},
@@ -53,7 +60,8 @@ where
             .map_err(|_| refused())?;
         let uid = credentials.unix_user_id().ok_or_else(refused)?;
         let groups = credentials.unix_group_ids().cloned().unwrap_or_default();
-        self.people.person(uid, &groups).ok_or_else(refused)
+        let main = main_group_of(Path::new(ACCOUNTS), uid);
+        self.people.person(uid, &groups, main).ok_or_else(refused)
     }
 
     pub(crate) async fn snapshots(
