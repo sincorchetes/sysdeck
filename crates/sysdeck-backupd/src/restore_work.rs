@@ -3,7 +3,7 @@
 
 use std::path::Path;
 use sysdeck_audit::{Journal, note_request};
-use sysdeck_authz::{Authorizer, require};
+use sysdeck_authz::{Authorizer, Details, require, require_for};
 use sysdeck_backup_snap::RunId;
 use sysdeck_backup_wire::{RestoreRequest, TreeRequest};
 use sysdeck_core::backups::{ACTION_BACKUPS_READ, ACTION_BACKUPS_RESTORE, BACKUPS_RESTORE_ROOT};
@@ -155,14 +155,13 @@ where
             path,
         };
         shaped(&request.encode())?;
-        require(
-            &self.authorizer,
-            header,
-            ACTION_BACKUPS_RESTORE,
-            interactive,
-        )
-        .await
-        .map_err(denied)?;
+        let about = Details::none()
+            .with("path", &request.path)
+            .with("snapshot", snapshot);
+        let action = ACTION_BACKUPS_RESTORE;
+        require_for(&self.authorizer, header, action, &about, interactive)
+            .await
+            .map_err(denied)?;
         let place = self.places.take(person.uid)?;
         // Only now is the run made, from the system, so that what is refused leaves nothing.
         let run =

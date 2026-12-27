@@ -6,7 +6,7 @@ use std::future::Future;
 use std::sync::{Arc, Mutex};
 
 use sysdeck_audit::Journal;
-use sysdeck_authz::{AuthError, testing::Scripted};
+use sysdeck_authz::{AuthError, Details, testing::Scripted};
 use sysdeck_backup_snap::RunId;
 use sysdeck_backup_wire::{Beginning, CycleRequest};
 use sysdeck_backupd::{
@@ -91,6 +91,7 @@ pub struct Rig {
     pub client: Connection,
     pub machine: Machine,
     pub questions: Arc<Mutex<Vec<(String, String, bool)>>>,
+    pub told: Arc<Mutex<Vec<Details>>>,
     pub lines: Lines,
 }
 
@@ -108,6 +109,7 @@ pub async fn rig_keeping(
     let lines = Lines::default();
     let polkit = Scripted::new(answer);
     let questions = polkit.asked.clone();
+    let told = polkit.told.clone();
     let mut service = BackupsService::new(machine.clone(), polkit, lines.clone());
     if let Some(kept) = kept {
         service = service.with_summary_kept(kept);
@@ -126,6 +128,7 @@ pub async fn rig_keeping(
         client,
         machine,
         questions,
+        told,
         lines,
     }
 }
