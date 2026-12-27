@@ -108,3 +108,16 @@ fn escape_gives_up() {
         SecretOutcome::Cancelled
     );
 }
+
+#[test]
+fn the_secrets_are_in_no_debug_of_the_outcome_and_how_many_there_are_is() {
+    let submitted = SecretOutcome::Submit(vec!["hunter2".to_owned(), "swordfish".to_owned()]);
+    let shown = format!("{submitted:?}");
+    assert!(
+        !shown.contains("hunter2") && !shown.contains("swordfish"),
+        "{shown}"
+    );
+    assert_eq!(shown, "Submit([hidden; 2])");
+    assert_eq!(format!("{:?}", SecretOutcome::Open), "Open");
+    assert_eq!(format!("{:?}", SecretOutcome::Cancelled), "Cancelled");
+}

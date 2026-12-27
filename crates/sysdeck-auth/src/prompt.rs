@@ -34,8 +34,8 @@ pub struct Notice {
     pub error: bool,
 }
 
-/// One authentication request polkit asked for.
-#[derive(Debug)]
+/// One authentication request polkit asked for. What was typed is a password: it is in no
+/// `Debug` of this, so that a log line or the message of a panic never has it.
 pub struct Request {
     pub challenge: Challenge,
     /// `None` while the helper has not asked anything yet, or is checking the answer.
@@ -44,6 +44,18 @@ pub struct Request {
     pub notices: Vec<Notice>,
     /// Set after a wrong answer.
     pub attempts_left: Option<usize>,
+}
+
+impl std::fmt::Debug for Request {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Request")
+            .field("challenge", &self.challenge)
+            .field("question", &self.question)
+            .field("typed", &"[hidden]")
+            .field("notices", &self.notices)
+            .field("attempts_left", &self.attempts_left)
+            .finish()
+    }
 }
 
 #[derive(Debug, Default)]

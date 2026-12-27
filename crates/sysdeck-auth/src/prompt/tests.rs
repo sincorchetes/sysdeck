@@ -218,3 +218,15 @@ fn a_new_request_replaces_an_old_one_and_its_question_gives_up() {
     assert_eq!(prompt.request().unwrap().challenge.user, "bob");
     assert!(answer.try_recv().is_err(), "the question was dropped");
 }
+
+#[test]
+fn what_was_typed_is_in_no_debug_of_the_prompt_and_the_rest_is() {
+    let (mut prompt, _answer) = asking(false);
+    type_text(&mut prompt, "hunter2-swordfish");
+    let shown = format!("{prompt:?}");
+    assert!(!shown.contains("hunter2"), "{shown}");
+    assert!(!shown.contains("swordfish"), "{shown}");
+    assert!(shown.contains("[hidden]"), "{shown}");
+    assert!(shown.contains("org.example.act"), "{shown}");
+    assert!(shown.contains("Secret word"), "{shown}");
+}
