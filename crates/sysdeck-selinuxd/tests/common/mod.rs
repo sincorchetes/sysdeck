@@ -9,7 +9,7 @@ use std::{
 };
 
 use sysdeck_audit::Journal;
-use sysdeck_authz::{AuthError, Authorizer, testing::Scripted};
+use sysdeck_authz::{AuthError, Authorizer, Details, testing::Scripted};
 use sysdeck_core::wire::{SELINUX_NAME, SELINUX_PATH};
 use sysdeck_selinuxd::{enforcer::Kernel, service::SelinuxService};
 use sysdeck_testutil::PrivateBus;
@@ -40,6 +40,8 @@ pub struct Rig {
     pub client: Connection,
     pub dir: PathBuf,
     pub lines: Lines,
+    /// What a scripted authorizer was told each question was about.
+    pub told: Arc<Mutex<Vec<Details>>>,
 }
 
 pub async fn rig_with<A>(name: &str, start: &str, authorizer: impl FnOnce(&PathBuf) -> A) -> Rig
@@ -70,11 +72,15 @@ where
         client,
         dir,
         lines,
+        told: Arc::default(),
     }
 }
 
 pub async fn rig(name: &str, start: &str, answer: Result<(), AuthError>) -> Rig {
-    rig_with(name, start, |_| Scripted::new(answer)).await
+    let authorizer = Scripted::new(answer);
+    let told = authorizer.told.clone();
+    let rig = rig_with(name, start, |_| authorizer).await;
+    Rig { told, ..rig }
 }
 
 pub fn mode(rig: &Rig) -> String {

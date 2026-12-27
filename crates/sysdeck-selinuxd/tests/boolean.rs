@@ -5,8 +5,8 @@ mod common;
 use std::fs;
 
 use common::{ChangesWhileAsking, Rig, rig, rig_with};
-use sysdeck_authz::AuthError;
-use sysdeck_core::daemon::set_selinux_boolean;
+use sysdeck_authz::{AuthError, testing::assert_told};
+use sysdeck_core::{daemon::set_selinux_boolean, wire::ACTION_SELINUX_BOOLEAN};
 
 const BOOLEAN: &str = "httpd_can_network_connect";
 
@@ -32,6 +32,23 @@ async fn a_boolean_is_written_committed_and_written_down() {
         lines[0].contains(&format!("set SELinux boolean {BOOLEAN} to on")),
         "{lines:?}"
     );
+    let policy = include_str!("../../../data/polkit/org.sysdeck.policy");
+    let on = [("boolean", BOOLEAN), ("state", "on")];
+    assert_told(&rig.told, 0, &on, policy, ACTION_SELINUX_BOOLEAN);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_question_about_turning_a_boolean_off_says_off() {
+    let rig = rig("bool-off", "1", Ok(())).await;
+    fs::write(rig.dir.join("booleans").join(BOOLEAN), "1 1\n").unwrap();
+
+    set_selinux_boolean(&rig.client, BOOLEAN, false, true, true)
+        .await
+        .unwrap();
+
+    let policy = include_str!("../../../data/polkit/org.sysdeck.policy");
+    let off = [("boolean", BOOLEAN), ("state", "off")];
+    assert_told(&rig.told, 0, &off, policy, ACTION_SELINUX_BOOLEAN);
 }
 
 #[tokio::test(flavor = "multi_thread")]

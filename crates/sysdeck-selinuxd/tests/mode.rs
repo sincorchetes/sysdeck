@@ -5,8 +5,10 @@ mod common;
 use std::fs;
 
 use common::{ChangesWhileAsking, mode, rig, rig_with};
-use sysdeck_authz::AuthError;
-use sysdeck_core::daemon::set_selinux_mode;
+use sysdeck_authz::{AuthError, testing::assert_told};
+use sysdeck_core::{daemon::set_selinux_mode, wire::ACTION_SELINUX_MODE as ACTION};
+
+const POLICY: &str = include_str!("../../../data/polkit/org.sysdeck.policy");
 
 #[tokio::test(flavor = "multi_thread")]
 async fn permissive_becomes_enforcing_and_it_is_written_down() {
@@ -18,6 +20,7 @@ async fn permissive_becomes_enforcing_and_it_is_written_down() {
 
     assert_eq!(mode(&rig), "1");
     assert!(rig.lines.0.lock().unwrap()[0].contains("set SELinux to enforcing"));
+    assert_told(&rig.told, 0, &[("mode", "enforcing")], POLICY, ACTION);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -29,6 +32,7 @@ async fn enforcing_becomes_permissive() {
         .unwrap();
 
     assert_eq!(mode(&rig), "0");
+    assert_told(&rig.told, 0, &[("mode", "permissive")], POLICY, ACTION);
 }
 
 #[tokio::test(flavor = "multi_thread")]

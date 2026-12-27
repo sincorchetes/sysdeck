@@ -3,7 +3,7 @@
 use std::{io, path::PathBuf};
 
 use sysdeck_audit::{Journal, note_request};
-use sysdeck_authz::{Authorizer, require};
+use sysdeck_authz::{Authorizer, Details, require_for};
 use sysdeck_core::{
     own_file,
     sysctl::{MAX_ENTRIES, Settings, insert, is_name, render},
@@ -86,7 +86,10 @@ impl<A: Authorizer, J: Journal> SysctlService<A, J> {
         header: &Header<'_>,
     ) -> fdo::Result<()> {
         let settings = accepted?;
-        require(&self.authorizer, header, ACTION_SYSCTL, interactive).await?;
+        let about = Details::none()
+            .with("profile", profile)
+            .with("count", settings.len());
+        require_for(&self.authorizer, header, ACTION_SYSCTL, &about, interactive).await?;
         own_file::replace(&self.path, &render(profile, &settings)).map_err(|e| match e.kind() {
             io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied => fdo::Error::AccessDenied(
                 "the file of sysdeck is missing or not its own: run \
