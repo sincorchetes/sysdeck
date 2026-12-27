@@ -36,6 +36,7 @@ BuildRequires:  selinux-policy-devel
 # Where the policy goes: `targeted`, the one of RHEL and Fedora.
 %global selinuxtype targeted
 %global selinuxmodule sysdeck
+%global selinuxmodule_backups sysdeck_backups
 # The services that have a domain of their own (packaging/selinux).
 %global sysdeck_domain_services sysdeck-groupd.service sysdeck-sysctld.service sysdeck-logindd.service sysdeck-repod.service sysdeck-netd.service sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service sysdeck-selinuxd.service sysdeck-ufwd.service
 
@@ -128,12 +129,14 @@ cargo build --release --offline --locked -j%{_smp_build_ncpus} \
     -p sysdeck-backup-guest-run -p sysdeck-backup-capture -p sysdeck-backup-custody -p sysdeck-backup-schedule
 
 # The policy of SELinux of the services, from its three files.
-make -C packaging/selinux -f %{_datadir}/selinux/devel/Makefile %{selinuxmodule}.pp
-bzip2 -9 -f packaging/selinux/%{selinuxmodule}.pp
+make -C packaging/selinux -f %{_datadir}/selinux/devel/Makefile %{selinuxmodule}.pp %{selinuxmodule_backups}.pp
+bzip2 -9 -f packaging/selinux/%{selinuxmodule}.pp packaging/selinux/%{selinuxmodule_backups}.pp
 
 %install
 install -D -m 0644 packaging/selinux/%{selinuxmodule}.pp.bz2 \
     %{buildroot}%{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule}.pp.bz2
+install -D -m 0644 packaging/selinux/%{selinuxmodule_backups}.pp.bz2 \
+    %{buildroot}%{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule_backups}.pp.bz2
 %make_install -C packaging install-window install-login \
     LOGINDIR=%{_libexecdir}/sysdeck-login SYSCONFDIR=%{_sysconfdir} \
     PREFIX=%{_prefix} BINDIR=%{_bindir} LIBEXECDIR=%{_libexecdir}/%{name} \
@@ -161,7 +164,7 @@ systemd-tmpfiles --create %{_tmpfilesdir}/%{name}.conf >/dev/null 2>&1 || :
 %selinux_relabel_pre -s %{selinuxtype}
 
 %post selinux
-%selinux_modules_install -s %{selinuxtype} %{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule}.pp.bz2
+%selinux_modules_install -s %{selinuxtype} %{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule}.pp.bz2 %{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule_backups}.pp.bz2
 %selinux_relabel_post -s %{selinuxtype}
 # A service that was running keeps the domain it started in until it is started again: the ones that
 # have a domain of their own now are restarted (they start again on the next call, by D-Bus).
@@ -176,12 +179,16 @@ fi
 
 %postun selinux
 if [ $1 -eq 0 ]; then
-    %selinux_modules_uninstall -s %{selinuxtype} %{selinuxmodule}
+    %selinux_modules_uninstall -s %{selinuxtype} %{selinuxmodule} %{selinuxmodule_backups}
     # What had a type of the module has none now (`unlabeled_t`), and systemd could not run the
     # programs: they get the ones of the rest of the policy again.
     restorecon -RF %{_libexecdir}/%{name} %{_sysconfdir}/sysctl.d/90-sysdeck.conf \
         %{_sysconfdir}/systemd/logind.conf.d %{_sysconfdir}/netplan %{_sharedstatedir}/sysdeck-group \
         %{_sharedstatedir}/sysdeck-repo %{_sharedstatedir}/sysdeck-net /run/sysdeck-fan \
+        %{_sysconfdir}/sysdeck %{_sharedstatedir}/sysdeck-backup %{_sharedstatedir}/sysdeck-backup-maintain \
+        %{_sharedstatedir}/sysdeck-backup-restore %{_sharedstatedir}/sysdeck-backup-guest \
+        %{_sharedstatedir}/sysdeck-backup-repository /run/sysdeck-backup /run/sysdeck-backup-guest \
+        /run/sysdeck-backup-mnt \
         >/dev/null 2>&1 || :
     %selinux_relabel_post -s %{selinuxtype}
 fi
@@ -252,7 +259,9 @@ fi
 %files selinux
 %license LICENSE THIRD-PARTY
 %{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule}.pp.*
+%{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule_backups}.pp.*
 %ghost %verify(not md5 size mode mtime) %{_sharedstatedir}/selinux/%{selinuxtype}/active/modules/200/%{selinuxmodule}
+%ghost %verify(not md5 size mode mtime) %{_sharedstatedir}/selinux/%{selinuxtype}/active/modules/200/%{selinuxmodule_backups}
 
 %files window
 %license LICENSE THIRD-PARTY

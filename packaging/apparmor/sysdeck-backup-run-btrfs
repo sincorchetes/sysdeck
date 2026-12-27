@@ -1,0 +1,48 @@
+# sysdeck-backup-run-btrfs: the two classes of the system backups for Btrfs (the top levels and the
+# snapshots of a subvolume), as root with CAP_SYS_ADMIN only, one process for each request on its
+# socket. It starts `btrfs`, `mount` and `umount`, which run inside this profile (`ix`), and works only
+# in the folder where the mounts are made. It does not reach the network, the bus, the repository or the key.
+#
+# `attach_disconnected`: `mount` works on the new mount through a file descriptor and the kernel has no
+# path for it yet, which AppArmor would refuse ("disconnected path"); the profile says it is fine.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-backup-run-btrfs @LIBEXEC@/sysdeck-backup-run-btrfs flags=(attach_disconnected) {
+  include <abstractions/base>
+  include <abstractions/nameservice>
+
+  @LIBEXEC@/sysdeck-backup-run-btrfs mr,
+
+  capability sys_admin,
+
+  /usr/bin/{btrfs,mount,umount} rix,
+
+  /etc/sysdeck/backup-volumes r,
+
+  # The top level of each filesystem and its snapshots are mounted here, one folder for each run. The
+  # snapshots of the volume are made in a folder of ours inside the top level.
+  /run/sysdeck-backup-mnt/ r,
+  /run/sysdeck-backup-mnt/*/ rw,
+  /run/sysdeck-backup-mnt/*/** rw,
+  mount -> /run/sysdeck-backup-mnt/*/,
+  umount /run/sysdeck-backup-mnt/*/,
+  /run/mount/utab r,
+  @{PROC}/@{pid}/{mountinfo,mounts} r,
+
+  # `btrfs` finds the members of a filesystem and its identity, and opens the folder where the same
+  # filesystem is already mounted, which is wherever the administrator put it: so it may open any
+  # folder (a folder only: to list it, not to read a file).
+  /**/ r,
+  /sys/fs/btrfs/*/devinfo/*/fsid r,
+  /sys/block/ r,
+  /run/blkid/blkid.tab r,
+  /dev/btrfs-control rw,
+  /dev/ r,
+  /dev/{sd,vd,xvd,nvme,md,mmcblk}* r,
+  /dev/mapper/* r,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-backup-run-btrfs>
+}

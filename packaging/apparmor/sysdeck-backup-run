@@ -1,0 +1,71 @@
+# sysdeck-backup-run: the class of the system backups that makes snapshots of LVM and mounts them, as
+# root with CAP_SYS_ADMIN only, one process for each request on its socket. It starts the programs of
+# LVM and `mount` and they run inside this profile (`ix`), so it holds what they need and nothing else:
+# the metadata of LVM, the device-mapper, the block devices that hold volumes, and the one folder where
+# snapshots are mounted. It does not reach the network, the bus, the repository or the key.
+#
+# `attach_disconnected`: `mount` works on the new mount through a file descriptor and the kernel has no
+# path for it yet, which AppArmor would refuse ("disconnected path"); the profile says it is fine.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-backup-run @LIBEXEC@/sysdeck-backup-run flags=(attach_disconnected) {
+  include <abstractions/base>
+  include <abstractions/nameservice>
+
+  @LIBEXEC@/sysdeck-backup-run mr,
+
+  capability sys_admin,
+
+  /usr/sbin/{lvs,lvcreate,lvremove,lvchange,vgs,lvm,blkid} rix,
+  /usr/bin/{mount,umount} rix,
+
+  /etc/sysdeck/backup-volumes r,
+
+  # The snapshots are mounted here, read only, one folder for each run.
+  /run/sysdeck-backup-mnt/ r,
+  /run/sysdeck-backup-mnt/*/ rw,
+  mount options=(ro, nosuid, nodev, noexec) -> /run/sysdeck-backup-mnt/*/,
+  mount -> /run/sysdeck-backup-mnt/*/,
+  umount /run/sysdeck-backup-mnt/*/,
+  /run/mount/utab r,
+  @{PROC}/@{pid}/{cmdline,mountinfo,mounts} r,
+  @{PROC}/@{pid}/fd/ r,
+  @{PROC}/devices r,
+
+  # LVM: its configuration, the copies of the metadata it makes, its locks and the cache of what it found.
+  /etc/lvm/ r,
+  /etc/lvm/*.conf r,
+  /etc/lvm/{archive,backup}/ r,
+  /etc/lvm/{archive,backup}/* rwl,
+  /etc/lvm/{archive,backup}/.lvm_* rwk,
+  /run/lock/lvm/ r,
+  /run/lock/lvm/* rwk,
+  /run/lvm/ r,
+  /run/lvm/* rwk,
+  /run/dmeventd-{client,server} rwk,
+
+  # blkid reads the type of a volume and keeps a cache.
+  /run/blkid/ r,
+  /run/blkid/* rwkl,
+
+  # The device-mapper and the disks that hold physical volumes. A volume is read through its node.
+  /dev/mapper/control rw,
+  /dev/mapper/ r,
+  /dev/dm-* rw,
+  /dev/{sd,vd,xvd,nvme,md,mmcblk}* r,
+  /dev/ r,
+  /dev/*/ r,
+  /dev/disk/ r,
+  /dev/disk/**/ r,
+  /dev/block/ r,
+  /sys/dev/block/ r,
+  /sys/devices/**/ r,
+  /sys/devices/**/{holders,dm,partscan,size,dev,uevent,removable,ro,queue/*} r,
+  /sys/devices/**/dm/{name,uuid} r,
+  /sys/devices/virtual/bdi/*/read_ahead_kb rw,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-backup-run>
+}

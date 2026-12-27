@@ -1,0 +1,39 @@
+# sysdeck-backup-capture: copies a snapshot that is mounted into the repository, one process for each
+# request on its socket. It must read whatever the volume holds (CAP_DAC_READ_SEARCH, which is in the
+# unit) and it writes only the repository. The key arrives as a credential of the unit. No network, no
+# bus, no other capability.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-backup-capture @LIBEXEC@/sysdeck-backup-capture {
+  include <abstractions/base>
+  include <abstractions/nameservice>
+
+  @LIBEXEC@/sysdeck-backup-capture mr,
+
+  capability dac_read_search,
+
+  /etc/sysdeck/backup-{volumes,repository,repository-pin,recovery-confirmed} r,
+  /run/credentials/sysdeck-backup-run-capture@*.service/repokey r,
+
+  # The snapshot, read only: every file of it, and its folders.
+  /run/sysdeck-backup-mnt/ r,
+  /run/sysdeck-backup-mnt/** r,
+  /run/sysdeck-backup-mnt/**/ r,
+
+  # The repository: the only place it writes.
+  /var/lib/sysdeck-backup-repository/ r,
+  /var/lib/sysdeck-backup-repository/** rwkl,
+  /var/lib/sysdeck-backup-repository/**/ r,
+
+  @{PROC}/@{pid}/cgroup r,
+  @{PROC}/sys/kernel/hostname r,
+
+  # How many threads the runtime may make: the limit of the cgroup of the unit.
+  /sys/fs/cgroup/ r,
+  /sys/fs/cgroup/**/cpu.max r,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-backup-capture>
+}

@@ -1,0 +1,21 @@
+# sysdeck-backup-schedule: the calendar, started by a timer. It reads the list of volumes and their state,
+# asks the class that copies whether the destination is there and asks the driver for a run, through
+# their sockets. No capability, no network, no bus, and it writes no file.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-backup-schedule @LIBEXEC@/sysdeck-backup-schedule {
+  include <abstractions/base>
+  include <abstractions/nameservice>
+
+  @LIBEXEC@/sysdeck-backup-schedule mr,
+
+  /etc/sysdeck/backup-volumes r,
+  /var/lib/sysdeck-backup/ r,
+  /var/lib/sysdeck-backup/* r,
+  /run/sysdeck-backup-{cycle,capture}.sock rw,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-backup-schedule>
+}

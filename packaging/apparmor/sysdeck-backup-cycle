@@ -1,0 +1,25 @@
+# sysdeck-backup-cycle: the driver of a run, started by systemd for each connection to its socket. It
+# keeps the journal and the lock of the run and the state of each volume, and asks the classes through
+# their sockets. No capability, no network, no bus.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-backup-cycle @LIBEXEC@/sysdeck-backup-cycle {
+  include <abstractions/base>
+  include <abstractions/nameservice>
+
+  @LIBEXEC@/sysdeck-backup-cycle mr,
+
+  /etc/sysdeck/backup-volumes r,
+  /run/sysdeck-backup/ r,
+  /run/sysdeck-backup/* rwkl,
+  /var/lib/sysdeck-backup/ r,
+  /var/lib/sysdeck-backup/* rwl,
+
+  # The classes, each on the socket that systemd listens on for it.
+  /run/sysdeck-backup-{snapshot,mount,btrfs-snapshot,btrfs-mount,zfs-snapshot,zfs-mount,capture}.sock rw,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-backup-cycle>
+}
