@@ -12,7 +12,7 @@ fn challenge() -> Challenge {
 }
 
 /// A prompt with a request on screen and a question waiting, and the answer's receiver.
-fn asking(echo: bool) -> (Prompt, oneshot::Receiver<Option<String>>) {
+fn asking(echo: bool) -> (Prompt, oneshot::Receiver<Option<Typed>>) {
     let mut prompt = Prompt::default();
     prompt.apply(Ask::Begin(challenge()));
     let (reply, answer) = oneshot::channel();
@@ -52,7 +52,7 @@ fn typed_text_is_answered_with_enter() {
     let (mut prompt, mut answer) = asking(false);
     type_text(&mut prompt, "hunter2");
     prompt.handle_key(Key::Enter);
-    assert_eq!(answer.try_recv().unwrap(), Some("hunter2".to_owned()));
+    assert_eq!(answer.try_recv().unwrap(), Some(Typed::of("hunter2")));
     let request = prompt.request().unwrap();
     assert!(request.question.is_none(), "the question is answered");
     assert!(request.typed.is_empty(), "and the text is gone");
@@ -64,14 +64,14 @@ fn backspace_removes_the_last_character() {
     type_text(&mut prompt, "abc");
     prompt.handle_key(Key::Backspace);
     prompt.handle_key(Key::Enter);
-    assert_eq!(answer.try_recv().unwrap(), Some("ab".to_owned()));
+    assert_eq!(answer.try_recv().unwrap(), Some(Typed::of("ab")));
 }
 
 #[test]
 fn backspace_on_nothing_typed_is_harmless() {
     let (mut prompt, _answer) = asking(false);
     assert!(prompt.handle_key(Key::Backspace));
-    assert_eq!(prompt.request().unwrap().typed, "");
+    assert!(prompt.request().unwrap().typed.is_empty());
 }
 
 #[test]
@@ -100,7 +100,7 @@ fn characters_are_not_collected_when_nothing_is_asked() {
     let mut prompt = Prompt::default();
     prompt.apply(Ask::Begin(challenge()));
     type_text(&mut prompt, "abc");
-    assert_eq!(prompt.request().unwrap().typed, "");
+    assert!(prompt.request().unwrap().typed.is_empty());
 }
 
 #[test]
@@ -143,7 +143,7 @@ fn a_new_question_starts_with_an_empty_text() {
         reply,
     });
     let request = prompt.request().unwrap();
-    assert_eq!(request.typed, "");
+    assert!(request.typed.is_empty());
     let question = request.question.as_ref().unwrap();
     assert_eq!((question.text.as_str(), question.echo), ("again: ", true));
 }
@@ -229,4 +229,20 @@ fn what_was_typed_is_in_no_debug_of_the_prompt_and_the_rest_is() {
     assert!(shown.contains("[hidden]"), "{shown}");
     assert!(shown.contains("org.example.act"), "{shown}");
     assert!(shown.contains("Secret word"), "{shown}");
+}
+
+#[test]
+fn what_is_typed_is_one_line_and_no_longer_than_a_secret_may_be() {
+    let (mut prompt, mut answer) = asking(false);
+    type_text(&mut prompt, "ab");
+    // A control character is a key of the prompt that is not for the answer.
+    assert!(prompt.handle_key(Key::Char('\n')));
+    for _ in 0..sysdeck_core::typed::MOST {
+        prompt.handle_key(Key::Char('x'));
+    }
+    prompt.handle_key(Key::Enter);
+    let sent = answer.try_recv().unwrap().unwrap();
+    assert_eq!(sent.expose().len(), sysdeck_core::typed::MOST);
+    assert!(sent.expose().starts_with("abx"));
+    assert!(!sent.expose().contains('\n'));
 }

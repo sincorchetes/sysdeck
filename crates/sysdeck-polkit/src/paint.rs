@@ -45,10 +45,9 @@ pub fn words(request: &Request) -> Vec<(String, Role)> {
     lines.push(match &request.question {
         Some(question) => {
             let typed = if question.echo {
-                clean(&request.typed)
+                clean(request.typed.expose())
             } else {
-                MASK.to_string()
-                    .repeat(request.typed.chars().count().min(MARKS))
+                MASK.to_string().repeat(request.typed.count().min(MARKS))
             };
             (
                 format!("{}{typed}{CURSOR}", clean(&question.text)),

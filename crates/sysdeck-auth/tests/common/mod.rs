@@ -137,7 +137,7 @@ pub fn screen(mut asks: mpsc::Receiver<Ask>, mut mode: Mode) -> (Log, JoinHandle
                     match &mut mode {
                         Mode::Answers(answers) => {
                             let next = (!answers.is_empty()).then(|| answers.remove(0)).flatten();
-                            let _ = reply.send(next.map(str::to_owned));
+                            let _ = reply.send(next.map(sysdeck_core::typed::Typed::of));
                         }
                         Mode::Hold => held.push(reply),
                     }
