@@ -134,7 +134,12 @@ async fn serving() -> (PrivateBus, zbus::Connection, zbus::Connection, Seen) {
     })
     .await
     .unwrap();
+    // Only the keyring may ask.
     let client = bus.connect().await;
+    client
+        .request_name(sysdeck_core::keyring::NAME)
+        .await
+        .unwrap();
     (bus, server, client, seen)
 }
 

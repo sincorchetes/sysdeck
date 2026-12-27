@@ -20,8 +20,49 @@ async fn serving(
     })
     .await
     .unwrap();
-    let client = bus.connect().await;
+    let client = the_keyring_on(&bus).await;
     (bus, server, client)
+}
+
+/// A connection that owns the name of the keyring, which is who may ask.
+async fn the_keyring_on(bus: &PrivateBus) -> Connection {
+    let keyring = bus.connect().await;
+    keyring.request_name(keyring::NAME).await.unwrap();
+    keyring
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_program_that_is_not_the_keyring_is_refused_and_sees_no_box() {
+    let bus = PrivateBus::start();
+    let server = bus.connect().await;
+    let shown = Arc::new(AtomicBool::new(false));
+    let seen = shown.clone();
+    serve(&server, move |question| {
+        seen.store(true, Ordering::SeqCst);
+        let _ = question.reply.send(Some(Zeroizing::new("secret".into())));
+        true
+    })
+    .await
+    .unwrap();
+    let _keyring = the_keyring_on(&bus).await;
+    let stranger = bus.connect().await;
+    let prompter = PrompterProxy::new(&stranger).await.unwrap();
+    let refused = prompter.ask("unlock", HashMap::new()).await.unwrap_err();
+    assert!(
+        matches!(&refused, zbus::Error::FDO(denied) if matches!(**denied, fdo::Error::AccessDenied(_))),
+        "{refused}"
+    );
+    assert!(!shown.load(Ordering::SeqCst));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn with_no_keyring_on_the_bus_nobody_may_ask() {
+    let bus = PrivateBus::start();
+    let server = bus.connect().await;
+    serve(&server, |_| true).await.unwrap();
+    let stranger = bus.connect().await;
+    let prompter = PrompterProxy::new(&stranger).await.unwrap();
+    assert!(prompter.ask("unlock", HashMap::new()).await.is_err());
 }
 
 fn read(fd: OwnedFd) -> String {
@@ -100,7 +141,7 @@ async fn a_second_question_while_one_is_open_is_refused_and_the_first_is_not_los
     })
     .await
     .unwrap();
-    let client = bus.connect().await;
+    let client = the_keyring_on(&bus).await;
     let prompter = PrompterProxy::new(&client).await.unwrap();
     let first = {
         let prompter = prompter.clone();
@@ -142,7 +183,7 @@ async fn without_a_screen_it_says_so() {
     let bus = PrivateBus::start();
     let server = bus.connect().await;
     serve(&server, |_| false).await.unwrap();
-    let client = bus.connect().await;
+    let client = the_keyring_on(&bus).await;
     let prompter = PrompterProxy::new(&client).await.unwrap();
     assert!(prompter.ask("unlock", HashMap::new()).await.is_err());
 }
