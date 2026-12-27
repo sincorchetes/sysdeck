@@ -69,7 +69,7 @@ The problems are in three places: who the peers are on the session bus, what is 
 | L9 | LOW | `packaging/login/pam/sysdeck-entry.debian`; `docs/design/login.md:41` | No `pam_faillock` on Debian (nor NixOS, known). | The limit of our own delays and does not lock out. | Add it, or correct the document. | N failures, then the right password. | V | open |
 | L10 | LOW | `sysdeck-entryd/src/main.rs:49`, `host.rs:36,55` | The root supervisor runs `systemctl` by `PATH`, with its environment. | The worker uses the full path and `env_clear`; this one depends on its environment. | The same constant and `env_clear`. | A test that the path is absolute. | V | **Fixed** (#453, see "Fixes") |
 | L11 | LOW | `Cargo.toml` | No release profile. | `overflow-checks` is off in release; the lints against `unwrap` and indexing are in `sysdeck-wm`, `sysdeck-wayland` and `sysdeck-wm-tree` only. | `[profile.release] overflow-checks = true`; the lints in the services. | The build line. | V | open |
-| L12 | LOW | `sysdeck-auth/src/prompt.rs:37-43`, `sysdeck-panel/src/secret_form.rs:11-17`, `sysdeck-backup-capture/src/paths.rs:76`, `sysdeck-keyring-login/src/input.rs:23-27` | Secrets in plain `String` and `Vec`, and `Debug` that prints them. `sysdeck` and `sysdeck-window` can be dumped. | A password in a panic message or a log, and in freed memory. | `Zeroizing` all the way and a `Debug` written by hand. | `format!("{:?}")` does not hold what was typed. | R | open |
+| L12 | LOW | `sysdeck-auth/src/prompt.rs:37-43`, `sysdeck-panel/src/secret_form.rs:11-17`, `sysdeck-backup-capture/src/paths.rs:76`, `sysdeck-keyring-login/src/input.rs:23-27` | Secrets in plain `String` and `Vec`, and `Debug` that prints them. `sysdeck` and `sysdeck-window` can be dumped. | A password in a panic message or a log, and in freed memory. | `Zeroizing` all the way and a `Debug` written by hand. | `format!("{:?}")` does not hold what was typed. | R | **Fixed in part** (#461, see "Fixes"): the two `Debug` are closed; the plain `String`s are not wiped yet |
 
 ## Fixes
 
@@ -208,6 +208,14 @@ The problems are in three places: who the peers are on the session bus, what is 
 - **The fix.** `LOCKED` has eight keys. The service refuses them with `Refusal::Key` and the panel, which reads the same list, shows them locked.
 - **Tests.** Each of the eight is in the list and is refused; `name`, `enabled`, `repo_gpgcheck`, `priority` and `proxy` are accepted. No mutation: the change is the content of a constant.
 - **What is left.** Together with M4 (polkit is given no details), the question that asks for the password still does not say which repository or which key is being changed.
+
+### L12 - Fixed in part (#461)
+
+- **What was looked at.** The finding lists four places. Two were opened for this fix and are as it said: `Request` (`sysdeck-auth/src/prompt.rs`) derives `Debug` and has `typed: String`, the password of the administrator while it is typed into the polkit agent of the TUI, and `Prompt`, which holds it, derives `Debug` too; `SecretOutcome` (`sysdeck-panel/src/secret_form.rs`) derives `Debug` and its `Submit` carries the secrets of a VPN or a Wi-Fi network. The other two (`sysdeck-backup-capture/src/paths.rs:76`, `sysdeck-keyring-login/src/input.rs:23-27`) are copies that are not wiped, and were not opened here.
+- **Two different problems.** A `Debug` that prints a password is a way for it to leave the process: a log line, an `assert_eq!` that fails in a test with a real secret, the message of a panic in the journal. A `String` that is not wiped is a password that stays in freed memory of a process that can be dumped. The first is closed by a few lines in each type; the second needs a secret type from the form to every panel that reads `Submit` (Wi-Fi, VPN, mobile, disks) and to the reply of the agent, and that `sysdeck` and `sysdeck-window` make their memory private.
+- **The fix, for the first.** A `Debug` by hand in both. `Request` shows `[hidden]` in the place of what was typed, and the action, the question, the notices and the tries as before, since they are what a log is for. `SecretOutcome::Submit` shows how many secrets there are and nothing of them. The length of a password is not shown either.
+- **Tests.** A password typed into the prompt is in no `Debug` of it, while the action and the question are; the secrets are in no `Debug` of the outcome, and their count is. Mutation of both files: none missed.
+- **What is left.** The wiping, as said: `Request::typed`, `SecretForm::values`, `oneshot::Sender<Option<String>>` of the agent, the line that `session.rs` makes with `replace`, the copies of `paths.rs` and `input.rs`, and `keep_memory_private` in the TUI. The finding stays open for that.
 
 ## Decisions
 
