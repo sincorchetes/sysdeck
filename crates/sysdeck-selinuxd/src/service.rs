@@ -3,7 +3,7 @@
 use std::io;
 
 use sysdeck_audit::{Journal, note_request};
-use sysdeck_authz::{Authorizer, require};
+use sysdeck_authz::{Authorizer, Details, require_for};
 use sysdeck_core::{
     security::mac::valid_name,
     wire::{ACTION_SELINUX_BOOLEAN, ACTION_SELINUX_MODE},
@@ -105,7 +105,10 @@ impl<E: Enforcer + Booleans, A: Authorizer, J> SelinuxService<E, A, J> {
             ));
         }
         self.confirm_seen(seen_enforcing)?;
-        require(&self.authorizer, header, ACTION_SELINUX_MODE, interactive).await?;
+        let mode = if enforcing { "enforcing" } else { "permissive" };
+        let about = Details::none().with("mode", mode);
+        let action = ACTION_SELINUX_MODE;
+        require_for(&self.authorizer, header, action, &about, interactive).await?;
         self.confirm_seen(seen_enforcing)?;
         self.enforcer.set(enforcing).map_err(to_dbus_error)
     }
@@ -127,13 +130,10 @@ impl<E: Enforcer + Booleans, A: Authorizer, J> SelinuxService<E, A, J> {
             ));
         }
         self.confirm_boolean(name, seen_value)?;
-        require(
-            &self.authorizer,
-            header,
-            ACTION_SELINUX_BOOLEAN,
-            interactive,
-        )
-        .await?;
+        let state = if value { "on" } else { "off" };
+        let about = Details::none().with("boolean", name).with("state", state);
+        let action = ACTION_SELINUX_BOOLEAN;
+        require_for(&self.authorizer, header, action, &about, interactive).await?;
         self.confirm_boolean(name, seen_value)?;
         self.enforcer
             .set_boolean(name, value)

@@ -9,7 +9,10 @@ use std::{
 };
 
 use sysdeck_audit::Journal;
-use sysdeck_authz::{AuthError, testing::Scripted};
+use sysdeck_authz::{
+    AuthError, Details,
+    testing::{Scripted, assert_told},
+};
 use sysdeck_core::{
     daemon::{apply_netplan, confirm_netplan, netplan_interfaces, revert_netplan},
     netplan::{CONFIRM_SECONDS, Change},
@@ -53,6 +56,7 @@ struct Rig {
     client: Connection,
     folder: PathBuf,
     applier: Counting,
+    told: Arc<Mutex<Vec<Details>>>,
 }
 
 impl Rig {
@@ -73,7 +77,9 @@ async fn rig(name: &str, window: Duration, fail: bool, answer: Result<(), AuthEr
         ..Counting::default()
     };
     let trial = Trial::new(Disk::new(&folder, &state), applier.clone(), window);
-    let service = NetworkService::new(trial, Scripted::new(answer), Lines::default());
+    let authorizer = Scripted::new(answer);
+    let told = authorizer.told.clone();
+    let service = NetworkService::new(trial, authorizer, Lines::default());
     let bus = PrivateBus::start();
     let server = bus
         .builder()
@@ -89,6 +95,7 @@ async fn rig(name: &str, window: Duration, fail: bool, answer: Result<(), AuthEr
         client,
         folder,
         applier,
+        told,
     }
 }
 
@@ -114,6 +121,10 @@ async fn a_change_is_applied_and_kept_when_confirmed() {
     assert!(rig.file("50-x.yaml").contains("activation-mode"));
     assert!(confirm_netplan(&rig.client).await.is_err());
     assert_eq!(*rig.applier.applied.lock().unwrap(), ["ens3"]);
+    let policy = include_str!("../../../data/polkit/org.sysdeck.policy");
+    assert_told(&rig.told, 0, &[], policy, ACTION_NETWORK_READ);
+    let change = [("change", off().encode().0), ("interface", "ens3")];
+    assert_told(&rig.told, 1, &change, policy, ACTION_NETWORK_MANAGE);
 }
 
 #[tokio::test(flavor = "multi_thread")]

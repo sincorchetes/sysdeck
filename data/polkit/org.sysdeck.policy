@@ -238,7 +238,7 @@
        Writing other choices undoes it, so the authorization is kept for a while. -->
   <action id="org.sysdeck.logind.apply">
     <description>Change what the lid and idleness do</description>
-    <message>Authentication is required to change what the lid and idleness do</message>
+    <message>Authentication is required to change what the lid and idleness do: lid $(lid), lid on mains power $(lid_on_mains), idle $(idle) after $(idle_after)</message>
     <defaults>
       <allow_any>auth_admin_keep</allow_any>
       <allow_inactive>auth_admin_keep</allow_inactive>
@@ -251,7 +251,7 @@
        profile undoes it, so the authorization is kept for a while. -->
   <action id="org.sysdeck.sysctl.apply">
     <description>Change kernel settings</description>
-    <message>Authentication is required to change kernel settings</message>
+    <message>Authentication is required to write $(count) kernel settings of the profile $(profile)</message>
     <defaults>
       <allow_any>auth_admin_keep</allow_any>
       <allow_inactive>auth_admin_keep</allow_inactive>
@@ -273,7 +273,7 @@
 
   <action id="org.sysdeck.network.manage">
     <description>Change the network configuration</description>
-    <message>Authentication is required to change the network</message>
+    <message>Authentication is required to change the network: $(change) $(interface)</message>
     <defaults>
       <allow_any>auth_admin_keep</allow_any>
       <allow_inactive>auth_admin_keep</allow_inactive>
@@ -288,7 +288,7 @@
        of its own. -->
   <action id="org.sysdeck.selinux.set-mode">
     <description>Switch SELinux between enforcing and permissive</description>
-    <message>Authentication is required to change the mode of SELinux</message>
+    <message>Authentication is required to switch SELinux to $(mode)</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -302,7 +302,7 @@
        every time, as for the mode. -->
   <action id="org.sysdeck.selinux.set-boolean">
     <description>Change a boolean of the SELinux policy</description>
-    <message>Authentication is required to change a boolean of the SELinux policy</message>
+    <message>Authentication is required to turn the boolean $(boolean) of the SELinux policy $(state)</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>

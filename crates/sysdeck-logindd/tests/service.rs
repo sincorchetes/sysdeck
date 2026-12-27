@@ -8,7 +8,10 @@ use std::{
 };
 
 use sysdeck_audit::Journal;
-use sysdeck_authz::{AuthError, testing::Scripted};
+use sysdeck_authz::{
+    AuthError, Details,
+    testing::{Scripted, assert_told},
+};
 use sysdeck_core::{
     daemon::write_logind,
     logind_dropin::{Dropin, FILE_PATH},
@@ -34,6 +37,7 @@ struct Rig {
     client: Connection,
     file: PathBuf,
     lines: Lines,
+    told: Arc<Mutex<Vec<Details>>>,
 }
 
 async fn rig(name: &str, answer: Result<(), AuthError>) -> Rig {
@@ -41,7 +45,9 @@ async fn rig(name: &str, answer: Result<(), AuthError>) -> Rig {
     fs::write(&file, "old and much longer than nothing\n").unwrap();
     let bus = PrivateBus::start();
     let lines = Lines::default();
-    let service = LogindService::new(&file, Scripted::new(answer), lines.clone());
+    let authorizer = Scripted::new(answer);
+    let told = authorizer.told.clone();
+    let service = LogindService::new(&file, authorizer, lines.clone());
     let server = bus
         .builder()
         .name(LOGIND_NAME)
@@ -56,6 +62,7 @@ async fn rig(name: &str, answer: Result<(), AuthError>) -> Rig {
         client,
         file,
         lines,
+        told,
     }
 }
 
@@ -78,6 +85,37 @@ async fn the_choices_replace_what_the_file_held() {
     assert_eq!(Dropin::parse(&text), suspend_on_lid());
     assert!(!text.contains("old"), "{text}");
     assert!(rig.lines.0.lock().unwrap()[0].contains("HandleLidSwitch=suspend"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_question_says_each_choice_and_what_is_left_to_logind() {
+    let rig = rig("told", Ok(())).await;
+    let lid_only = [
+        ("lid", "suspend"),
+        ("lid_on_mains", "default"),
+        ("idle", "default"),
+        ("idle_after", "default"),
+    ];
+    let rest = Dropin {
+        lid: None,
+        lid_on_mains: Some(Action::Nothing),
+        idle: Some((Action::Suspend, 20)),
+    };
+    let the_rest = [
+        ("lid", "default"),
+        ("lid_on_mains", "ignore"),
+        ("idle", "suspend"),
+        ("idle_after", "20min"),
+    ];
+
+    write_logind(&rig.client, &suspend_on_lid(), true)
+        .await
+        .unwrap();
+    write_logind(&rig.client, &rest, true).await.unwrap();
+
+    let policy = include_str!("../../../data/polkit/org.sysdeck.policy");
+    assert_told(&rig.told, 0, &lid_only, policy, ACTION_LOGIND);
+    assert_told(&rig.told, 1, &the_rest, policy, ACTION_LOGIND);
 }
 
 #[tokio::test(flavor = "multi_thread")]

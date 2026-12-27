@@ -1,7 +1,7 @@
 //! The `org.sysdeck.Network1` D-Bus object.
 
 use sysdeck_audit::{Journal, note_request};
-use sysdeck_authz::{Authorizer, require};
+use sysdeck_authz::{Authorizer, Details, require, require_for};
 use sysdeck_core::{
     netplan::{CONFIRM_SECONDS, Change, encode_ip},
     wire::{ACTION_NETWORK_MANAGE, ACTION_NETWORK_READ},
@@ -169,7 +169,11 @@ where
         connection: &Connection,
     ) -> fdo::Result<()> {
         let change = change?;
-        require(&self.authorizer, header, ACTION_NETWORK_MANAGE, interactive).await?;
+        let about = Details::none()
+            .with("change", change.encode().0)
+            .with("interface", change.name());
+        let action = ACTION_NETWORK_MANAGE;
+        require_for(&self.authorizer, header, action, &about, interactive).await?;
         let uid = uid_of(connection, header).await?;
         let trial = self.trial.clone();
         let runtime = self.runtime.clone();

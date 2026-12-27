@@ -8,7 +8,10 @@ use std::{
 };
 
 use sysdeck_audit::Journal;
-use sysdeck_authz::{AuthError, testing::Scripted};
+use sysdeck_authz::{
+    AuthError, Details,
+    testing::{Scripted, assert_told},
+};
 use sysdeck_core::{
     daemon::write_sysctl,
     sysctl::{FILE_PATH, Settings, builtin},
@@ -33,6 +36,7 @@ struct Rig {
     client: Connection,
     file: PathBuf,
     lines: Lines,
+    told: Arc<Mutex<Vec<Details>>>,
 }
 
 async fn rig(name: &str, answer: Result<(), AuthError>) -> Rig {
@@ -40,7 +44,9 @@ async fn rig(name: &str, answer: Result<(), AuthError>) -> Rig {
     fs::write(&file, "old and much longer than nothing\n").unwrap();
     let bus = PrivateBus::start();
     let lines = Lines::default();
-    let service = SysctlService::new(&file, Scripted::new(answer), lines.clone());
+    let authorizer = Scripted::new(answer);
+    let told = authorizer.told.clone();
+    let service = SysctlService::new(&file, authorizer, lines.clone());
     let server = bus
         .builder()
         .name(SYSCTL_NAME)
@@ -55,6 +61,7 @@ async fn rig(name: &str, answer: Result<(), AuthError>) -> Rig {
         client,
         file,
         lines,
+        told,
     }
 }
 
@@ -70,6 +77,14 @@ async fn a_profile_replaces_what_the_file_held() {
     assert!(text.contains("-vm.swappiness = 30\n"), "{text}");
     assert!(!text.contains("old"), "{text}");
     assert!(rig.lines.0.lock().unwrap()[0].contains("vm.swappiness=30"));
+    let count = settings.len().to_string();
+    assert_told(
+        &rig.told,
+        0,
+        &[("profile", "laptop"), ("count", count.as_str())],
+        include_str!("../../../data/polkit/org.sysdeck.policy"),
+        ACTION_SYSCTL,
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
