@@ -63,7 +63,7 @@ fn listen(session: String, tell: Sender<Ask>) {
 }
 
 async fn forward(session: &str, tell: &Sender<Ask>) -> Result<(), String> {
-    let system = zbus::Connection::system()
+    let system = sysdeck_serving::system()
         .await
         .map_err(|error| error.to_string())?;
     let locale = polkit_locale(sys_locale::get_locale().as_deref());

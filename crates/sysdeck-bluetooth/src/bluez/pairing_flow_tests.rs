@@ -202,7 +202,10 @@ async fn pairing_twice_registers_the_agent_once_and_does_not_mind() {
 #[tokio::test]
 async fn without_an_agent_on_our_side_bluez_gets_no_answer_and_the_pairing_is_given_up() {
     let fake = Fake::pairing(None, Scenario::Confirm(1)).await;
-    let bluez = Bluez::new(fake.bus.connect().await);
+    // A connection with no object server, which says nothing to a call: one of `connect` has
+    // one, as that of the panel does, and would tell BlueZ that there is no such object.
+    let silent = fake.bus.builder().build().await.unwrap();
+    let bluez = Bluez::new(silent);
     let result = bluez.pair_within(NEW, Duration::from_millis(300)).await;
     assert_eq!(
         result,

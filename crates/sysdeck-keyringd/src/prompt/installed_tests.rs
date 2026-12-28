@@ -11,7 +11,8 @@ use super::*;
 /// A probe of programs of the test, served by a thread of it.
 fn probe() -> Arc<Probe> {
     let (ours, theirs) = channel::pair().unwrap();
-    channel::bound_the_wait(&ours, Duration::from_secs(5)).unwrap();
+    // Long: the probe hashes the file of this test, which is large and not optimized.
+    channel::bound_the_wait(&ours, Duration::from_secs(60)).unwrap();
     thread::spawn(move || serve(&theirs, Path::new("/proc"), 0, &[]));
     Arc::new(Probe::over(ours, None))
 }

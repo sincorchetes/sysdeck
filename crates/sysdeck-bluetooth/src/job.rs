@@ -9,7 +9,7 @@ use std::time::Duration;
 use futures_util::{FutureExt, StreamExt};
 use sysdeck_panel::{Job, Outbox};
 use tokio::sync::mpsc;
-use zbus::{Connection, MessageStream};
+use zbus::MessageStream;
 
 use crate::{
     ID,
@@ -39,7 +39,7 @@ pub enum Message {
 /// panel (the sender) or the UI is gone.
 pub fn job(commands: mpsc::Receiver<Command>) -> Job {
     Job::new(ID, move |out| async move {
-        match Connection::system().await {
+        match sysdeck_serving::system().await {
             Ok(connection) => watch(Bluez::new(connection), commands, out, REFRESH).await,
             Err(e) => {
                 let failure = Failure::Other(e.to_string());
