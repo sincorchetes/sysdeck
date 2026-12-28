@@ -1,0 +1,50 @@
+# A LABORATORY, NOT TO BE MERGED. Three tests did not end on a runner and never on a machine of
+# ours (docs/design/security-audit.md, H6). This runs the two crates they are in many times, and
+# when a test goes on for too long it prints where each of its threads is, what it has open and
+# what it started, and ends it. Once with the zbus of the lock file and once with the one before.
+name: lab
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  # Enough to name the line a thread is at.
+  CARGO_PROFILE_DEV_DEBUG: "line-tables-only"
+  CARGO_PROFILE_TEST_DEBUG: "line-tables-only"
+
+jobs:
+  hung:
+    strategy:
+      fail-fast: false
+      matrix:
+        zbus: ["6.9.0", "6.5.0"]
+        jobs: ["4", "16"]
+    name: zbus ${{ matrix.zbus }}, ${{ matrix.jobs }} at once
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          cache: lab-${{ matrix.zbus }}
+      - name: The zbus from before the update
+        if: matrix.zbus == '6.5.0'
+        run: |
+          sed -i 's/^zbus = "6.9.0"$/zbus = "6.5.0"/' Cargo.toml
+          devenv shell -- cargo update -p zbus --precise 6.5.0
+          grep -A1 'name = "zbus"' Cargo.lock
+      - name: Build the tests
+        run: devenv shell -- cargo nextest run -p sysdeck-keyringd -p sysdeck-clipboard-search --no-run
+      - name: Run them until one does not end
+        run: devenv shell -- tools/ci/lab-hung.sh 60 ${{ matrix.jobs }}

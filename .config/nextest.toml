@@ -12,3 +12,9 @@ slow-timeout = { period = "60s", terminate-after = 5 }
 # compositor that dropped a client that read slowly (docs/design/security-audit.md, H6). A test
 # that fails now and then is looked at before it is given a retry here, and if it is given one it
 # says why.
+
+# For the laboratory only (`tools/ci/lab-hung.sh`): long, so that the watcher of the laboratory
+# looks into a test that does not end before nextest kills it.
+[profile.lab]
+fail-fast = false
+slow-timeout = { period = "120s", terminate-after = 3 }
