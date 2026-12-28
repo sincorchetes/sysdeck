@@ -8,6 +8,11 @@ StandardOutput=socket
 StandardError=journal
 # Making a pool can take a while; nothing here should take longer.
 RuntimeMaxSec=300
+# The class may not signal a process (the filter below), so a command that is past its deadline
+# is not ended by the class: it is ended by systemd, which signals whatever is left in the group
+# of the unit when the class is gone, which is right after it answers, and kills it after this.
+TimeoutStopSec=10
+KillMode=control-group
 # Nothing of what it holds, a passphrase included, goes to a core file.
 LimitCORE=0
 
