@@ -36,6 +36,30 @@ DeviceAllow=block-nvme rw
 DeviceAllow=block-virtblk rw
 DeviceAllow=block-md rw
 
+# It writes where LVM does, and no other file of root's (measured one folder at a time in
+# `nix/tests/backups-sandbox.nix`, section 8). Without the folder of the locks no command of LVM
+# starts, not even `lvs` ("File locking initialisation failed"). Without the archive `lvcreate`
+# and `lvremove` refuse ("Cannot archive volume group metadata"). Without the backup they work,
+# but the copy of the metadata that `vgcfgrestore` reads stays behind the group until some other
+# command of LVM writes it. `/run/lvm` (the hints of the scan) is not needed. The three folders
+# are made by `tmpfiles.conf`: on a machine that lacks one the unit does not start, which is said
+# in the journal, rather than fail in the middle of a command.
+ProtectSystem=strict
+ReadWritePaths=/run/lock/lvm /etc/lvm/archive /etc/lvm/backup
+# `ProtectSystem=` leaves `/dev`, `/sys` and `/proc` as they are. LVM opens devices, which a
+# read-only `/dev` does not stop, and makes no node (udev does): so no file in `/dev` or
+# `/dev/shm`, and no setting of the kernel. They are named by hand and **not** with
+# `ProtectKernelTunables=`, `ProtectControlGroups=` or `ProtectProc=`: each of those implies
+# `MountAPIVFS=`, and with it `/run` and `/dev` were writable again and `/sys` stayed so
+# (measured on systemd 262, same test).
+ReadOnlyPaths=/dev /sys /proc/sys -/proc/sysrq-trigger
+# No home of anyone, and a `/tmp` of its own that goes with it.
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+RestrictNamespaces=true
+
 LockPersonality=true
 MemoryDenyWriteExecute=true
 RestrictRealtime=true
