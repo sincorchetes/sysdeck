@@ -51,9 +51,14 @@ const GIVEN: &[(&str, &[&str], bool)] = &[
     ("sysdeck-backup-restorer", &[""], true),
     ("sysdeck-backup-schedule", &[""], true),
     // The driver of a run: it serves with the socket of the class that copies, or none (a trial),
-    // and sweeps when it stops. The guest unit serves and sweeps.
+    // and sweeps when it stops. The guest unit serves and sweeps; `@LIBVIRT@` is nothing, or the word
+    // that says libvirt asks polkit, where its configuration cannot be read (NixOS).
     ("sysdeck-backup-cycle", &["@CAPTURE@", "sweep"], true),
-    ("sysdeck-backup-guest-run", &["serve", "sweep"], true),
+    (
+        "sysdeck-backup-guest-run",
+        &["serve @LIBVIRT@", "sweep"],
+        true,
+    ),
     // One unit for each class of ZFS.
     (
         "sysdeck-zfs-run",

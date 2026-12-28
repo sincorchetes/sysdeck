@@ -13,6 +13,10 @@ fn words(list: &[&str]) -> Vec<OsString> {
 #[test]
 fn the_three_words_are_the_three_actions() {
     assert_eq!(parse(&words(&["serve"])), Ok(Action::Serve));
+    assert_eq!(
+        parse(&words(&["serve", "libvirt-asks-polkit"])),
+        Ok(Action::ServeVouched)
+    );
     assert_eq!(parse(&words(&["sweep"])), Ok(Action::Sweep));
     let uuid = sample_uuid(3);
     assert_eq!(
@@ -24,9 +28,11 @@ fn the_three_words_are_the_three_actions() {
 #[test]
 fn everything_else_is_the_usage() {
     let uuid = sample_uuid(3);
-    let cases: [Vec<&str>; 10] = [
+    let cases: [Vec<&str>; 12] = [
         vec![],
         vec!["serve", "now"],
+        vec!["serve", "libvirt-asks-polkit", "too"],
+        vec!["sweep", "libvirt-asks-polkit"],
         vec!["sweep", "--force"],
         vec!["pin"],
         vec!["pin", "not-a-uuid"],

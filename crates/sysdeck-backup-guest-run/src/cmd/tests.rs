@@ -17,6 +17,7 @@ use crate::{
 };
 
 const FREEZE: &str = "freeze 0000000000000007 vg0/vms\n";
+const POLKIT_IS_ASKED: &str = "access_drivers = [ \"polkit\" ]\n";
 
 /// The paths of a test: a socket in a folder that only we can write in, the folders of the unit that
 /// the rig made, and the two files of root.
@@ -34,6 +35,7 @@ fn home(rig: &Rig) -> Home {
     let listener = UnixListener::bind(&socket).unwrap();
     let files = sysdeck_testutil::TempDir::new("guest-run-cmd-files");
     fs::write(files.path().join("volumes"), "vg0/vms /var/lib/libvirt\n").unwrap();
+    fs::write(files.path().join("libvirtd.conf"), POLKIT_IS_ASKED).unwrap();
     Home {
         paths: Paths {
             socket,
@@ -42,6 +44,7 @@ fn home(rig: &Rig) -> Home {
             guests: files.path().join("guests"),
             runtime: rig.runtime.path().to_owned(),
             state: rig.state.path().to_owned(),
+            libvirt: Some(files.path().to_owned()),
         },
         _socket_dir: socket_dir,
         _listener: listener,
@@ -67,6 +70,30 @@ fn ask(rig: &Rig, home: &Home, line: &str) -> (String, u8) {
 fn a_request_is_served_with_the_files_of_root() {
     let rig = rig(1);
     let home = home(&rig);
+    assert_eq!(ask(&rig, &home, FREEZE), ("nothing\n".to_owned(), DONE));
+}
+
+#[test]
+fn where_libvirt_does_not_ask_polkit_nothing_is_served_and_libvirt_is_not_touched() {
+    for config in [None, Some("access_drivers = [ \"none\" ]\n")] {
+        let rig = rig(1);
+        let home = home(&rig);
+        fs::write(&home.paths.guests, render_profile(&[wanted(0, ABORT)])).unwrap();
+        let file = home.paths.libvirt.clone().unwrap().join("libvirtd.conf");
+        match config {
+            Some(text) => fs::write(&file, text).unwrap(),
+            None => fs::remove_file(&file).unwrap(),
+        }
+        assert_eq!(ask(&rig, &home, FREEZE), (String::new(), REFUSED));
+        assert!(rig.libvirt.calls().is_empty(), "{config:?}");
+    }
+}
+
+#[test]
+fn a_unit_that_was_told_that_libvirt_asks_polkit_does_not_look_for_its_configuration() {
+    let rig = rig(1);
+    let mut home = home(&rig);
+    fs::remove_file(home.paths.libvirt.take().unwrap().join("libvirtd.conf")).unwrap();
     assert_eq!(ask(&rig, &home, FREEZE), ("nothing\n".to_owned(), DONE));
 }
 

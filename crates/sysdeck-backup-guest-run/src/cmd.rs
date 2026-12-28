@@ -10,6 +10,7 @@ use sysdeck_libvirt::{DomainUuid, Hypervisor, XmlKind};
 use sysdeck_machine_xml::guest_disks;
 
 use crate::{
+    asked::libvirt_asks_polkit,
     clock::SystemClock,
     files::{Paths, read_profile, read_volumes},
     host::Host,
@@ -27,7 +28,10 @@ pub const FAILED: u8 = 1;
 pub const REFUSED: u8 = 2;
 
 /// One connection, to its end. Everything that is not the client's business is checked before a byte
-/// is read: the socket is the unit's, its folder is root's, and the folders of the unit are ours.
+/// is read: the socket is the unit's, its folder is root's, the folders of the unit are ours, and
+/// libvirt is told to ask polkit about each call. Where it is not, the connection for writing is
+/// the whole of libvirt, so nothing is served and libvirt is not even connected to. `sweep_now` is
+/// not held back by it: it only thaws, and what a run left frozen must be thawed.
 pub fn serve_one<H: Hypervisor + ?Sized, X: Host>(
     stream: UnixStream,
     paths: &Paths,
@@ -43,6 +47,13 @@ pub fn serve_one<H: Hypervisor + ?Sized, X: Host>(
         eprintln!("sysdeck-backup-guest-run: the folders of the unit are not ours to use");
         return FAILED;
     };
+    if let Some(Err(why)) = paths.libvirt.as_deref().map(libvirt_asks_polkit) {
+        eprintln!(
+            "sysdeck-backup-guest-run: no guest is frozen: libvirt is not told to ask polkit about \
+             what is done to a machine ({why}), so this unit could do anything to any of them"
+        );
+        return REFUSED;
+    }
     let Ok(mut wire) = SocketWire::new(stream) else {
         return FAILED;
     };

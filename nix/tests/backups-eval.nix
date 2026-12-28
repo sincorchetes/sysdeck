@@ -166,7 +166,7 @@ pkgs.runCommand "sysdeck-backups-eval" { } ''
     done
     if [ -z "$found" ]; then echo "$1: no unit comes from a package" >&2; fail=1; return; fi
     sed -e 's|@LIBEXECDIR@|${bin}|g' -e 's|@TOOLDIR@|${tools}/bin|g' \
-      -e 's|@REPOSITORY@|/var/lib/sysdeck-backup-repository|g' -e 's|@CAPTURE@|--capture /run/sysdeck-backup-capture.sock|g' \
+      -e 's|@REPOSITORY@|/var/lib/sysdeck-backup-repository|g' -e 's|@CAPTURE@|--capture /run/sysdeck-backup-capture.sock|g' -e 's|@LIBVIRT@|libvirt-asks-polkit|g' \
       ${../../packaging/systemd}/$2 > expected
     if ! diff -u expected "$found"; then echo "$1: differs from its template" >&2; fail=1; fi
   }
@@ -208,10 +208,13 @@ pkgs.runCommand "sysdeck-backups-eval" { } ''
       [ -e "$package/lib/systemd/system/$1" ] && found="$package/lib/systemd/system/$1"
     done
     if [ -z "$found" ]; then echo "$1: no unit comes from a package (with machines to freeze)" >&2; fail=1; continue; fi
-    sed -e 's|@LIBEXECDIR@|${guestConfig.programs.sysdeck.package}/bin|g' ${../../packaging/systemd}/$2 > expected
+    sed -e 's|@LIBEXECDIR@|${guestConfig.programs.sysdeck.package}/bin|g' -e 's|@LIBVIRT@|libvirt-asks-polkit|g' \
+      ${../../packaging/systemd}/$2 > expected
     if ! diff -u expected "$found"; then echo "$1: differs from its template" >&2; fail=1; fi
   done
-  grep -q "^ExecStart=${guestConfig.programs.sysdeck.package}/bin/sysdeck-backup-guest-run serve$" \
+  # On NixOS the unit is told that libvirt asks polkit: the module does not build a system that
+  # freezes guests where it is not so, and the configuration of libvirt is not where the unit reads.
+  grep -q "^ExecStart=${guestConfig.programs.sysdeck.package}/bin/sysdeck-backup-guest-run serve libvirt-asks-polkit$" \
     $(for p in ${toString guestPackages}; do echo $p/lib/systemd/system/sysdeck-backup-guest-run@.service; done) 2>/dev/null \
     || { echo "the unit that freezes the guests does not run the program of this package" >&2; fail=1; }
 
