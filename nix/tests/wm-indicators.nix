@@ -79,7 +79,8 @@ pkgs.testers.runNixOSTest {
 
     def box_is_there():
         machine.wait_until_succeeds(box, timeout=30)
-        machine.sleep(2)
+        # The program is there before its box is drawn and has the keyboard.
+        machine.sleep(8)
 
     def say_yes():
         box_is_there()
