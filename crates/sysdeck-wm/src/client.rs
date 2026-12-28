@@ -70,12 +70,7 @@ impl ClientState {
     pub fn may_draw_over(&self) -> bool {
         matches!(
             self.role,
-            Role::Bar
-                | Role::Notifier
-                | Role::Agent
-                | Role::Shot
-                | Role::Portal
-                | Role::Confirm
+            Role::Bar | Role::Notifier | Role::Agent | Role::Shot | Role::Portal | Role::Confirm
         )
     }
 
