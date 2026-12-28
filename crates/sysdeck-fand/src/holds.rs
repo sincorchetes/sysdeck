@@ -1,7 +1,11 @@
 //! The fans that are held, and for how long. A hold is a lease: it ends by itself unless it is
 //! asked for again, so a program that dies leaves the fans back under the chip's control.
 
-use std::{collections::HashMap, sync::Mutex, time::Instant};
+use std::{
+    collections::HashMap,
+    sync::{Mutex, PoisonError},
+    time::Instant,
+};
 
 use sysdeck_core::fan::{Control, HOT, LEASE, Refusal, check};
 
@@ -36,15 +40,18 @@ impl<H: Hardware> Holds<H> {
             .map_err(HoldError::Failed)?;
         self.leases
             .lock()
-            .unwrap()
-            .insert(fan.to_owned(), now + LEASE);
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(fan.to_owned(), now.checked_add(LEASE).unwrap_or(now));
         Ok(())
     }
 
     /// Gives `fan` back to the chip. It always works: a fan is never kept for want of a reason.
     pub fn release(&self, fan: &str) -> Result<(), String> {
         let result = self.hardware.apply(fan, Control::Automatic);
-        self.leases.lock().unwrap().remove(fan);
+        self.leases
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(fan);
         result
     }
 
@@ -55,7 +62,7 @@ impl<H: Hardware> Holds<H> {
         let due: Vec<String> = self
             .leases
             .lock()
-            .unwrap()
+            .unwrap_or_else(PoisonError::into_inner)
             .iter()
             .filter(|(_, until)| hot || **until <= now)
             .map(|(fan, _)| fan.clone())
@@ -68,14 +75,26 @@ impl<H: Hardware> Holds<H> {
 
     /// Gives back every fan that is held, as the service stops.
     pub fn release_all(&self) {
-        let held: Vec<String> = self.leases.lock().unwrap().keys().cloned().collect();
+        let held: Vec<String> = self
+            .leases
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .keys()
+            .cloned()
+            .collect();
         for fan in held {
             let _ = self.release(&fan);
         }
     }
 
     pub fn held(&self) -> Vec<String> {
-        let mut held: Vec<String> = self.leases.lock().unwrap().keys().cloned().collect();
+        let mut held: Vec<String> = self
+            .leases
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .keys()
+            .cloned()
+            .collect();
         held.sort();
         held
     }

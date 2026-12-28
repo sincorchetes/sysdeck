@@ -33,7 +33,7 @@ impl Watch {
         while self
             .restarts
             .front()
-            .is_some_and(|&then| now >= then + WITHIN)
+            .is_some_and(|&then| then.checked_add(WITHIN).is_some_and(|end| now >= end))
         {
             self.restarts.pop_front();
         }

@@ -22,6 +22,18 @@
 //! steps and the checks with a system that fakes the calls (dropping privileges for real needs
 //! root, and is for the virtual machine). [`os::Os`] is the real one.
 #![forbid(unsafe_code)]
+// What can panic or wrap is refused when the program is built, not found when it runs (L11 of
+// `docs/design/security-audit.md`). The tests may.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects
+    )
+)]
 
 pub mod cli;
 pub mod error;

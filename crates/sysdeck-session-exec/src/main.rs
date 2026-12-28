@@ -6,6 +6,18 @@
 //! not read** and the program gets the input as its own. Without it the input is read to its end
 //! and the program gets `/dev/null`.
 #![forbid(unsafe_code)]
+// What can panic or wrap is refused when the program is built, not found when it runs (L11 of
+// `docs/design/security-audit.md`). The tests may.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects
+    )
+)]
 
 use std::{io, process::ExitCode};
 

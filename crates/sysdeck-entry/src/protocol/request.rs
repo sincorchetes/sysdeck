@@ -111,7 +111,7 @@ fn session_id(id: String) -> Result<String, ProtocolError> {
 /// that is not wiped.
 fn write_answer(writer: &mut impl Write, secret: &Secret) -> Result<(), ProtocolError> {
     let mut head = Vec::with_capacity(8);
-    head.extend_from_slice(&wire::frame_header(1 + 1 + 2 + secret.len())?);
+    head.extend_from_slice(&wire::frame_header(secret.len().saturating_add(1 + 1 + 2))?);
     head.push(ANSWER);
     wire::put_flag(&mut head, true);
     wire::put_short(&mut head, secret.len())?;

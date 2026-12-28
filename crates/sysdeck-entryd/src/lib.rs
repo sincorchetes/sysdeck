@@ -3,6 +3,18 @@
 //! brings the greeter back when the worker is done. It links no PAM and **never reads a byte of
 //! the conversation**: the connection goes to the worker as it is.
 #![forbid(unsafe_code)]
+// What can panic or wrap is refused when the program is built, not found when it runs (L11 of
+// `docs/design/security-audit.md`). The tests may.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects
+    )
+)]
 
 pub mod cli;
 mod host;

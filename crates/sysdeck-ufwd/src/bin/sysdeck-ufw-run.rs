@@ -1,6 +1,19 @@
 //! Started by systemd for one connection of `sysdeck-ufwd`: reads a request from standard
 //! input, runs ufw and writes the answer to standard output.
 
+// What can panic or wrap is refused when the program is built, not found when it runs (L11 of
+// `docs/design/security-audit.md`). The tests may.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects
+    )
+)]
+
 use std::io::{self, Read, Write};
 
 use sysdeck_core::ufw::protocol::{MAX_REQUEST, Request, encode_reply};

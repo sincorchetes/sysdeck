@@ -54,7 +54,7 @@ impl Password {
         if !self.keep {
             return;
         }
-        self.hidden_answers += 1;
+        self.hidden_answers = self.hidden_answers.saturating_add(1);
         self.first = if self.hidden_answers == 1 {
             Secret::from_bytes(answer.as_bytes()).ok()
         } else {
@@ -171,7 +171,7 @@ fn shown(text: &[u8]) -> String {
         .chars()
         .filter(|c| !c.is_control())
     {
-        if shown.len() + c.len_utf8() > MAX_TEXT {
+        if shown.len().saturating_add(c.len_utf8()) > MAX_TEXT {
             break;
         }
         shown.push(c);

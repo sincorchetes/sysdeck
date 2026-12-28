@@ -59,12 +59,12 @@ impl Applier for Kernel {
     fn apply(&self, profile: Profile) -> Result<usize, ApplyError> {
         let writes = plan(profile, supply(&self.root), &available(&self.root))
             .map_err(ApplyError::Refused)?;
-        let (mut done, mut failed) = (0, vec![]);
+        let (mut done, mut failed) = (0_usize, vec![]);
         for write in &writes {
             for target in targets(&self.root, write.setting) {
                 let value = file_value(write.setting, &write.value, &target);
                 match put(&target.path, &value) {
-                    Ok(()) => done += 1,
+                    Ok(()) => done = done.saturating_add(1),
                     Err(e) => failed.push(format!("{}: {e}", target.path.display())),
                 }
             }
@@ -77,10 +77,10 @@ impl Applier for Kernel {
         if files.is_empty() {
             return Err(ApplyError::Refused(Refusal::NothingToSet));
         }
-        let (mut done, mut failed) = (0, vec![]);
+        let (mut done, mut failed) = (0_usize, vec![]);
         for file in &files {
             match put(file, saving.value(on)) {
-                Ok(()) => done += 1,
+                Ok(()) => done = done.saturating_add(1),
                 Err(e) => failed.push(format!("{}: {e}", file.display())),
             }
         }
@@ -92,10 +92,10 @@ impl Applier for Kernel {
         if writes.is_empty() {
             return Err(ApplyError::Refused(Refusal::NothingToSet));
         }
-        let (mut done, mut failed) = (0, vec![]);
+        let (mut done, mut failed) = (0_usize, vec![]);
         for (file, value) in &writes {
             match put(file, value) {
-                Ok(()) => done += 1,
+                Ok(()) => done = done.saturating_add(1),
                 Err(e) => failed.push(format!("{}: {e}", file.display())),
             }
         }
