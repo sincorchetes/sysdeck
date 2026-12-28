@@ -20,7 +20,9 @@ pub enum Refused {
 /// What `reader` holds, to its end. A newline is a character of the password like any other: the
 /// login manager writes none.
 pub fn read_password(reader: impl Read) -> Result<Zeroizing<String>, Refused> {
-    let mut bytes = Zeroizing::new(Vec::new());
+    // Room for the longest password and the byte more that says it is too long, made once: a
+    // buffer that grows is moved, and what it leaves behind is not wiped.
+    let mut bytes = Zeroizing::new(Vec::with_capacity(MOST + 2));
     reader
         .take(MOST as u64 + 1)
         .read_to_end(&mut bytes)
@@ -50,6 +52,16 @@ mod tests {
             read_password("contraseña ñ".as_bytes()).unwrap().as_str(),
             "contraseña ñ"
         );
+    }
+
+    #[test]
+    fn the_room_of_what_is_read_is_made_once_whatever_its_length() {
+        // What is read is not seen from outside; the copy that is given back is exact, so a
+        // password of the most is given whole and one of a byte is too.
+        for len in [1, MOST / 2, MOST] {
+            let given = read_password(&vec![b'a'; len][..]).unwrap();
+            assert_eq!((given.len(), given.capacity()), (len, len));
+        }
     }
 
     #[test]

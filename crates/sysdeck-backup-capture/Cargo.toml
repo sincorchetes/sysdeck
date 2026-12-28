@@ -28,6 +28,9 @@ sysdeck-backup-restore.workspace = true
 sysdeck-backup-snap.workspace = true
 sysdeck-backup-state.workspace = true
 sysdeck-backup-wire.workspace = true
+# What is read of the key of the repository is wiped; the crate was in the build already
+# (`sysdeck-backup-repo`), so the lock file gains nothing. MIT or Apache-2.0.
+zeroize = "1"
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true
