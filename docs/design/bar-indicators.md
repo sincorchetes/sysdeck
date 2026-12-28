@@ -50,7 +50,7 @@ The keys and the bar must do the same thing, so the bar does not start the recor
 2. Sound (the session bus, nothing privileged), with its bar of levels.
 3. Wi-Fi, Ethernet, VPN.
 4. Bluetooth.
-5. Recording, with `record-request` in the compositor.
+5. Recording, with `record-request` in the compositor. **Since 2026-12-28 what the file asks is confirmed on the screen** (M2 of `security-audit.md`): the bar still asks with a file, as decided here, and since any program of the user can write that file, a request to begin shows the box of `sysdeck-confirm` ("Do not record" first, Enter alone is no) and records only after a yes. Stopping and pausing are not asked about, and the keys record at once.
 6. `--panel <id>` in `sysdeck-window`. Each step: unit, integration with the fakes, mutation and types; no file over 300 lines.
 
 ## Decided and open
