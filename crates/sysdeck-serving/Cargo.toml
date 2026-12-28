@@ -1,0 +1,17 @@
+[package]
+name = "sysdeck-serving"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "A D-Bus connection whose object server listens before the first message is read"
+
+[dependencies]
+# MIT, already used by the whole workspace. Nothing else, and no `unsafe` of ours.
+zbus.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true
