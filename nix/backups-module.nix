@@ -560,9 +560,13 @@ in
 
       # What `packaging/tmpfiles.conf` has for the backups: the journals and the locks are a folder of
       # the user of the backups, and where the snapshots are mounted is root's alone, not under it.
+      # The last three are the folders of LVM that the class that makes snapshots may write.
       systemd.tmpfiles.rules = [
         "d /run/sysdeck-backup 0700 ${user} ${user} -"
         "d /run/sysdeck-backup-mnt 0700 root root -"
+        "d /run/lock/lvm 0700 root root -"
+        "d /etc/lvm/archive 0700 root root -"
+        "d /etc/lvm/backup 0700 root root -"
       ] ++ lib.optional guestsOn "d /run/sysdeck-backup-guest 0700 ${guestUser} ${guestUser} -";
 
       environment.etc."sysdeck/backup-volumes" = {
