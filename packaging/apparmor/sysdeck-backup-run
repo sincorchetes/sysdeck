@@ -23,11 +23,13 @@ profile sysdeck-backup-run @LIBEXEC@/sysdeck-backup-run flags=(attach_disconnect
 
   /etc/sysdeck/backup-volumes r,
 
-  # The snapshots are mounted here, read only, one folder for each run.
+  # The snapshots are mounted here, read only, one folder for each run. This is the only rule of
+  # `mount`: one with no options after it would allow every mount, also one that can be written. It
+  # matches because the class has `mount` ask with mount(2) (`LIBMOUNT_FORCE_MOUNT2=always`); with the
+  # calls that `mount` uses otherwise AppArmor sees a move and no option, and nothing here allows that.
   /run/sysdeck-backup-mnt/ r,
   /run/sysdeck-backup-mnt/*/ rw,
   mount options=(ro, nosuid, nodev, noexec) -> /run/sysdeck-backup-mnt/*/,
-  mount -> /run/sysdeck-backup-mnt/*/,
   umount /run/sysdeck-backup-mnt/*/,
   /run/mount/utab r,
   @{PROC}/@{pid}/{cmdline,mountinfo,mounts} r,

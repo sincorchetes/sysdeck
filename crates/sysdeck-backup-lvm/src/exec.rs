@@ -12,6 +12,8 @@ use sysdeck_backup_snap::RunnerError;
 /// More than this on the standard output is not a listing of ours.
 pub const MAX_OUTPUT: u64 = 1 << 20;
 const POLL: Duration = Duration::from_millis(10);
+/// What has `mount` of util-linux ask with mount(2) and not with the newer calls.
+const MOUNT_CALL: (&str, &str) = ("LIBMOUNT_FORCE_MOUNT2", "always");
 const BUSY_TRIES: u32 = 20;
 const BUSY_WAIT: Duration = Duration::from_millis(25);
 
@@ -57,6 +59,10 @@ impl Exec {
             .env_clear()
             .env("LC_ALL", "C")
             .env("PATH", self.bin_dirs.path_env())
+            // `mount` then asks with mount(2), whose options a profile of AppArmor sees; with the
+            // calls it would use otherwise the profile sees a move and no option (L1 of
+            // `docs/design/security-audit.md`).
+            .env(MOUNT_CALL.0, MOUNT_CALL.1)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(stderr);

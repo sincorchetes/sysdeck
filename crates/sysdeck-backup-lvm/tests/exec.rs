@@ -33,6 +33,11 @@ fn the_environment_is_clean_and_the_program_is_only_looked_for_in_its_folder() {
         say(&exec, "echo \"[$LC_ALL][$HOME][$PATH]\""),
         Ok((true, "[C][][/bin]\n".into()))
     );
+    assert_eq!(
+        say(&exec, "echo \"[$LIBMOUNT_FORCE_MOUNT2]\""),
+        Ok((true, "[always]\n".into())),
+        "mount is told to ask in the way that a profile of AppArmor sees"
+    );
     assert!(say(&exec, "echo [$(echo x 2>&1)]").unwrap().0);
     assert!(exec.run("no-such-program", &[]).is_err());
     assert!(
