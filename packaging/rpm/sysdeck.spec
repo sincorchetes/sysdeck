@@ -143,6 +143,8 @@ install -D -m 0644 packaging/selinux/%{selinuxmodule_backups}.pp.bz2 \
     %{buildroot}%{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule_backups}.pp.bz2
 install -D -m 0644 packaging/login/selinux/%{selinuxmodule_login}.pp.bz2 \
     %{buildroot}%{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule_login}.pp.bz2
+install -D -m 0644 packaging/login/selinux/greeter-context.conf \
+    %{buildroot}%{_unitdir}/sysdeck-greeter.service.d/10-selinux.conf
 %make_install -C packaging install-window install-login \
     LOGINDIR=%{_libexecdir}/sysdeck-login SYSCONFDIR=%{_sysconfdir} \
     PREFIX=%{_prefix} BINDIR=%{_bindir} LIBEXECDIR=%{_libexecdir}/%{name} \
@@ -298,6 +300,7 @@ fi
 %{_libexecdir}/sysdeck-login/
 %{_unitdir}/sysdeck-entryd.service
 %{_unitdir}/sysdeck-greeter.service
+%{_unitdir}/sysdeck-greeter.service.d/
 %{_sysusersdir}/sysdeck-login.conf
 %config(noreplace) %{_sysconfdir}/pam.d/sysdeck-entry
 %config(noreplace) %{_sysconfdir}/pam.d/sysdeck-greeter
