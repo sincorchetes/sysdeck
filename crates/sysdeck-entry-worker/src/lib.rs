@@ -11,6 +11,7 @@ mod account;
 mod audit;
 pub mod cli;
 mod dialogue;
+pub mod ending;
 mod environment;
 mod greeter;
 mod harden;

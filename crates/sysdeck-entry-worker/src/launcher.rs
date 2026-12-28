@@ -9,7 +9,10 @@ use std::{
 
 use sysdeck_pam::UserName;
 
-use crate::Environment;
+use crate::{
+    Environment,
+    ending::{Unwatched, Watch},
+};
 
 pub trait Launcher {
     /// Runs the session and returns when it ends.
@@ -23,6 +26,7 @@ pub trait Launcher {
 
 pub struct HelperLauncher {
     helper: PathBuf,
+    watch: Box<dyn Watch>,
 }
 
 impl HelperLauncher {
@@ -31,7 +35,16 @@ impl HelperLauncher {
     pub fn new(helper: impl Into<PathBuf>) -> Self {
         Self {
             helper: helper.into(),
+            watch: Box::new(Unwatched),
         }
+    }
+
+    /// Tells `watch` which process the session is while it runs, so that a worker that is told
+    /// to end can end it and close PAM afterwards.
+    #[must_use]
+    pub fn telling(mut self, watch: impl Watch + 'static) -> Self {
+        self.watch = Box::new(watch);
+        self
     }
 }
 
@@ -50,13 +63,17 @@ impl Launcher for HelperLauncher {
             .env_clear()
             .stdin(Stdio::piped())
             .spawn()?;
+        self.watch.running(child.id());
         let written = child
             .stdin
             .take()
             .expect("the input was asked to be a pipe")
             .write_all(&environment.input());
         // Waited for whatever happened to the write, so that no process is left behind.
-        let status = child.wait()?;
+        let status = child.wait();
+        // Its process is gone, whatever the wait said: nothing is told to end from here on.
+        self.watch.over();
+        let status = status?;
         written?;
         Ok(status)
     }
