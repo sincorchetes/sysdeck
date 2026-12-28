@@ -6,6 +6,12 @@ use sysdeck_core::netplan::{Change, Section};
 use super::{OWN_FILE, Parsed, Refusal, declarations, over, section};
 use crate::ip::{self, Node};
 
+/// The file at a place that `place` or `own` gave. It is always there; one that were not is
+/// answered as what is not declared, and nothing is written.
+fn file_at(files: &mut [Parsed], at: usize) -> Result<&mut Parsed, Refusal> {
+    files.get_mut(at).ok_or(Refusal::Missing)
+}
+
 /// The mapping under `network.<section>`, made if it is not there.
 fn entry(file: &mut Parsed, kind: Section) -> Result<&mut Node, Refusal> {
     let unreadable = Refusal::Unreadable(file.name.clone());
@@ -48,7 +54,7 @@ fn own(files: &mut Vec<Parsed>) -> usize {
                 name: OWN_FILE.to_owned(),
                 root: json!({"network": {"version": 2}}),
             });
-            files.len() - 1
+            files.len().saturating_sub(1)
         }
     }
 }
@@ -72,7 +78,7 @@ fn add(files: &mut Vec<Parsed>, name: &str, kind: Section, value: Value) -> Resu
         return Err(Refusal::Exists);
     }
     let at = own(files);
-    entry(&mut files[at], kind)?.insert(name.to_owned(), value);
+    entry(file_at(files, at)?, kind)?.insert(name.to_owned(), value);
     Ok(at)
 }
 
@@ -84,7 +90,7 @@ fn enlist(files: &mut Vec<Parsed>, name: &str) -> Result<(), Refusal> {
     }
     match place(files, name)? {
         Some((at, kind)) => {
-            let node = node(&mut files[at], kind, name)?;
+            let node = node(file_at(files, at)?, kind, name)?;
             let addressed =
                 node.contains_key("addresses") || ip::truth(node.get("dhcp4")) == Some(true);
             if addressed {
@@ -95,7 +101,7 @@ fn enlist(files: &mut Vec<Parsed>, name: &str) -> Result<(), Refusal> {
         }
         None => {
             let at = own(files);
-            entry(&mut files[at], Section::Ethernet)?.insert(name.to_owned(), json!({}));
+            entry(file_at(files, at)?, Section::Ethernet)?.insert(name.to_owned(), json!({}));
             Ok(())
         }
     }
@@ -106,7 +112,7 @@ pub(super) fn change(files: &mut Vec<Parsed>, change: &Change) -> Result<Vec<usi
     match change {
         Change::SetIp(name, config) => {
             let (at, kind) = place(files, name)?.ok_or(Refusal::Missing)?;
-            let node = node(&mut files[at], kind, name)?;
+            let node = node(file_at(files, at)?, kind, name)?;
             if !ip::writable(node) {
                 return Err(Refusal::Complex);
             }
@@ -115,7 +121,7 @@ pub(super) fn change(files: &mut Vec<Parsed>, change: &Change) -> Result<Vec<usi
         }
         Change::SetEnabled(name, on) => {
             let (at, kind) = place(files, name)?.ok_or(Refusal::Missing)?;
-            let node = node(&mut files[at], kind, name)?;
+            let node = node(file_at(files, at)?, kind, name)?;
             if *on {
                 node.remove("activation-mode");
             } else {
@@ -158,7 +164,7 @@ pub(super) fn change(files: &mut Vec<Parsed>, change: &Change) -> Result<Vec<usi
             if used(files, name) {
                 return Err(Refusal::InUse);
             }
-            entry(&mut files[at], kind)?.remove(name);
+            entry(file_at(files, at)?, kind)?.remove(name);
             Ok(vec![at])
         }
     }

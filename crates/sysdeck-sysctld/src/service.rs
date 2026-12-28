@@ -40,7 +40,10 @@ fn checked(profile: &str, pairs: &[(String, String)]) -> fdo::Result<Settings> {
     let mut settings = Settings::new();
     for (at, (key, value)) in pairs.iter().enumerate() {
         if !insert(&mut settings, key, value) {
-            let reason = format!("setting {} is not one sysdeck changes", at + 1);
+            let reason = format!(
+                "setting {} is not one sysdeck changes",
+                at.saturating_add(1)
+            );
             return Err(fdo::Error::InvalidArgs(reason));
         }
     }

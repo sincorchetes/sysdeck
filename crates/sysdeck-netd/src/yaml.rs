@@ -132,7 +132,10 @@ pub fn apply(files: &[File], request: &Change) -> Result<Vec<File>, Refusal> {
     touched.dedup();
     let mut written = Vec::new();
     for at in touched {
-        let file = &mut parsed[at];
+        // The places are the ones the change gave back, which are of this list.
+        let Some(file) = parsed.get_mut(at) else {
+            continue;
+        };
         tidy(&mut file.root);
         let before = files.iter().find(|(name, _)| *name == file.name);
         if before.is_some_and(|(_, text)| same(text, &file.root)) {
