@@ -237,11 +237,10 @@ fn a_screen_that_ends_ends_the_recording_and_what_was_recorded_is_kept() {
     assert!(seconds > 0.3, "{seconds} seconds");
 }
 
-/// An encoder made up: a program that does what `body` says with what it is sent.
+/// An encoder made up: a program that does what `body` says with what it is sent. Written by a
+/// process of its own, so that it is never "busy" when it is run (`write_executable`).
 fn encoder(folder: &Folder, body: &str) -> OsString {
-    use std::os::unix::fs::PermissionsExt;
     let path = folder.0.join("encoder");
-    fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    sysdeck_testutil::write_executable(&path, &format!("#!/bin/sh\n{body}\n"));
     path.into_os_string()
 }
