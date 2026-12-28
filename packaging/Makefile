@@ -39,7 +39,7 @@ SERVICES = \
 	sysdeck-logindd:org.sysdeck.Logind1:sysdeck-logind \
 	sysdeck-netd:org.sysdeck.Network1:sysdeck-net \
 	sysdeck-selinuxd:org.sysdeck.Selinux1:sysdeck-selinux \
-	sysdeck-backupd:org.sysdeck.Backups1:sysdeck-backup
+	sysdeck-backupd:org.sysdeck.Backups1:sysdeck-backupd
 
 PERMISSIONS = power saving charge fan gpu
 

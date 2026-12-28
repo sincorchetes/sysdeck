@@ -3,9 +3,10 @@ Description=Socket of the class of the system backups that puts a snapshot in a 
 
 [Socket]
 ListenStream=/run/sysdeck-backup-restore.sock
-# Only the service of the backups may connect: it is the one that says who a restore is for.
+# Only the service of the backups may connect: it is the one that says who a restore is for. The
+# group is the one of its own user, which the user of the runs is not in.
 SocketUser=root
-SocketGroup=sysdeck-backup
+SocketGroup=sysdeck-backupd
 SocketMode=0660
 Accept=yes
 # A restore takes as long as it takes, and the service lets two go at once: the other two connections

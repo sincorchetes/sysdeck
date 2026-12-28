@@ -66,7 +66,7 @@ fn what_a_run_will_own_is_written_and_read_back() {
     listed.sort_by_key(|(id, _)| *id);
     assert_eq!(listed, [(run(1), with_mount), (run(2), owned(2, None))]);
     let mode = fs::metadata(place.file(1)).unwrap().permissions().mode();
-    assert_eq!(mode & 0o777, 0o600);
+    assert_eq!(mode & 0o777, 0o640, "the group reads it, nobody else");
 }
 
 #[test]

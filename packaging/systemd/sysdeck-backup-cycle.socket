@@ -3,7 +3,8 @@ Description=Socket of the runs of the system backups of sysdeck
 
 [Socket]
 ListenStream=/run/sysdeck-backup-cycle.sock
-# Only the service of the backups may start a run.
+# Only the service of the backups and the calendar may ask: a run, or a sweep of what runs left. The
+# group is the one of the user of the runs, which the user of the service is in.
 SocketUser=root
 SocketGroup=sysdeck-backup
 SocketMode=0660

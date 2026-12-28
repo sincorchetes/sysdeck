@@ -11,7 +11,12 @@ let
   tui = config.programs.sysdeck;
   cfg = config.services.sysdeckd.backups;
   bin = "${tui.package}/bin";
+  # The user of the runs and of the calendar. The service on the bus has one of its own, which is in
+  # the group of this one (it asks on the socket of the runs and reads what they keep) and not in the
+  # group of the sockets of the classes, which only the user of the runs is in.
   user = "sysdeck-backup";
+  serviceUser = "sysdeck-backupd";
+  classGroup = "sysdeck-backup-class";
   captureUser = "sysdeck-backup-capture";
   captureSocket = "/run/sysdeck-backup-capture.sock";
   copying = cfg.repository != null;
@@ -442,10 +447,21 @@ in
     (serviceOf {
       unit = "sysdeck-backupd";
       bus = "org.sysdeck.Backups1";
-      inherit user bin;
-      description = "sysdeck service that starts the system backups, and their runs";
+      inherit bin;
+      user = serviceUser;
+      description = "sysdeck service that starts the system backups";
     })
     {
+      users.users.${serviceUser}.extraGroups = [ user ];
+      users.users.${user} = {
+        isSystemUser = true;
+        group = user;
+        extraGroups = [ classGroup ];
+        description = "sysdeck runs of the system backups, and their calendar";
+      };
+      users.groups.${user} = { };
+      users.groups.${classGroup} = { };
+
       assertions = [
         {
           assertion = !guestsOn || config.programs.sysdeck.machines.systemConnection.enable;
@@ -567,11 +583,14 @@ in
         lib.mkIf cfg.watch.enable [ "sockets.target" ];
 
       # What `packaging/tmpfiles.conf` has for the backups: the journals and the locks are a folder of
-      # the user of the backups, and where the snapshots are mounted is root's alone, not under it.
-      # The last three are the folders of LVM that the class that makes snapshots may write.
+      # the user of the runs, which its group reads (the service on the bus is in it), and where the
+      # snapshots are mounted is root's alone, not under it. The records that a version before this
+      # one left were for their owner alone. The last three are the folders of LVM that the class that
+      # makes snapshots may write.
       systemd.tmpfiles.rules = [
-        "d /run/sysdeck-backup 0700 ${user} ${user} -"
+        "d /run/sysdeck-backup 0750 ${user} ${user} -"
         "d /run/sysdeck-backup-mnt 0700 root root -"
+        "z /var/lib/sysdeck-backup/* 0640 - - -"
         "d /run/lock/lvm 0700 root root -"
         "d /etc/lvm/archive 0700 root root -"
         "d /etc/lvm/backup 0700 root root -"

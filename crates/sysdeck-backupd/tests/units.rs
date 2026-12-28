@@ -6,7 +6,7 @@
 use std::collections::BTreeSet;
 
 use sysdeck_backup_cycle::Paths;
-use sysdeck_core::backups::{BACKUPS_NAME, BACKUPS_USER};
+use sysdeck_core::backups::{BACKUPS_CLASS_GROUP, BACKUPS_NAME, BACKUPS_RUNS_USER, BACKUPS_USER};
 
 const SERVICE: &str = include_str!("../../../packaging/systemd/sysdeck-backupd.service.in");
 const CYCLE: &str = include_str!("../../../packaging/systemd/sysdeck-backup-cycle@.service.in");
@@ -36,43 +36,31 @@ fn show(path: &std::path::Path) -> String {
 }
 
 #[test]
-fn the_service_holds_no_privilege_and_writes_only_where_the_runs_keep_their_journals() {
+fn the_service_holds_no_privilege_and_writes_nowhere() {
     assert!(has(SERVICE, "CapabilityBoundingSet="));
     assert!(!SERVICE.contains("CAP_"));
     assert!(has(SERVICE, &format!("User={BACKUPS_USER}")));
     assert!(has(SERVICE, &format!("BusName={BACKUPS_NAME}")));
     assert!(has(SERVICE, "PrivateNetwork=true") && has(SERVICE, "RestrictAddressFamilies=AF_UNIX"));
-    assert_eq!(
-        lines_with(SERVICE, "ReadWritePaths"),
-        [format!("ReadWritePaths={}", show(&paths().state_dir))]
-    );
+    assert!(lines_with(SERVICE, "ReadWritePaths").is_empty());
+    assert!(has(SERVICE, "ProtectSystem=strict"));
     assert!(has(SERVICE, "Requires=sysdeck-backup-cycle.socket"));
-    for socket in [
-        "sysdeck-backup-cycle.socket",
-        "sysdeck-backup-run-snapshot.socket",
-        "sysdeck-backup-run-mount.socket",
-    ] {
-        let after = lines_with(SERVICE, "After=")[0];
-        assert!(after.contains(socket), "{socket}");
-    }
+    assert!(has(SERVICE, "After=sysdeck-backup-cycle.socket"));
 }
 
 #[test]
-fn each_socket_listens_where_the_code_connects_and_only_the_group_of_the_backups_may() {
+fn each_socket_listens_where_the_code_connects_and_only_its_group_may() {
     let p = paths();
-    for (socket, path) in [
-        (CYCLE_SOCKET, &p.cycle_socket),
-        (SNAPSHOT_SOCKET, &p.snapshot_socket),
-        (MOUNT_SOCKET, &p.mount_socket),
+    for (socket, path, group) in [
+        (CYCLE_SOCKET, &p.cycle_socket, BACKUPS_RUNS_USER),
+        (SNAPSHOT_SOCKET, &p.snapshot_socket, BACKUPS_CLASS_GROUP),
+        (MOUNT_SOCKET, &p.mount_socket, BACKUPS_CLASS_GROUP),
     ] {
         assert!(
             has(socket, &format!("ListenStream={}", show(path))),
             "{path:?}"
         );
-        assert!(
-            has(socket, &format!("SocketGroup={BACKUPS_USER}")),
-            "{path:?}"
-        );
+        assert!(has(socket, &format!("SocketGroup={group}")), "{path:?}");
         assert!(
             has(socket, "SocketUser=root") && has(socket, "SocketMode=0660"),
             "{path:?}"
@@ -89,7 +77,7 @@ fn each_socket_listens_where_the_code_connects_and_only_the_group_of_the_backups
 fn a_run_has_no_capability_sweeps_whenever_it_ends_and_has_a_time_to_end_in() {
     assert!(has(CYCLE, "CapabilityBoundingSet="));
     assert!(!CYCLE.contains("CAP_"));
-    assert!(has(CYCLE, &format!("User={BACKUPS_USER}")));
+    assert!(has(CYCLE, &format!("User={BACKUPS_RUNS_USER}")));
     let start = "ExecStart=@LIBEXECDIR@/sysdeck-backup-cycle @CAPTURE@";
     assert!(has(CYCLE, start));
     assert!(has(

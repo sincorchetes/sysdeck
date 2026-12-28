@@ -2,7 +2,7 @@
 
 use sysdeck_backup_cycle::Paths;
 use sysdeck_backup_schedule::{CAPTURE_SOCKET, PROFILE_FILE};
-use sysdeck_core::backups::BACKUPS_USER;
+use sysdeck_core::backups::BACKUPS_RUNS_USER;
 
 const SCHEDULED: &str =
     include_str!("../../../packaging/systemd/sysdeck-backup-scheduled.service.in");
@@ -49,7 +49,7 @@ fn lines_with<'a>(unit: &'a str, start: &str) -> Vec<&'a str> {
 
 #[test]
 fn the_calendar_asks_the_sockets_and_holds_no_capability_and_writes_only_its_records() {
-    assert!(has(SCHEDULED, &format!("User={BACKUPS_USER}")));
+    assert!(has(SCHEDULED, &format!("User={BACKUPS_RUNS_USER}")));
     assert!(has(SCHEDULED, "CapabilityBoundingSet=") && !SCHEDULED.contains("CAP_"));
     assert!(has(SCHEDULED, "NoNewPrivileges=true") && has(SCHEDULED, "ProtectSystem=strict"));
     assert!(

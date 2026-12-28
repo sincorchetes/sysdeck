@@ -73,6 +73,8 @@ let
     if value == null then throw "${name} is not in sysdeck-core" else builtins.head value;
   busName = rustConstant "BACKUPS_NAME";
   userName = rustConstant "BACKUPS_USER";
+  runsUser = rustConstant "BACKUPS_RUNS_USER";
+  classGroup = rustConstant "BACKUPS_CLASS_GROUP";
 
   # The lines of `packaging/tmpfiles.conf` about the backups, with the spaces made one.
   squash = l: lib.concatStringsSep " " (lib.filter (w: w != "") (lib.splitString " " l));
@@ -89,6 +91,16 @@ in
 assert lib.assertMsg (written == [ ]) "units written again in Nix: ${toString written}";
 assert lib.assertMsg (busName == "org.sysdeck.Backups1") "the bus name of the code is ${busName}";
 assert lib.assertMsg (config.users.users.${userName}.isSystemUser) "no system user ${userName}";
+# The service on the bus is not the user of the runs (M12 of `security-audit.md`): it is in their group,
+# and only the user of the runs is in the group of the sockets of the classes.
+assert lib.assertMsg (userName != runsUser
+  && config.users.users.${runsUser}.isSystemUser
+  && config.users.users.${runsUser}.group == runsUser
+  && config.users.users.${runsUser}.extraGroups == [ classGroup ]
+  && config.users.users.${userName}.group == userName
+  && config.users.users.${userName}.extraGroups == [ runsUser ]
+  && config.users.groups.${classGroup}.members == [ runsUser ])
+  "the users of the backups are not ${userName} in the group of ${runsUser}, and ${runsUser} alone in ${classGroup}";
 assert lib.assertMsg (builtins.sort builtins.lessThan (lib.filter (lib.hasPrefix "d /run/sysdeck-backup") (map squash config.systemd.tmpfiles.rules))
   == builtins.sort builtins.lessThan (lib.filter (l: l != guestFolder) packagedTmpfiles))
   "the tmpfiles rules of the module are not those of packaging/tmpfiles.conf (the folder of the unit that freezes the guests apart): ${toString packagedTmpfiles}";

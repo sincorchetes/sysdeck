@@ -22,6 +22,7 @@ mod paths;
 mod quiesce;
 mod ran;
 mod run;
+mod swept;
 mod zfs_run;
 
 pub use btrfs_run::{
@@ -36,3 +37,4 @@ pub use paths::Paths;
 pub use quiesce::{Freezer, Froze, Hold, Need, Quiesced, SocketFreezer, Stop, Thawed, need};
 pub use ran::Ran;
 pub use run::{Trial, run_cycle, succeeded};
+pub use swept::swept;

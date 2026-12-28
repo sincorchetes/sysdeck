@@ -1,5 +1,5 @@
 //! The contract of the system backups (`docs/design/backups.md`): the bus name, the object, the
-//! user of the service and the polkit actions it asks. The ids must match `data/polkit`; the tests
+//! users and the group of the units and the polkit actions the service asks. The ids must match `data/polkit`; the tests
 //! of `sysdeck-backupd` keep them, the units and the packaging in step.
 
 /// The service that starts runs of the system backups and says how they stand. No privilege of
@@ -7,7 +7,14 @@
 /// done by two classes behind two more.
 pub const BACKUPS_NAME: &str = "org.sysdeck.Backups1";
 pub const BACKUPS_PATH: &str = "/org/sysdeck/Backups1";
-pub const BACKUPS_USER: &str = "sysdeck-backup";
+/// The user of the service on the bus, and of nothing else: it is in the group of the user of the
+/// runs, so it asks on their socket and reads what they keep, and reaches no class that holds a
+/// capability but the one that restores.
+pub const BACKUPS_USER: &str = "sysdeck-backupd";
+/// The user of the driver of a run and of the calendar, whose group has the socket of the runs.
+pub const BACKUPS_RUNS_USER: &str = "sysdeck-backup";
+/// The group of the sockets of the classes that the runs ask: only the user of the runs is in it.
+pub const BACKUPS_CLASS_GROUP: &str = "sysdeck-backup-class";
 
 /// How the backups stand as a whole, with no name in it: see `summary`.
 pub mod summary;

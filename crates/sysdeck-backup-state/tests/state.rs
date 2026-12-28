@@ -111,7 +111,8 @@ fn the_state_of_each_volume_is_a_file_of_its_own_written_whole() {
     let file = dir.path().join("vg0~home");
     assert_eq!(
         fs::metadata(&file).unwrap().permissions().mode() & 0o777,
-        0o600
+        0o640,
+        "the group reads it, nobody else"
     );
     assert!(
         !dir.path().join("vg0~home.new").exists(),

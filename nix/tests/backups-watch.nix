@@ -99,11 +99,12 @@ pkgs.testers.runNixOSTest {
         return int(machine.succeed("date +%s"))
 
     def record(volume, ok=None, failed=None, last=None, outcome="-", since=None):
-        """What a run leaves for a volume, as the calendar reads it: `ok` and the like are seconds ago."""
+        """What a run leaves for a volume, as the calendar reads it: `ok` and the like are seconds ago. It is
+        the user's of the runs and its group reads it, which the service on the bus is in and is not that user."""
         at = now()
         ago = lambda s: "-" if s is None else str(at - s)
         text = f"state since={ago(since if since is not None else (ok or last))} ok={ago(ok)} failed={ago(failed)} last={ago(last)} outcome={outcome}\n"
-        machine.succeed(f"mkdir -p {HISTORY} && printf '{text}' > {HISTORY}/{volume} && chown sysdeck-backup {HISTORY}/{volume} && chmod 600 {HISTORY}/{volume}")
+        machine.succeed(f"mkdir -p {HISTORY} && printf '{text}' > {HISTORY}/{volume} && chown sysdeck-backup:sysdeck-backup {HISTORY}/{volume} && chmod 640 {HISTORY}/{volume}")
 
     def status():
         """What the service says: reachable, health, running, has an age, the age, the five counts and the maintenance."""

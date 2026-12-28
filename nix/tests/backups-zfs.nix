@@ -163,7 +163,7 @@ pkgs.testers.runNixOSTest {
         finding("sockets", stat.replace("\n", " | "))
         for line in stat.splitlines():
             name, owner, mode = line.split()
-            assert (owner, mode) == ("root:sysdeck-backup", "660"), line
+            assert (owner, mode) == ("root:sysdeck-backup-class", "660"), line
         _, listed = sh("cat /etc/sysdeck/backup-volumes")
         finding("list", listed.replace("\n", " | "))
         assert "zfs:tank/data /data" in listed and "zfs:tiny/data /tiny" in listed, listed

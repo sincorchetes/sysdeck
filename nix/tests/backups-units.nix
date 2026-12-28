@@ -149,9 +149,9 @@ pkgs.testers.runNixOSTest {
             name, owner, mode = line.split()
             want = {
                 "/run/sysdeck-backup-cycle.sock": ("root:sysdeck-backup", "660"),
-                "/run/sysdeck-backup-snapshot.sock": ("root:sysdeck-backup", "660"),
-                "/run/sysdeck-backup-mount.sock": ("root:sysdeck-backup", "660"),
-                "/run/sysdeck-backup": ("sysdeck-backup:sysdeck-backup", "700"),
+                "/run/sysdeck-backup-snapshot.sock": ("root:sysdeck-backup-class", "660"),
+                "/run/sysdeck-backup-mount.sock": ("root:sysdeck-backup-class", "660"),
+                "/run/sysdeck-backup": ("sysdeck-backup:sysdeck-backup", "750"),
                 "/run/sysdeck-backup-mnt": ("root:root", "700"),
                 "/etc/sysdeck/backup-volumes": ("root:root", "644"),
             }[name]
@@ -252,11 +252,20 @@ pkgs.testers.runNixOSTest {
         assert out == "ERR failed", out
         status, out = ask("sysdeck-backup", "mount", "list")
         assert out == "ERR failed", out
-        # And only the group of the backups may connect at all.
-        for user in ["alice", "bob"]:
-            status, out = ask(user, "snapshot", "list")
-            finding(f"class-asked-by-{user}", out[:120])
-            assert "ermission denied" in out, out
+        # And only the group of the classes may connect at all: not a person, and not the user of the service
+        # on the bus (M12 of security-audit.md), which is in the group of the runs and reaches their socket.
+        for user in ["alice", "bob", "sysdeck-backupd"]:
+            for sock in ["snapshot", "mount"]:
+                status, out = ask(user, sock, "list")
+                finding(f"class-{sock}-asked-by-{user}", out[:120])
+                assert "ermission denied" in out, out
+        finding("groups", sh("id sysdeck-backupd; id sysdeck-backup")[1].replace("\n", " | "))
+        status, out = sh("runuser -u sysdeck-backupd -- socat -t 5 - UNIX-CONNECT:/run/sysdeck-backup-cycle.sock < /dev/null")
+        assert out == "ERR refused", f"the service reaches the socket of the runs, which refuses what is no request: {out}"
+        # The instance that refused it failed, and a failed unit stays: it is taken away, so that what is done
+        # later to the runs by a pattern of their name finds only runs.
+        machine.wait_until_succeeds("test -z \"$(systemctl list-units --plain --no-legend --state=activating,active,deactivating 'sysdeck-backup-cycle@*')\"", timeout=60)
+        machine.succeed("systemctl reset-failed 'sysdeck-backup-cycle@*.service'")
         status, out = sh("runuser -u alice -- socat -t 5 - UNIX-CONNECT:/run/sysdeck-backup-cycle.sock < /dev/null")
         assert "ermission denied" in out, out
         nothing_left()
@@ -284,6 +293,16 @@ pkgs.testers.runNixOSTest {
             else:
                 assert status != 0 and ("ccess denied" in out or "uthoriz" in out or "uthentication is required" in out), f"{user} {method}: {out}"
         machine.wait_until_succeeds(f"test $(journalctl -b -o cat --no-pager -u 'sysdeck-backup-cycle@*.service' | grep -c ' ended ') -gt {before}", timeout=120)
+        # The service has no way to the classes: the sweep it is asked for is made by the driver of the runs.
+        swept = bus("alice", "Sweep", "b", "false")[1]
+        finding("sweep-asked-on-the-bus", swept)
+        assert swept.startswith('s "removed=0 unmounted=0 kept=0 failed=0'), swept
+        assert "sweep asked: removed=" in cycle_log(), "the driver made it"
+        # A sweep asked while a run goes is an instance of the driver too, and the sweep that follows every
+        # instance may meet what the live run holds: then that instance ends failed, as a run that ends beside
+        # another does, and stays. It is taken away, so that 5a and 5b find only their run.
+        finding("instances-left-failed", sh("systemctl list-units --plain --no-legend --state=failed 'sysdeck-backup-cycle@*'")[1] or "(none)")
+        machine.succeed("systemctl reset-failed 'sysdeck-backup-cycle@*.service'")
         # A name that cannot be a volume is refused before polkit is asked: not "access denied".
         status, out = bus("bob", "RunNow", "sb", "../etc", "false")
         finding("polkit bob an-invalid-name", out)
@@ -316,6 +335,12 @@ pkgs.testers.runNixOSTest {
         assert int(caps["CapAmb"], 16) == 0 and caps["NoNewPrivs"] == "1", caps
         journals = len([f for f in sh("ls /run/sysdeck-backup")[1].split() if f.endswith(".state")])
         assert journals == 1, "the journal of the run names what it made"
+        # The service, which is not the user of the run, reads its journal and tries its lock.
+        modes = set(sh("stat -c '%U:%G %a' /run/sysdeck-backup/*")[1].splitlines())
+        assert modes == {"sysdeck-backup:sysdeck-backup 640"}, modes
+        standing = bus("carol", "Status", "b", "false")[1]
+        finding(f"status-in-the-middle {label}", standing[-120:])
+        assert standing.count(" alive") == 1 and " unknown" not in standing, standing
         machine.succeed(how)
         machine.wait_until_succeeds("test -z \"$(lvs --noheadings -o lv_name @sysdeck_backup)\"", timeout=60)
         finding(f"swept-after {label}", cycle_log().splitlines()[-1] if cycle_log() else "")

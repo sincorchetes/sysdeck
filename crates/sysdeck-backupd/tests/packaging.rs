@@ -2,7 +2,9 @@
 //! `units.rs` run as and where they write must be made, owned and installed as they assume.
 
 use sysdeck_backup_cycle::Paths;
-use sysdeck_core::backups::{ACTION_BACKUPS_READ, ACTION_BACKUPS_RUN, BACKUPS_NAME, BACKUPS_USER};
+use sysdeck_core::backups::{
+    ACTION_BACKUPS_READ, ACTION_BACKUPS_RUN, BACKUPS_NAME, BACKUPS_RUNS_USER, BACKUPS_USER,
+};
 
 const POLICY: &str = include_str!("../../../data/polkit/org.sysdeck.policy");
 const TMPFILES: &str = include_str!("../../../packaging/tmpfiles.conf");
@@ -53,7 +55,7 @@ fn the_actions_are_owned_by_the_service_and_a_run_asks_less_of_who_is_at_the_mac
 fn the_folders_the_users_and_the_makefile_say_what_the_code_and_the_units_say() {
     let p = paths();
     let state = format!(
-        "d {} 0700 {BACKUPS_USER} {BACKUPS_USER} -",
+        "d {} 0750 {BACKUPS_RUNS_USER} {BACKUPS_RUNS_USER} -",
         show(&p.state_dir)
     );
     let mounts = format!("d {} 0700 root root -", show(&p.mount_root));

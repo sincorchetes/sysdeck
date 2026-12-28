@@ -3,7 +3,7 @@
 //! keep (`nix/tests/backups-zfs.nix` measures the rest).
 
 use sysdeck_backup_cycle::Paths;
-use sysdeck_core::backups::BACKUPS_USER;
+use sysdeck_core::backups::BACKUPS_CLASS_GROUP;
 
 const SNAPSHOT: &str =
     include_str!("../../../packaging/systemd/sysdeck-backup-run-zfs-snapshot@.service.in");
@@ -241,7 +241,7 @@ fn each_socket_listens_where_the_code_connects_and_only_the_group_of_the_backups
             "{path:?}"
         );
         assert!(
-            has(socket, &format!("SocketGroup={BACKUPS_USER}")),
+            has(socket, &format!("SocketGroup={BACKUPS_CLASS_GROUP}")),
             "{path:?}"
         );
         assert!(
