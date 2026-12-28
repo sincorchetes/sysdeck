@@ -12,21 +12,73 @@ each file goes; the RPM runs it too, so what is tried by hand is what the packag
 | `sysdeckd`, `sysdeck-signalsd`, `sysdeck-priorityd`, `sysdeck-powerd`, `sysdeck-fand`, `sysdeck-gpud`, `sysdeck-repod`, `sysdeck-groupd`, `sysdeck-ufwd`, `sysdeck-zfsd`, `sysdeck-sysctld`, `sysdeck-selinuxd`, `sysdeck-logindd`, `sysdeck-netd`, `sysdeck-backupd` units (and the sockets of `sysdeck-ufw-run`, of the six classes of `sysdeck-zfs-run`, of the two classes of `sysdeck-backup-run`, of the class that copies, `sysdeck-backup-capture`, of the runs of `sysdeck-backup-cycle` and of the unit that freezes the libvirt guests, `sysdeck-backup-guest-run`) | `/usr/lib/systemd/system/` |
 | D-Bus policy and activation file of each service | `/usr/share/dbus-1/system.d/`, `system-services/` |
 | one user and group for each service | `/usr/lib/sysusers.d/sysdeck.conf` |
-| write access of `sysdeck-repod` and `sysdeck-groupd` to the files they manage | `/usr/lib/tmpfiles.d/sysdeck.conf` |
+| runtime folders, lock files and the folders of the backups; the one file each that `sysdeck-sysctld` and `sysdeck-logindd` write, made empty and for root alone. No service is given a file of the system here | `/usr/lib/tmpfiles.d/sysdeck.conf` |
+| `sysdeck-grant`, the tool with which root gives a service the files it writes | `/usr/bin` |
+| the rules of each grant (`groupd`, `repod`, `netd`, `selinuxd`, `sysctld`, `logindd`), which nothing reads until root says so | `/usr/share/sysdeck/grants/` |
 | write access of each service to the few files it sets | `/usr/lib/udev/rules.d/70-sysdeck.rules` |
 | polkit actions (`org.sysdeck.*`) | `/usr/share/polkit-1/actions/` |
 
 No service is enabled: D-Bus starts each one the first time the dashboard calls it, and polkit
 decides, for every call, who may do what.
 
+## Giving a service the files it writes
+
+Six services write files of the system, and **none is given them when the package is installed**
+(`docs/design/security-audit.md`, M13): a machine where nobody uses a panel has no file of `/etc`
+that the user of its service may write. Root gives the files of one service when it is wanted:
+
+```sh
+sudo sysdeck-grant list             # each grant, and whether it is on
+sudo sysdeck-grant enable groupd    # gives sysdeck-groupd its files, now and at every boot
+sudo sysdeck-grant disable groupd   # takes them away and puts the files back as they were
+```
+
+| Grant | Service | What its group may write | Panel |
+| --- | --- | --- | --- |
+| `groupd` | `sysdeck-groupd` | `/etc/group`, `/etc/gshadow` | Users (groups) |
+| `repod` | `sysdeck-repod` | the folders and the files of the repositories of dnf and apt, and their keys | Packages (repositories) |
+| `netd` | `sysdeck-netd` | `/etc/netplan` and its `*.yaml` | Network (netplan) |
+| `selinuxd` | `sysdeck-selinuxd` | `enforce`, `commit_pending_bools` and the booleans of selinuxfs | Security (SELinux) |
+| `sysctld` | `sysdeck-sysctld` | `/etc/sysctl.d/90-sysdeck.conf` | Kernel settings |
+| `logindd` | `sysdeck-logindd` | `/etc/systemd/logind.conf.d/90-sysdeck.conf` | Power (lid and idle) |
+
+A panel whose service was not given its files says so, with the command: the service tries, the
+write is refused, and it answers with an error of its own name (`org.sysdeck.<Service>1.Error.NotGranted`).
+
+- **`enable NAME`** writes down the owner, the group and the mode of every path the grant gives
+  (`/var/lib/sysdeck/grants/NAME.before`, root's alone), copies the rules of the grant to
+  `/etc/tmpfiles.d/sysdeck-NAME.conf`, so that systemd applies them again at every boot (selinuxfs
+  loses its modes at each one), and runs `systemd-tmpfiles --create` on that one file. If
+  `systemd-tmpfiles` fails, the grant is taken away again.
+- **`disable NAME`** removes that file and puts each path back as it was written down. A path
+  with no record that the group of the service holds (a repository the service added since) goes
+  back to root's group and loses the group's right to write.
+- Both can be run again. The name is one of a closed list, never a path; nothing is reached
+  through a symbolic link; and what is changed is the file that was opened and looked at.
+- `make uninstall` and the removal of a package run `disable` for every grant before the tool goes.
+
+**Upgrading from a package that gave everything at install.** Nothing is taken away by the
+upgrade: the files keep the group they had, and the services keep working. `sysdeck-grant list`
+says `on, from before` for such a grant. `enable NAME` makes it one of this package (it is
+applied again at each boot); `disable NAME` takes it away, to root's group and with no right to
+write for the group, since there is no record of how the file was (on Debian `/etc/gshadow`
+belonged to the group `shadow`: give it back with `chgrp shadow /etc/gshadow`). Two things do
+change with no command: the grant of `selinuxd` is gone at the next boot, because selinuxfs is
+made again at each one and nothing applies the rules any more, and a repository file that another
+package replaces is no longer given to `sysdeck-repod` again unless its grant is on.
+
+NixOS does not use the tool: each service is an option of the module, and the module writes the
+rules of a service when its option is on.
+
 ## By hand (to try it)
 
 ```sh
 cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
     -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud \
-    -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-zfs-run -p sysdeck-backup-btrfs-run -p sysdeck-backup-guest-run -p sysdeck-backup-capture -p sysdeck-backup-custody -p sysdeck-backup-schedule
+    -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-zfs-run -p sysdeck-backup-btrfs-run -p sysdeck-backup-guest-run -p sysdeck-backup-capture -p sysdeck-backup-custody -p sysdeck-backup-schedule -p sysdeck-grant
 sudo make -C packaging install
 sudo make -C packaging activate     # users, udev (also for what is already there), systemd, the bus
+sudo sysdeck-grant enable groupd    # only for the panels that are wanted: see above
 sysdeck
 ```
 

@@ -47,3 +47,4 @@ netplan:
   trial_keys: "y: keep it · n: undo it now"
   kept: Kept.
   undone: Undone; the network is as it was.
+not_granted: "sysdeck-netd has not been given the files of netplan. As root, run: %{command}"

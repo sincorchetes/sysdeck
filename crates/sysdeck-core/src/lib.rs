@@ -20,6 +20,7 @@ pub mod favorite_app;
 pub mod firewall;
 pub mod gpu_power;
 pub mod gpu_select;
+pub mod grant;
 pub mod group_file;
 pub mod gsm_profile;
 pub mod hardening;

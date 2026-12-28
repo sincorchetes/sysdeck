@@ -9,7 +9,8 @@ Restart=on-failure
 User=sysdeck-sysctl
 
 # No capability, no network. Only the one file it writes is opened by the sandbox;
-# systemd-sysctl is what applies it.
+# systemd-sysctl is what applies it. The file is made at install for root alone (`tmpfiles.conf`),
+# and is the service's to write once root gave it (`sysdeck-grant enable sysctld`).
 CapabilityBoundingSet=
 ReadWritePaths=/etc/sysctl.d/90-sysdeck.conf
 PrivateNetwork=true

@@ -3,9 +3,12 @@
 #
 #   cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
 #       -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud \
-#       -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-zfs-run -p sysdeck-backup-btrfs-run -p sysdeck-backup-guest-run -p sysdeck-backup-capture -p sysdeck-backup-custody -p sysdeck-backup-schedule
+#       -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-zfs-run -p sysdeck-backup-btrfs-run -p sysdeck-backup-guest-run -p sysdeck-backup-capture -p sysdeck-backup-custody -p sysdeck-backup-schedule -p sysdeck-grant
 #   sudo make -C packaging install
 #   sudo make -C packaging activate
+#
+# No service is given a file of the system by this: root gives the files of one service with
+# `sysdeck-grant enable NAME` (see GRANTS below and README.md).
 #
 # `make uninstall` takes it all away again. `DESTDIR=/some/folder` installs into a folder, to look.
 
@@ -43,6 +46,13 @@ SERVICES = \
 
 PERMISSIONS = power saving charge fan gpu
 
+# The services that write files of the system, each with its file of tmpfiles rules in `grants/`.
+# They are installed where systemd-tmpfiles does not read, so nothing is given at install: root
+# gives the files of one service with `sysdeck-grant enable NAME`, which copies its rules to
+# /etc/tmpfiles.d, and takes them away with `sysdeck-grant disable NAME`.
+GRANTS = groupd repod netd selinuxd sysctld logindd
+GRANTSDIR ?= $(DATADIR)/sysdeck/grants
+
 # The classes of request of ZFS, each served by a program of its own (see docs/design/volumes.md).
 ZFS_CLASSES = read dataset pool create destroy key
 
@@ -65,7 +75,7 @@ LIBVIRT    ?=
 
 SUBST = sed -e 's|@LIBEXECDIR@|$(LIBEXECDIR)|g' -e 's|@TOOLDIR@|$(TOOLDIR)|g' -e 's|@REPOSITORY@|$(REPOSITORY)|g' -e 's|@CAPTURE@|$(CAPTURE)|g' -e 's|@LIBVIRT@|$(LIBVIRT)|g'
 
-.PHONY: install install-window install-login install-apparmor uninstall activate
+.PHONY: install install-grants install-window install-login install-apparmor uninstall activate
 
 # The login manager, as the package sysdeck-login installs it; it changes nothing about how the
 # machine logs in. `login/install.sh` is the way to try it from the repository.
@@ -111,7 +121,16 @@ install-window:
 		install -Dm0644 $$d $(DESTDIR)$(DATADIR)/applications/$${d##*/}; \
 	done
 
-install:
+# The grants and the tool that gives them, which `install` brings (a target of its own, so that
+# `nix/tests/grants.nix` installs them as a package does). Not in a folder of tmpfiles: nothing
+# reads them until root says so.
+install-grants:
+	install -Dm0755 $(TARGET)/sysdeck-grant $(DESTDIR)$(BINDIR)/sysdeck-grant
+	for g in $(GRANTS); do \
+		install -Dm0644 grants/$$g.conf $(DESTDIR)$(GRANTSDIR)/$$g.conf; \
+	done
+
+install: install-grants
 	install -Dm0755 $(TARGET)/sysdeck $(DESTDIR)$(BINDIR)/sysdeck
 	for s in $(SERVICES); do \
 		unit=$${s%%:*}; rest=$${s#*:}; bus=$${rest%%:*}; user=$${rest#*:}; \
@@ -172,6 +191,14 @@ install:
 	install -Dm0644 ../data/fonts/OFL.txt $(DESTDIR)$(DATADIR)/fonts/sysdeck-icons/OFL.txt
 
 uninstall:
+	# The grants are taken away first, while the tool and its rules are still there: each file goes
+	# back as it was written down, and what a package before this one gave at install, which has no
+	# record, goes back to root's group and loses the group's right to write.
+	if [ -z "$(DESTDIR)" ] && [ -x $(BINDIR)/sysdeck-grant ]; then for g in $(GRANTS); do \
+		$(BINDIR)/sysdeck-grant --grants $(GRANTSDIR) disable $$g || true; done; \
+		rm -f /var/lib/sysdeck/grants/lock; rmdir /var/lib/sysdeck/grants /var/lib/sysdeck 2>/dev/null || true; fi
+	rm -f $(DESTDIR)$(BINDIR)/sysdeck-grant
+	rm -rf $(DESTDIR)$(GRANTSDIR)
 	rm -f $(DESTDIR)$(BINDIR)/sysdeck $(DESTDIR)$(BINDIR)/sysdeck-window
 	rm -f $(DESTDIR)$(DATADIR)/applications/sysdeck.desktop $(DESTDIR)$(DATADIR)/applications/sysdeck-terminal.desktop
 	rm -rf $(DESTDIR)$(LIBEXECDIR)
@@ -183,18 +210,11 @@ uninstall:
 			$(DESTDIR)$(DATADIR)/dbus-1/system.d/$$bus.conf \
 			$(DESTDIR)$(DATADIR)/dbus-1/system-services/$$bus.service; \
 	done
-	# The folders of repositories and the group files go back to what they were.
-	if [ -z "$(DESTDIR)" ]; then for d in /etc/yum.repos.d /etc/pki/rpm-gpg /etc/apt/sources.list.d /etc/apt/keyrings; do \
-		if [ -d $$d ]; then chgrp root $$d && chmod 0755 $$d; fi; done; \
-		for f in /etc/yum.repos.d/*.repo /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do if [ -f $$f ]; then chgrp root $$f && chmod 0644 $$f; fi; done; \
-		if [ -f /etc/group ]; then chgrp root /etc/group && chmod 0644 /etc/group; fi; \
-		if [ -f /etc/gshadow ]; then if getent group shadow >/dev/null 2>&1; then chgrp shadow /etc/gshadow && chmod 0640 /etc/gshadow; else chgrp root /etc/gshadow && chmod 0000 /etc/gshadow; fi; fi; fi
 	rm -f $(DESTDIR)$(UNITDIR)/sysdeck-ufw-run.socket $(DESTDIR)$(UNITDIR)/sysdeck-ufw-run@.service
 	for c in $(ZFS_CLASSES); do rm -f $(DESTDIR)$(UNITDIR)/sysdeck-zfs-run-$$c.socket $(DESTDIR)$(UNITDIR)/sysdeck-zfs-run-$$c@.service; done
 	for c in $(BACKUP_CLASSES); do rm -f $(DESTDIR)$(UNITDIR)/sysdeck-backup-run-$$c.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-run-$$c@.service; done
 	rm -f $(DESTDIR)$(UNITDIR)/sysdeck-backup-guest-run.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-guest-run@.service $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-guest-run
 	rm -f $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle@.service $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run-zfs $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run-btrfs $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-cycle $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-capture $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-restorer $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-custody $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-maintain $(DESTDIR)$(UNITDIR)/sysdeck-backup-maintain.service
-	if [ -z "$(DESTDIR)" ] && [ -d /etc/netplan ]; then chgrp root /etc/netplan /etc/netplan/*.yaml; chmod 0755 /etc/netplan; chmod 0600 /etc/netplan/*.yaml; fi
 	rm -f $(DESTDIR)$(DATADIR)/polkit-1/rules.d/60-sysdeck.rules
 	rm -f $(DESTDIR)$(DATADIR)/doc/sysdeck/polkit-backup-guest.rules.example
 	# What sysdeck set in the kernel does not outlive it.

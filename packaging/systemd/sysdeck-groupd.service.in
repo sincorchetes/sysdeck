@@ -12,7 +12,7 @@ StateDirectory=sysdeck-group
 StateDirectoryMode=0700
 
 # No capability, no network. Only /etc/group (and /etc/gshadow where the machine has one) is
-# group-writable (tmpfiles.conf). There is no `ProtectSystem=` and no `ReadWritePaths=`: they would
+# group-writable, once root gave them (`sysdeck-grant enable groupd`). There is no `ProtectSystem=` and no `ReadWritePaths=`: they would
 # have systemd mount over /etc/gshadow, which SELinux does not allow it (`init_t` on `shadow_t`),
 # and opening that to systemd for every unit is worse than the sandbox it buys. The service holds
 # its own disk back instead: it writes only those files and its folder of state (Landlock, through

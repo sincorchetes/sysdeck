@@ -139,3 +139,4 @@ l_lid_mains: lid closed, plugged in
 l_question: "Write it for the whole machine? (y/n)"
 l_declarative: "This machine is set by its configuration: press # for the lines"
 l_not_reloaded: "saved, but logind was not told, so it applies after the next boot: %{error}"
+not_granted: "sysdeck-logindd has not been given its file of logind. As root, run: %{command}"

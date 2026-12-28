@@ -139,3 +139,4 @@ l_lid_mains: tapa cerrada, enchufado
 l_question: "¿Escribirlo para todo el equipo? (y/n)"
 l_declarative: "Este equipo se define en su configuración: pulsa # para ver las líneas"
 l_not_reloaded: "guardado, pero logind no se ha enterado y se aplicará en el próximo arranque: %{error}"
+not_granted: "A sysdeck-logindd no se le ha dado su archivo de logind. Como root, ejecuta: %{command}"

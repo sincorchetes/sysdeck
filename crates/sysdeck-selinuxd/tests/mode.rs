@@ -6,7 +6,11 @@ use std::fs;
 
 use common::{ChangesWhileAsking, mode, rig, rig_with};
 use sysdeck_authz::{AuthError, testing::assert_told};
-use sysdeck_core::{daemon::set_selinux_mode, wire::ACTION_SELINUX_MODE as ACTION};
+use sysdeck_core::{
+    daemon::{set_selinux_boolean, set_selinux_mode},
+    grant,
+    wire::ACTION_SELINUX_MODE as ACTION,
+};
 
 const POLICY: &str = include_str!("../../../data/polkit/org.sysdeck.policy");
 
@@ -89,6 +93,35 @@ async fn asking_for_the_mode_it_already_has_is_refused() {
             .await
             .is_err()
     );
+}
+
+/// selinuxfs as it is before `sysdeck-grant enable selinuxd`: read by all, written by root alone.
+/// The answer has a name of its own, which the panel knows.
+#[tokio::test(flavor = "multi_thread")]
+async fn files_that_were_not_given_to_the_service_are_said_by_the_name_of_the_error() {
+    use std::os::unix::fs::PermissionsExt;
+    let rig = rig("ungranted", "1", Ok(())).await;
+    let shut = |name: &str| {
+        fs::set_permissions(rig.dir.join(name), fs::Permissions::from_mode(0o444)).unwrap();
+    };
+    shut("enforce");
+    shut("booleans/other_one");
+
+    let refused = set_selinux_mode(&rig.client, false, true, true)
+        .await
+        .unwrap_err();
+    assert!(grant::SELINUX.is_refusal(&refused), "{refused:?}");
+    assert!(
+        refused
+            .to_string()
+            .contains("sysdeck-grant enable selinuxd")
+    );
+    assert_eq!(mode(&rig), "1");
+
+    let refused = set_selinux_boolean(&rig.client, "other_one", true, false, true)
+        .await
+        .unwrap_err();
+    assert!(grant::SELINUX.is_refusal(&refused), "{refused:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

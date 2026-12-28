@@ -66,3 +66,32 @@ async fn the_list_a_search_and_what_a_package_is_about() {
         .await
         .unwrap();
 }
+
+#[test]
+fn a_service_that_was_not_given_its_files_is_said_with_the_command_in_both_languages() {
+    let refused = zbus::Error::from(grant::REPOSITORIES.refused());
+    assert_eq!(
+        not_done(&refused),
+        "sysdeck-repod has not been given the repository files. As root, run: sysdeck-grant \
+         enable repod"
+    );
+    let spanish = t!("not_granted", locale = "es-ES", command = "sysdeck-grant x");
+    assert_eq!(
+        spanish,
+        "A sysdeck-repod no se le han dado los archivos de repositorios. Como root, ejecuta: \
+         sysdeck-grant x"
+    );
+}
+
+#[test]
+fn any_other_answer_of_the_repository_service_keeps_its_words() {
+    let of_another = zbus::Error::from(grant::GROUPS.refused());
+    assert!(!not_done(&of_another).contains("sysdeck-repod has not been given"));
+    let gone = zbus::Error::FDO(Box::new(zbus::fdo::Error::ServiceUnknown("x".into())));
+    assert_eq!(not_done(&gone), t!("no_service"));
+    let denied = zbus::Error::FDO(Box::new(zbus::fdo::Error::AccessDenied(
+        "not\tallowed".into(),
+    )));
+    let said = not_done(&denied);
+    assert!(said.contains("allowed") && !said.contains('\t'), "{said}");
+}

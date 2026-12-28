@@ -3,13 +3,21 @@
 # starts each one when the dashboard first calls it.
 set -e
 
-# A package may have put a source of apt in place of one the service could write to.
+# A package may have put a source of apt, /etc/group or a file of netplan in place of one the
+# service could write to (`triggers`): the grant is applied again, if root gave it (its rules are
+# in /etc/tmpfiles.d then, and nowhere before).
 if [ "$1" = triggered ]; then
-    systemd-tmpfiles --create sysdeck.conf || :
+    for grant in repod groupd netd; do
+        if [ -f "/etc/tmpfiles.d/sysdeck-$grant.conf" ]; then
+            systemd-tmpfiles --create "/etc/tmpfiles.d/sysdeck-$grant.conf" || :
+        fi
+    done
 fi
 
 if [ "$1" = configure ]; then
     systemd-sysusers sysdeck.conf
+    # The runtime folders and the lock files. No service is given a file of the system here: root
+    # gives the files of one service with `sysdeck-grant enable NAME`.
     systemd-tmpfiles --create sysdeck.conf || :
     # The profiles of AppArmor of the services, before they are started again below: a service takes
     # its profile when it starts. Not where AppArmor is not running (a container, another LSM).

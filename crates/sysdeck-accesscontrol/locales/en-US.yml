@@ -51,3 +51,4 @@ boolean_waiting: "A change of this boolean is waiting to be committed, so it is 
 boolean_until_boot: "A change lasts until the next boot; the policy of the machine is not changed."
 ask_boolean_on: "Turn the boolean %{name} on until the next boot? The password is asked."
 ask_boolean_off: "Turn the boolean %{name} off until the next boot? The password is asked."
+not_granted: "sysdeck-selinuxd has not been given the files of SELinux that it writes. As root, run: %{command}"

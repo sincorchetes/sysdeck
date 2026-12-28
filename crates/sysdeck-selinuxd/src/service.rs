@@ -5,6 +5,7 @@ use std::io;
 use sysdeck_audit::{Journal, note_request};
 use sysdeck_authz::{Authorizer, Details, require_for};
 use sysdeck_core::{
+    grant,
     security::mac::valid_name,
     wire::{ACTION_SELINUX_BOOLEAN, ACTION_SELINUX_MODE},
 };
@@ -181,9 +182,10 @@ fn to_dbus_error(error: io::Error) -> fdo::Error {
         io::ErrorKind::InvalidInput => {
             fdo::Error::InvalidArgs("that is not the name of a boolean".into())
         }
-        io::ErrorKind::PermissionDenied => {
-            fdo::Error::AccessDenied("the kernel does not let the service change the mode".into())
-        }
+        // The files of selinuxfs are the service's to write only with its grant. The policy
+        // refusing the change reads the same from here, and the journal of the kernel tells them
+        // apart.
+        io::ErrorKind::PermissionDenied => grant::SELINUX.refused(),
         _ => fdo::Error::Failed(error.to_string()),
     }
 }

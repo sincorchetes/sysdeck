@@ -33,7 +33,8 @@ cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
     -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-window -p sysdeck-entryd \
     -p sysdeck-entry-worker -p sysdeck-session-exec -p sysdeck-greeter \
     -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-zfs-run -p sysdeck-backup-btrfs-run \
-    -p sysdeck-backup-guest-run -p sysdeck-backup-capture -p sysdeck-backup-custody -p sysdeck-backup-schedule
+    -p sysdeck-backup-guest-run -p sysdeck-backup-capture -p sysdeck-backup-custody -p sysdeck-backup-schedule \
+    -p sysdeck-grant
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

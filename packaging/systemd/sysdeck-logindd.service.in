@@ -9,7 +9,8 @@ Restart=on-failure
 User=sysdeck-logind
 
 # No capability, no network. Only the one file it writes is opened by the sandbox;
-# logind is what reads it.
+# logind is what reads it. The file is made at install for root alone (`tmpfiles.conf`), and is
+# the service's to write once root gave it (`sysdeck-grant enable logindd`).
 CapabilityBoundingSet=
 ReadWritePaths=/etc/systemd/logind.conf.d/90-sysdeck.conf
 PrivateNetwork=true

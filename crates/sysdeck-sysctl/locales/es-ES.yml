@@ -50,3 +50,4 @@ keys:
   clear: Dejar de fijar ajustes desde sysdeck
   reload: Releer
   nixos: Configuración de NixOS del perfil
+not_granted: "A sysdeck-sysctld no se le ha dado su archivo de ajustes del kernel. Como root, ejecuta: %{command}"

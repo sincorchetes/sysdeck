@@ -19,6 +19,8 @@ pub enum Failure {
     Busy,
     /// There is nothing to confirm, or it is another user's.
     NotYours,
+    /// The files of netplan are not the service's to read or write: it was not given them.
+    NotGranted,
     Disk(String),
     /// It was written, could not be applied, and was put back.
     NotApplied(String),
@@ -51,8 +53,11 @@ impl<A> Clone for Trial<A> {
     }
 }
 
-fn disk(error: std::io::Error) -> Failure {
-    Failure::Disk(error.to_string())
+pub(crate) fn disk(error: std::io::Error) -> Failure {
+    match error.kind() {
+        std::io::ErrorKind::PermissionDenied => Failure::NotGranted,
+        _ => Failure::Disk(error.to_string()),
+    }
 }
 
 impl<A: Apply + Send + Sync + 'static> Trial<A> {

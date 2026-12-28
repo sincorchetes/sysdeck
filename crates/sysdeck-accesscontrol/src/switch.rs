@@ -3,7 +3,11 @@
 
 use std::{future::Future, pin::Pin};
 
-use sysdeck_core::daemon::{set_selinux_boolean, set_selinux_mode};
+use rust_i18n::t;
+use sysdeck_core::{
+    daemon::{set_selinux_boolean, set_selinux_mode},
+    grant,
+};
 use zbus::Connection;
 
 pub type Answer<'a> = Pin<Box<dyn Future<Output = Result<(), String>> + Send + 'a>>;
@@ -26,7 +30,7 @@ impl Switch for Bus {
             let connection = connect().await?;
             set_selinux_mode(&connection, enforcing, seen, true)
                 .await
-                .map_err(|e| e.to_string())
+                .map_err(|e| said(&e))
         })
     }
 
@@ -35,11 +39,63 @@ impl Switch for Bus {
             let connection = connect().await?;
             set_selinux_boolean(&connection, name, value, seen, true)
                 .await
-                .map_err(|e| e.to_string())
+                .map_err(|e| said(&e))
         })
     }
 }
 
 async fn connect() -> Result<Connection, String> {
     Connection::system().await.map_err(|e| e.to_string())
+}
+
+/// What `sysdeck-selinuxd` answered, as a sentence: that it was not given the files of selinuxfs,
+/// with the command that gives them, or its own words.
+pub(crate) fn said(error: &zbus::Error) -> String {
+    if grant::SELINUX.is_refusal(error) {
+        return t!("not_granted", command = grant::SELINUX.command()).into_owned();
+    }
+    error.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use sysdeck_core::grant;
+    use zbus::fdo;
+
+    use super::said;
+
+    fn refusal(of: grant::Grant) -> zbus::Error {
+        zbus::Error::from(of.refused())
+    }
+
+    #[test]
+    fn a_service_that_was_not_given_its_files_is_said_with_the_command_in_both_languages() {
+        let error = refusal(grant::SELINUX);
+        assert_eq!(
+            said(&error),
+            "sysdeck-selinuxd has not been given the files of SELinux that it writes. As root, \
+             run: sysdeck-grant enable selinuxd"
+        );
+        for locale in ["en-US", "es-ES"] {
+            let command = grant::SELINUX.command();
+            let sentence = rust_i18n::t!("not_granted", locale = locale, command = command);
+            assert!(
+                sentence.contains("sysdeck-grant enable selinuxd"),
+                "{sentence}"
+            );
+            assert!(sentence.contains("root"), "{sentence}");
+        }
+        let spanish = rust_i18n::t!("not_granted", locale = "es-ES", command = "x");
+        assert!(
+            spanish.starts_with("A sysdeck-selinuxd no se le han dado"),
+            "{spanish}"
+        );
+    }
+
+    #[test]
+    fn any_other_answer_is_said_as_it_came() {
+        let denied = zbus::Error::FDO(Box::new(fdo::Error::AccessDenied("not allowed".into())));
+        assert!(said(&denied).contains("not allowed"));
+        assert!(!said(&refusal(grant::GROUPS)).contains("sysdeck-grant enable selinuxd"));
+    }
 }

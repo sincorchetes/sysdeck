@@ -226,6 +226,11 @@ pub(crate) fn trouble_text(trouble: &Trouble) -> String {
     match trouble {
         Trouble::NoService => t!("no_service").into_owned(),
         Trouble::NoGroupService => t!("no_group_service").into_owned(),
+        Trouble::NotGranted => t!(
+            "not_granted",
+            command = sysdeck_core::grant::GROUPS.command()
+        )
+        .into_owned(),
         Trouble::Other(error) => t!("failed", error = clean(error)).into_owned(),
     }
 }
