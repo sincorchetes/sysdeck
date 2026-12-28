@@ -134,10 +134,11 @@ impl PrivateBus {
         Builder::address(self.address.as_str())
     }
 
-    /// A plain client connection to this bus.
+    /// A connection to this bus. Its object server listens before it reads a message, as
+    /// that of a service of ours does (`sysdeck-serving`): a fake that is given its objects
+    /// afterwards answers the first call it is sent.
     pub async fn connect(&self) -> Connection {
-        self.builder()
-            .build()
+        sysdeck_serving::serving(self.builder())
             .await
             .expect("connect to private bus")
     }
