@@ -179,3 +179,26 @@ fn the_reason_of_the_daemon_is_what_the_user_reads_or_else_the_name_of_the_error
 
 mod scheduler;
 mod sys;
+
+#[test]
+fn a_logind_service_that_was_not_given_its_file_is_said_with_the_command_in_both_languages() {
+    let refused = zbus::Error::from(sysdeck_core::grant::LOGIND.refused());
+    assert_eq!(
+        logind_not_written(&refused),
+        "sysdeck-logindd has not been given its file of logind. As root, run: sysdeck-grant \
+         enable logindd"
+    );
+    let spanish = t!("not_granted", locale = "es-ES", command = "sysdeck-grant x");
+    assert_eq!(
+        spanish,
+        "A sysdeck-logindd no se le ha dado su archivo de logind. Como root, ejecuta: \
+         sysdeck-grant x"
+    );
+    let of_another = zbus::Error::from(sysdeck_core::grant::SYSCTL.refused());
+    assert!(!logind_not_written(&of_another).contains("sysdeck-logindd has not been given"));
+    let gone = zbus::Error::FDO(Box::new(fdo::Error::ServiceUnknown("x".into())));
+    assert_eq!(
+        logind_not_written(&gone),
+        "sysdeck-logindd is not installed"
+    );
+}

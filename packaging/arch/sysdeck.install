@@ -2,6 +2,8 @@
 # dashboard first calls it.
 post_install() {
     systemd-sysusers sysdeck.conf
+    # The runtime folders and the lock files. No service is given a file of the system here: root
+    # gives the files of one service with `sysdeck-grant enable NAME`.
     systemd-tmpfiles --create sysdeck.conf || :
     # Not in a container or a chroot, where there is nothing to tell.
     if [ -d /run/systemd/system ]; then
@@ -28,6 +30,12 @@ post_upgrade() {
 }
 
 pre_remove() {
+    # The grants that root gave are taken away while the tool is still there. Each file goes back as
+    # it was written down; what a package before this one gave at install, which has no record, goes
+    # back to root's group and loses the group's right to write.
+    for grant in groupd repod netd selinuxd sysctld logindd; do
+        /usr/bin/sysdeck-grant disable "$grant" >/dev/null 2>&1 || :
+    done
     if [ -d /run/systemd/system ]; then
         systemctl stop 'sysdeck-ufw-run@*.service' 'sysdeck-zfs-run-*@*.service' \
             sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service \
@@ -39,14 +47,13 @@ pre_remove() {
 }
 
 post_remove() {
-    # What sysdeck set in the kernel does not outlive it.
+    # What sysdeck set in the kernel does not outlive it. The files of the system were put back by
+    # `sysdeck-grant disable` before the tool went (pre_remove); a record that could not be put back
+    # is left where it is.
     rm -f /etc/sysctl.d/90-sysdeck.conf
     rm -f /etc/systemd/logind.conf.d/90-sysdeck.conf
-    if [ -d /etc/netplan ]; then
-        chgrp root /etc/netplan /etc/netplan/*.yaml && chmod 0755 /etc/netplan && chmod 0600 /etc/netplan/*.yaml || :
-    fi
-    [ -f /etc/group ] && chgrp root /etc/group && chmod 0644 /etc/group || :
-    [ -f /etc/gshadow ] && chgrp root /etc/gshadow && chmod 0000 /etc/gshadow || :
+    rm -f /var/lib/sysdeck/grants/lock
+    rmdir /var/lib/sysdeck/grants /var/lib/sysdeck 2>/dev/null || :
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload || :
         udevadm control --reload || :

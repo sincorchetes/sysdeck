@@ -17,6 +17,7 @@ use sysdeck_core::{
         NewRepository, add_repository, delete_apt_source, edit_apt_source, edit_repository,
         remove_repository,
     },
+    grant,
     repository::edit::Changes,
     wire::{ACTION_REPOSITORIES, REPOSITORIES_NAME, REPOSITORIES_PATH},
 };
@@ -223,6 +224,26 @@ async fn an_edit_that_cannot_be_written_asks_nobody() {
         );
     }
     assert!(asked.lock().unwrap().is_empty());
+}
+
+/// The folders as they are before `sysdeck-grant enable repod`: not the service's to write in.
+#[tokio::test(flavor = "multi_thread")]
+async fn folders_that_were_not_given_to_the_service_are_said_by_the_name_of_the_error() {
+    use std::os::unix::fs::PermissionsExt;
+    let rig = Rig::start("ungranted", "fedora", Scripted::new(Ok(()))).await;
+    let folders = ["etc/yum.repos.d", "etc/pki/rpm-gpg"].map(|folder| rig.root.join(folder));
+    for folder in &folders {
+        fs::set_permissions(folder, fs::Permissions::from_mode(0o555)).unwrap();
+    }
+    let refused = add_repository(&rig.client, &acme("https://e.org/r"), true)
+        .await
+        .unwrap_err();
+    for folder in &folders {
+        fs::set_permissions(folder, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    assert!(grant::REPOSITORIES.is_refusal(&refused), "{refused:?}");
+    assert!(refused.to_string().contains("sysdeck-grant enable repod"));
+    assert!(!rig.root.join(FILE).exists());
 }
 
 const LINE: &str = "deb http://deb.example/debian stable main\n";

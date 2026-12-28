@@ -5,7 +5,7 @@ use std::{io, path::PathBuf};
 use sysdeck_audit::{Journal, note_request};
 use sysdeck_authz::{Authorizer, Details, require_for};
 use sysdeck_core::{
-    own_file,
+    grant, own_file,
     sysctl::{MAX_ENTRIES, Settings, insert, is_name, render},
     wire::ACTION_SYSCTL,
 };
@@ -91,11 +91,8 @@ impl<A: Authorizer, J: Journal> SysctlService<A, J> {
             .with("count", settings.len());
         require_for(&self.authorizer, header, ACTION_SYSCTL, &about, interactive).await?;
         own_file::replace(&self.path, &render(profile, &settings)).map_err(|e| match e.kind() {
-            io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied => fdo::Error::AccessDenied(
-                "the file of sysdeck is missing or not its own: run \
-                 systemd-tmpfiles --create sysdeck.conf"
-                    .into(),
-            ),
+            // The file is made by the grant, and is the service's to write only with it.
+            io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied => grant::SYSCTL.refused(),
             _ => fdo::Error::Failed(e.to_string()),
         })
     }

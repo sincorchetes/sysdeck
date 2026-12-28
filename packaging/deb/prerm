@@ -1,6 +1,15 @@
 #!/bin/sh
 set -e
 
+# The grants that root gave are taken away while the tool is still there. Each file goes back as it
+# was written down; what a package before this one gave at install, which has no record, goes back
+# to root's group and loses the group's right to write.
+if [ "$1" = remove ] && [ -x /usr/bin/sysdeck-grant ]; then
+    for grant in groupd repod netd selinuxd sysctld logindd; do
+        /usr/bin/sysdeck-grant disable "$grant" >/dev/null 2>&1 || :
+    done
+fi
+
 if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
     # Named one by one: a glob would take the login manager too.
     systemctl stop 'sysdeck*.socket' 'sysdeck-ufw-run@*.service' 'sysdeck-zfs-run-*@*.service' \

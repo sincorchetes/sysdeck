@@ -14,6 +14,7 @@ use sysdeck_authz::{
 };
 use sysdeck_core::{
     daemon::write_sysctl,
+    grant,
     sysctl::{FILE_PATH, Settings, builtin},
     wire::{ACTION_SYSCTL, SYSCTL_NAME, SYSCTL_PATH, SYSCTL_USER},
 };
@@ -114,8 +115,43 @@ async fn without_authorization_nothing_is_written() {
     assert!(fs::read_to_string(&rig.file).unwrap().starts_with("old"));
 }
 
+/// The file as it is before `sysdeck-grant enable sysctld`, root's alone, or not there at all: the
+/// answer has a name of its own, which the panel knows.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_that_was_not_given_to_the_service_is_said_by_the_name_of_the_error() {
+    use std::os::unix::fs::PermissionsExt;
+    let rig = rig("ungranted", Ok(())).await;
+    let settings = builtin("laptop").unwrap();
+    fs::set_permissions(&rig.file, fs::Permissions::from_mode(0o444)).unwrap();
+    let refused = write_sysctl(&rig.client, "laptop", &settings, true)
+        .await
+        .unwrap_err();
+    assert!(grant::SYSCTL.is_refusal(&refused), "{refused:?}");
+    assert!(refused.to_string().contains("sysdeck-grant enable sysctld"));
+    assert!(fs::read_to_string(&rig.file).unwrap().starts_with("old"));
+
+    fs::remove_file(&rig.file).unwrap();
+    let missing = write_sysctl(&rig.client, "laptop", &settings, true)
+        .await
+        .unwrap_err();
+    assert!(grant::SYSCTL.is_refusal(&missing), "{missing:?}");
+    assert!(!rig.file.exists(), "the service makes no file");
+}
+
 #[test]
 fn the_unit_and_the_action_match_the_code() {
+    // The file is made at install for root alone, so that the unit starts, and it is the grant
+    // that gives it to the service.
+    let made = include_str!("../../../packaging/tmpfiles.conf");
+    assert!(made.lines().any(|l| l == format!("f {FILE_PATH} - - - -")));
+    let rules = || made.lines().filter(|l| !l.starts_with('#'));
+    assert!(
+        rules().all(|l| !l.contains(SYSCTL_USER)),
+        "given at install"
+    );
+    let given = include_str!("../../../packaging/grants/sysctld.conf");
+    let rule = format!("z {FILE_PATH} 0664 root {SYSCTL_USER} -");
+    assert!(given.lines().any(|l| l == rule), "{rule}");
     let unit = include_str!("../../../packaging/systemd/sysdeck-sysctld.service.in");
     for line in [
         format!("User={SYSCTL_USER}"),

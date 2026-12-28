@@ -7,6 +7,7 @@ use sysdeck_core::{
     daemon::{
         add_repository, delete_apt_source, edit_apt_source, edit_repository, remove_repository,
     },
+    grant,
     repository::{
         Family, Key, apt,
         edit::{self, Changes, Section},
@@ -95,17 +96,24 @@ enum Ours {
     AptDelete(String, String),
 }
 
+/// What `sysdeck-repod` answered, as a sentence: that it was not given the repository files, with
+/// the command that gives them, that it is not there, or its own words.
+pub(crate) fn not_done(error: &zbus::Error) -> String {
+    if grant::REPOSITORIES.is_refusal(error) {
+        return t!("not_granted", command = grant::REPOSITORIES.command()).into_owned();
+    }
+    let text = error.to_string();
+    if text.contains("ServiceUnknown") {
+        t!("no_service").into_owned()
+    } else {
+        sysdeck_packagekit::clean(&text, 300, false)
+    }
+}
+
 /// Asks `sysdeck-repod`. It is not a transaction of PackageKit, so there is nothing to follow:
 /// it is done or it is refused.
 async fn ours(what: Ours, interactive: bool) -> Result<Collected, Error> {
-    let said = |e: zbus::Error| {
-        let text = e.to_string();
-        if text.contains("ServiceUnknown") {
-            Error::Failed(t!("no_service").into_owned())
-        } else {
-            Error::Failed(sysdeck_packagekit::clean(&text, 300, false))
-        }
-    };
+    let said = |e: zbus::Error| Error::Failed(not_done(&e));
     let connection = Connection::system().await.map_err(said)?;
     match what {
         Ours::Add(new) => add_repository(&connection, &new, interactive).await,

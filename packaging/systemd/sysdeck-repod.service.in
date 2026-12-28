@@ -12,7 +12,8 @@ StateDirectory=sysdeck-repo
 StateDirectoryMode=0700
 
 # No capability, no network. The folders of repositories and keys are group-writable with the
-# sticky bit (tmpfiles.conf), and are the only places the sandbox leaves writable.
+# sticky bit once root gave them (`sysdeck-grant enable repod`), and are the only places the
+# sandbox leaves writable.
 CapabilityBoundingSet=
 ReadWritePaths=-/etc/yum.repos.d -/etc/pki/rpm-gpg -/etc/apt/sources.list -/etc/apt/sources.list.d -/etc/apt/keyrings
 PrivateNetwork=true

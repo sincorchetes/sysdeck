@@ -80,3 +80,4 @@ members_unchanged: "Cambia al menos un miembro o pulsa Esc para cerrar."
 members_limit: Un grupo puede tener 256 miembros como máximo.
 members_question: "¿Guardar los miembros de %{name}? (y: sí, otra tecla: no)"
 members_question_nixos: "¿Mostrar las líneas para declarar estos miembros de %{name} en configuration.nix? Aquí no se cambia nada. (y: sí, otra tecla: no)"
+not_granted: "A sysdeck-groupd no se le han dado los archivos de grupos. Como root, ejecuta: %{command}"

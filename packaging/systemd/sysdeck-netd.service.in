@@ -11,8 +11,9 @@ User=sysdeck-net
 StateDirectory=sysdeck-net
 StateDirectoryMode=0700
 
-# No capability, no network of its own. Only netplan's folder is opened for writing; systemd
-# and networkd are what apply it (see the polkit rule).
+# No capability, no network of its own. Only netplan's folder is opened for writing, and it is
+# the service's to write once root gave it (`sysdeck-grant enable netd`); systemd and networkd
+# are what apply it (see the polkit rule).
 CapabilityBoundingSet=
 ReadWritePaths=-/etc/netplan
 PrivateNetwork=true

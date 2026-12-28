@@ -3,6 +3,7 @@
 use sysdeck_audit::{Journal, note_request};
 use sysdeck_authz::{Authorizer, Details, require, require_for};
 use sysdeck_core::{
+    grant,
     netplan::{CONFIRM_SECONDS, Change, encode_ip},
     wire::{ACTION_NETWORK_MANAGE, ACTION_NETWORK_READ},
 };
@@ -11,7 +12,7 @@ use zbus::{Connection, fdo, interface, message::Header, names::BusName};
 
 use crate::{
     apply::Apply,
-    trial::{Failure, Trial},
+    trial::{Failure, Trial, disk},
     yaml::{self, Refusal},
 };
 
@@ -56,6 +57,7 @@ fn failed(failure: Failure) -> fdo::Error {
         Failure::Refused(refusal) => refused(refusal),
         Failure::Busy => fdo::Error::Failed("another change waits to be confirmed".into()),
         Failure::NotYours => fdo::Error::AccessDenied("there is no change of yours waiting".into()),
+        Failure::NotGranted => grant::NETWORK.refused(),
         Failure::Disk(reason) => fdo::Error::Failed(reason),
         Failure::NotApplied(reason) => {
             fdo::Error::Failed(format!("not applied, and put back as it was: {reason}"))
@@ -84,11 +86,7 @@ where
         #[zbus(header)] header: Header<'_>,
     ) -> fdo::Result<Vec<Row>> {
         require(&self.authorizer, &header, ACTION_NETWORK_READ, interactive).await?;
-        let files = self
-            .trial
-            .files()
-            .read()
-            .map_err(|e| fdo::Error::Failed(e.to_string()))?;
+        let files = self.trial.files().read().map_err(|e| failed(disk(e)))?;
         let found = yaml::interfaces(&files).map_err(refused)?;
         Ok(found
             .into_iter()

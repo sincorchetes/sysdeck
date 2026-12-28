@@ -129,3 +129,25 @@ fn a_refused_change_is_told_and_escape_leaves() {
     assert!(screen(&view).contains("it is in use"));
     assert_eq!(view.handle_key(KeyCode::Esc), Step::Close);
 }
+
+#[test]
+fn a_service_that_was_not_given_its_files_is_said_with_the_command_in_both_languages() {
+    use sysdeck_core::grant;
+    let refused = zbus::Error::from(grant::NETWORK.refused());
+    assert_eq!(
+        job::said(refused),
+        "sysdeck-netd has not been given the files of netplan. As root, run: sysdeck-grant \
+         enable netd"
+    );
+    let spanish = rust_i18n::t!("not_granted", locale = "es-ES", command = "sysdeck-grant x");
+    assert_eq!(
+        spanish,
+        "A sysdeck-netd no se le han dado los archivos de netplan. Como root, ejecuta: \
+         sysdeck-grant x"
+    );
+    let of_another = zbus::Error::from(grant::GROUPS.refused());
+    assert!(!job::said(of_another).contains("sysdeck-netd has not been given"));
+    let failed = zbus::Error::FDO(Box::new(zbus::fdo::Error::Failed("a\u{1b}b".into())));
+    let said = job::said(failed);
+    assert!(said.contains("ab") && !said.contains('\u{1b}'), "{said}");
+}

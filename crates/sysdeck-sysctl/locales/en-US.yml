@@ -50,3 +50,4 @@ keys:
   clear: Stop setting anything from sysdeck
   reload: Read again
   nixos: NixOS configuration of the profile
+not_granted: "sysdeck-sysctld has not been given its file of kernel settings. As root, run: %{command}"

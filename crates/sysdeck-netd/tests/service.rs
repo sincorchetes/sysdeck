@@ -15,6 +15,7 @@ use sysdeck_authz::{
 };
 use sysdeck_core::{
     daemon::{apply_netplan, confirm_netplan, netplan_interfaces, revert_netplan},
+    grant,
     netplan::{CONFIRM_SECONDS, Change},
     wire::{ACTION_NETWORK_MANAGE, ACTION_NETWORK_READ, NETWORK_NAME, NETWORK_PATH, NETWORK_USER},
 };
@@ -163,6 +164,31 @@ async fn without_authorization_nothing_is_read_or_written() {
     let rig = rig("denied", LONG, false, Err(AuthError::NotAuthorized)).await;
     assert!(netplan_interfaces(&rig.client, true).await.is_err());
     assert!(apply_netplan(&rig.client, &off(), true).await.is_err());
+    assert_eq!(rig.file("50-x.yaml"), YAML);
+    assert!(rig.applier.applied.lock().unwrap().is_empty());
+}
+
+/// The files of netplan as they are before `sysdeck-grant enable netd`: not the service's to read,
+/// or to read and not to write. The answer has a name of its own, which the panel knows.
+#[tokio::test(flavor = "multi_thread")]
+async fn files_that_were_not_given_to_the_service_are_said_by_the_name_of_the_error() {
+    use std::os::unix::fs::PermissionsExt;
+    let shut = |path: &std::path::Path, mode| {
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+    };
+    let rig = rig("ungranted", LONG, false, Ok(())).await;
+    shut(&rig.folder.join("50-x.yaml"), 0o000);
+    let unread = netplan_interfaces(&rig.client, true).await.unwrap_err();
+    assert!(grant::NETWORK.is_refusal(&unread), "{unread:?}");
+    let unread = apply_netplan(&rig.client, &off(), true).await.unwrap_err();
+    assert!(grant::NETWORK.is_refusal(&unread), "{unread:?}");
+
+    shut(&rig.folder.join("50-x.yaml"), 0o444);
+    shut(&rig.folder, 0o555);
+    assert!(netplan_interfaces(&rig.client, true).await.is_ok());
+    let unwritten = apply_netplan(&rig.client, &off(), true).await.unwrap_err();
+    assert!(grant::NETWORK.is_refusal(&unwritten), "{unwritten:?}");
+    shut(&rig.folder, 0o755);
     assert_eq!(rig.file("50-x.yaml"), YAML);
     assert!(rig.applier.applied.lock().unwrap().is_empty());
 }

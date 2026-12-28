@@ -170,3 +170,8 @@ the line of `sysdeck-wm --version` with `git log -1 --format=%h origin/main`.
    are fixed in `tests/arguments.rs` (`@CAPTURE@` and `sweep` for `cycle`, `serve` and `sweep` for
    `guest-run`). `EXEMPT` of `every_program.rs` is empty: from now on a new program has to read its
    line with `sysdeck-cli`.
+   `sysdeck-grant` (2026-12-28, `packaging.md`) was born with its table: `list | enable NAME |
+   disable NAME [OPTIONS]`, the verb and the name among the options as in `sysdeck-backup-custody`,
+   a name that is not one of the six grants refused with 2 and the list said, and three options
+   that say where things are (`--grants`, `--tmpfiles-dir`, `--systemd-tmpfiles`), each a full
+   path. Root runs it; no unit does. Its words are English only, as those of every service.

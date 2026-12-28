@@ -18,8 +18,10 @@ const LINTS: [&str; 5] = [
     "clippy::arithmetic_side_effects",
 ];
 
-/// The services of the system bus, the programs of the login manager and what they share.
-const HELD: [&str; 15] = [
+/// The services of the system bus, the programs of the login manager, what they share, and the
+/// tool that root runs to give a service its files.
+const HELD: [&str; 16] = [
+    "sysdeck-grant",
     "sysdeckd",
     "sysdeck-signalsd",
     "sysdeck-priorityd",

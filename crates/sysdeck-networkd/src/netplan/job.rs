@@ -6,8 +6,10 @@ use std::{
     time::Duration,
 };
 
+use rust_i18n::t;
 use sysdeck_core::{
     daemon::{apply_netplan, confirm_netplan, netplan_interfaces, revert_netplan},
+    grant,
     netplan::{Change, Interface},
 };
 use sysdeck_panel::{Job, Outbox};
@@ -46,9 +48,18 @@ fn reason(error: impl std::fmt::Display) -> String {
         .collect()
 }
 
+/// What `sysdeck-netd` answered, as a sentence: that it was not given the files of netplan, with
+/// the command that gives them, or its own words.
+pub(crate) fn said(error: zbus::Error) -> String {
+    if grant::NETWORK.is_refusal(&error) {
+        return t!("not_granted", command = grant::NETWORK.command()).into_owned();
+    }
+    reason(error)
+}
+
 /// Reads again without asking for anything.
 async fn reread(conn: &Connection, out: &Outbox) {
-    let found = netplan_interfaces(conn, false).await.map_err(reason);
+    let found = netplan_interfaces(conn, false).await.map_err(said);
     out.send(Answer::Read(found)).await;
 }
 
@@ -56,7 +67,7 @@ async fn change(conn: &Connection, change: &Change, out: &Outbox) {
     let seconds = match apply_netplan(conn, change, true).await {
         Ok(seconds) => seconds,
         Err(e) => {
-            out.send(Answer::Applied(Err(reason(e)))).await;
+            out.send(Answer::Applied(Err(said(e)))).await;
             return;
         }
     };
@@ -74,17 +85,17 @@ async fn change(conn: &Connection, change: &Change, out: &Outbox) {
 pub async fn run(conn: &Connection, request: Request, out: &Outbox) {
     match request {
         Request::Read => {
-            let found = netplan_interfaces(conn, true).await.map_err(reason);
+            let found = netplan_interfaces(conn, true).await.map_err(said);
             out.send(Answer::Read(found)).await;
         }
         Request::Change(wanted) => change(conn, &wanted, out).await,
         Request::Keep => {
-            let done = confirm_netplan(conn).await.map_err(reason);
+            let done = confirm_netplan(conn).await.map_err(said);
             out.send(Answer::Kept(done)).await;
             reread(conn, out).await;
         }
         Request::Undo => {
-            let done = revert_netplan(conn).await.map_err(reason);
+            let done = revert_netplan(conn).await.map_err(said);
             out.send(Answer::Undone(done)).await;
             reread(conn, out).await;
         }
