@@ -12,7 +12,9 @@ use zbus::{Connection, OwnedVariant, Proxy, Variant, interface};
 
 use super::*;
 
-pub(super) const WAIT: Duration = Duration::from_secs(5);
+/// How long a test waits for an answer that must come. Long, because it is only ever waited out
+/// by a test that fails: five seconds were not enough on a busy runner of the pipeline.
+pub(super) const WAIT: Duration = Duration::from_secs(60);
 pub(super) const AGENT: &str = "org.freedesktop.NetworkManager.SecretAgent";
 pub(super) const INTERACTIVE: u32 = 1;
 

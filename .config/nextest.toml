@@ -1,0 +1,14 @@
+# How `cargo nextest` runs the tests (devenv: `t-unit`, `t-int`; the pipeline: `--profile ci`).
+
+[profile.ci]
+# Every failure is shown, not only the first.
+fail-fast = false
+# A test that does not end is a failure, not a pipeline that waits for hours.
+slow-timeout = { period = "60s", terminate-after = 5 }
+
+# No test is tried again. Four that failed now and then were, for a few days, and each turned out
+# to have a cause that a retry would have hidden: a script that another thread's `fork` still
+# held open, a folder that two tests shared, a pipe that still had a writer, a stand-in
+# compositor that dropped a client that read slowly (docs/design/security-audit.md, H6). A test
+# that fails now and then is looked at before it is given a retry here, and if it is given one it
+# says why.

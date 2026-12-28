@@ -61,12 +61,17 @@ fn the_secret_goes_in_on_the_standard_input_and_never_on_the_command_line() {
             .iter()
             .all(|l| !l.contains("the key of the repository"))
     );
-    // A clean environment: only the language is set. The shell of the script gives itself a PATH
-    // that has no program in it when it has none, and no HOME is there.
+    // A clean environment: only the language is set, and no HOME is there. A shell that is given
+    // no PATH gives itself one, and which one depends on the shell (none, `/no-such-path`, the
+    // folders of the system): what matters is that it is not the one of whoever asked.
+    let path = calls[1]
+        .strip_prefix("env:C::")
+        .unwrap_or_else(|| panic!("the language and no home: {}", calls[1]));
+    let ours = std::env::var("PATH").unwrap_or_default();
+    assert!(path != ours || ours.is_empty(), "{path}");
     assert!(
-        calls[1] == "env:C::" || calls[1] == "env:C::/no-such-path",
-        "{}",
-        calls[1]
+        !path.contains(&stub.dir.path().display().to_string()),
+        "{path}"
     );
     assert_eq!(
         fs::read_to_string(&to).unwrap(),
