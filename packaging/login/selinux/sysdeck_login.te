@@ -101,3 +101,94 @@ allow sysdeck_entry_worker_t userdomain:process { noatsecure siginh rlimitinh };
 allow sysdeck_entry_worker_t user_tty_device_t:chr_file { getattr relabelfrom };
 allow sysdeck_entry_worker_t tty_device_t:chr_file relabelto;
 allow sysdeck_entry_worker_t userdomain:process signal;
+
+########################################
+#
+# The login screen: `cage` and `sysdeck-window --greeter`, started by `sysdeck-greeter.service` as the
+# user `sysdeck-greeter` (no `pam_selinux` for it, so without a domain of its own it ran in
+# `unconfined_service_t`). It draws on the screen the logind seat gives it, reads the keyboard, and
+# talks to the supervisor over its socket.
+#
+
+type sysdeck_greeter_t;
+type sysdeck_greeter_exec_t;
+init_daemon_domain(sysdeck_greeter_t, sysdeck_greeter_exec_t)
+
+# The unit has `NoNewPrivileges=`, so systemd may change to this domain only with this permission.
+allow init_t sysdeck_greeter_t:process2 { nnp_transition nosuid_transition };
+
+require {
+	type dri_device_t;
+	type event_device_t;
+	type dma_device_t;
+	type user_tmp_t;
+	type udev_var_run_t;
+	type sysfs_t;
+	type tmpfs_t;
+	type systemd_logind_t;
+	type bin_t;
+	type systemd_localed_t;
+	type tty_device_t;
+	type debugfs_t;
+}
+
+type sysdeck_greeter_state_t;
+files_type(sysdeck_greeter_state_t)
+
+corecmd_exec_bin(sysdeck_greeter_t)
+corecmd_exec_shell(sysdeck_greeter_t)
+term_use_ptmx(sysdeck_greeter_t)
+term_use_generic_ptys(sysdeck_greeter_t)
+logging_send_syslog_msg(sysdeck_greeter_t)
+auth_use_nsswitch(sysdeck_greeter_t)
+miscfiles_read_localization(sysdeck_greeter_t)
+miscfiles_read_fonts(sysdeck_greeter_t)
+files_read_etc_files(sysdeck_greeter_t)
+dev_read_urand(sysdeck_greeter_t)
+dev_read_sysfs(sysdeck_greeter_t)
+dev_rw_dri(sysdeck_greeter_t)
+dev_rw_input_dev(sysdeck_greeter_t)
+dbus_system_bus_client(sysdeck_greeter_t)
+systemd_dbus_chat_logind(sysdeck_greeter_t)
+systemd_read_logind_sessions_files(sysdeck_greeter_t)
+allow sysdeck_greeter_t systemd_logind_t:fd use;
+
+# What a compositor does: it draws with the processor (pixman, llvmpipe) in memory it makes executable,
+# keeps its buffers in anonymous shared memory, and asks udev, through its socket, which devices there
+# are and what they are.
+allow sysdeck_greeter_t self:process { execmem setsched getrlimit setrlimit };
+allow sysdeck_greeter_t self:fifo_file rw_fifo_file_perms;
+allow sysdeck_greeter_t self:unix_dgram_socket create_socket_perms;
+allow sysdeck_greeter_t self:unix_stream_socket { create_stream_socket_perms connectto };
+allow sysdeck_greeter_t self:netlink_kobject_uevent_socket create_socket_perms;
+allow sysdeck_greeter_t dri_device_t:chr_file map;
+allow sysdeck_greeter_t dma_device_t:chr_file { rw_chr_file_perms map };
+allow sysdeck_greeter_t tmpfs_t:file { create open read write map getattr setattr unlink };
+allow sysdeck_greeter_t tmpfs_t:dir { search add_name remove_name write };
+allow sysdeck_greeter_t sysfs_t:lnk_file { read getattr };
+allow sysdeck_greeter_t udev_var_run_t:dir search;
+allow sysdeck_greeter_t udev_var_run_t:file { open read getattr };
+allow sysdeck_greeter_t tty_device_t:chr_file { read write ioctl getattr open };
+
+# The folder of the runtime of the session of the greeter, `/run/user/N`, where the compositor makes the
+# socket of the screen and its lock. The type is the one of every user's folder: the mode of each one,
+# 0700, is what keeps this domain out of the others.
+allow sysdeck_greeter_t user_tmp_t:dir { search getattr add_name remove_name write };
+allow sysdeck_greeter_t user_tmp_t:file { create open read write getattr unlink lock };
+allow sysdeck_greeter_t user_tmp_t:sock_file { create write getattr unlink };
+
+# The shader cache of Mesa, in the state folder of the unit.
+allow sysdeck_greeter_t sysdeck_greeter_state_t:dir { search getattr create add_name remove_name rmdir setattr write };
+allow sysdeck_greeter_t sysdeck_greeter_state_t:file { create open read write map getattr setattr unlink rename lock };
+
+# The socket of the supervisor: the one thing it says to it is a login.
+allow sysdeck_greeter_t sysdeck_entry_run_t:dir search;
+allow sysdeck_greeter_t sysdeck_entry_run_t:sock_file write;
+allow sysdeck_greeter_t sysdeck_entryd_t:unix_stream_socket connectto;
+
+# It is no use to ask for these and it goes on without them.
+dontaudit sysdeck_greeter_t debugfs_t:dir search;
+
+# `greeter-compositor` asks `systemd-localed` for the keyboard of the machine, as `localectl` does.
+allow sysdeck_greeter_t systemd_localed_t:dbus send_msg;
+allow systemd_localed_t sysdeck_greeter_t:dbus send_msg;
