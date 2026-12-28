@@ -89,6 +89,27 @@ async fn a_program_that_is_not_the_frontend_closes_no_session() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_program_that_is_not_the_frontend_takes_no_picture() {
+    const SCREENSHOT: &str = "org.freedesktop.impl.portal.Screenshot";
+    let (proxy, fake, _server, bus) = served(|| Outcome::Failed).await;
+    let none: HashMap<&str, Variant<'_>> = HashMap::new();
+    let ask = (path(REQUEST), "org.trusted.Meet", "", none);
+
+    let stranger = stranger(&bus, PATH, SCREENSHOT).await;
+    let refused: Answer = stranger.call("Screenshot", &ask).await.unwrap();
+    assert_eq!(refused.0, OTHER);
+    assert_eq!(fake.shots.load(Ordering::Relaxed), 0, "nobody was asked");
+
+    // The frontend is asked, and the user of the test says no: another answer than a refusal.
+    let frontend = Proxy::new(proxy.connection(), NAME, PATH, SCREENSHOT)
+        .await
+        .unwrap();
+    let asked: Answer = frontend.call("Screenshot", &ask).await.unwrap();
+    assert_eq!(asked.0, CANCELLED);
+    assert_eq!(fake.shots.load(Ordering::Relaxed), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn the_frontend_is_whoever_holds_its_name_now() {
     let (proxy, _fake, _server, bus) = served(|| Outcome::Failed).await;
     proxy.connection().release_name(FRONTEND).await.unwrap();

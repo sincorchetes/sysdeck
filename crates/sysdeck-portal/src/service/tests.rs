@@ -18,9 +18,11 @@ pub(super) const SCREEN: Stream = Stream {
 
 pub(super) struct Fake {
     /// What the last program that started asked for.
-    wanted: std::sync::Mutex<Wanted>,
+    pub(super) wanted: std::sync::Mutex<Wanted>,
     answer: fn() -> Outcome,
     pub(super) stopped: AtomicUsize,
+    /// How many pictures were asked for.
+    pub(super) shots: AtomicUsize,
 }
 
 impl Sharer for Fake {
@@ -31,6 +33,11 @@ impl Sharer for Fake {
 
     fn stop(&self, _: &str) {
         self.stopped.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn shoot<'a>(&'a self, _: &'a str, _: Withdrawn) -> crate::sharer::ShotPending<'a> {
+        self.shots.fetch_add(1, Ordering::Relaxed);
+        Box::pin(async { crate::sharer::Shot::Cancelled })
     }
 }
 
@@ -45,6 +52,7 @@ pub(super) async fn served(
         wanted: std::sync::Mutex::new(Wanted::default()),
         answer,
         stopped: AtomicUsize::new(0),
+        shots: AtomicUsize::new(0),
     });
     serve(&server, fake.clone()).await.unwrap();
     // Only the frontend is answered: the caller holds its name.
@@ -69,7 +77,7 @@ pub(super) async fn select(proxy: &Proxy<'_>, types: Option<u32>) -> u32 {
     select_with(proxy, types, None).await
 }
 
-async fn select_with(proxy: &Proxy<'_>, types: Option<u32>, cursor: Option<u32>) -> u32 {
+pub(super) async fn select_with(proxy: &Proxy<'_>, types: Option<u32>, cursor: Option<u32>) -> u32 {
     let mut options: HashMap<&str, Variant<'_>> = HashMap::new();
     if let Some(types) = types {
         options.insert("types", Variant::from(types));
@@ -254,31 +262,6 @@ async fn closing_a_session_stops_what_it_shared_and_frees_its_name() {
     // The name can be used again.
     assert_eq!(create(&proxy, SESSION).await.0, DONE);
     drop(server);
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn the_pointer_is_in_the_picture_only_if_the_program_asks() {
-    for (cursor, wanted) in [(None, false), (Some(1), false), (Some(2), true)] {
-        let (proxy, fake, _server, _bus) = served(|| Outcome::Streams(vec![SCREEN])).await;
-        create(&proxy, SESSION).await;
-        assert_eq!(select_with(&proxy, None, cursor).await, DONE);
-        assert_eq!(start(&proxy).await.0, DONE);
-        assert_eq!(fake.wanted.lock().unwrap().pointer, wanted, "{cursor:?}");
-    }
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_cursor_mode_that_is_not_offered_is_refused() {
-    let (proxy, _fake, _server, _bus) = served(|| Outcome::Failed).await;
-    create(&proxy, SESSION).await;
-    // The pointer as data on the side, both at once, and none of them.
-    for cursor in [4, 3, 0, 8] {
-        assert_eq!(
-            select_with(&proxy, None, Some(cursor)).await,
-            OTHER,
-            "{cursor}"
-        );
-    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

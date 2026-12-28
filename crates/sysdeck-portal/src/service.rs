@@ -255,3 +255,6 @@ mod tests;
 
 #[cfg(test)]
 mod frontend_tests;
+
+#[cfg(test)]
+mod pointer_tests;
