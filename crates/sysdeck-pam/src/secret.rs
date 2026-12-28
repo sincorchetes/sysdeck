@@ -69,7 +69,10 @@ impl Secret {
     pub fn as_bytes(&self) -> &[u8] {
         // `len` never passes the block. If it ever did, a build with assertions says so (the
         // tests), and one without gives no secret, which lets nobody in.
-        debug_assert!(self.len <= self.block.len(), "a secret longer than its block");
+        debug_assert!(
+            self.len <= self.block.len(),
+            "a secret longer than its block"
+        );
         self.block.get(..self.len).unwrap_or_default()
     }
 
