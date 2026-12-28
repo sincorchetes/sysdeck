@@ -200,8 +200,5 @@ fn the_lines_have_the_roles_the_box_draws_them_with() {
 
 #[test]
 fn it_is_a_surface_of_its_own_name() {
-    assert_eq!(
-        <Asking<Said, ()> as Content>::NAMESPACE,
-        "sysdeck-confirm"
-    );
+    assert_eq!(<Asking<Said, ()> as Content>::NAMESPACE, "sysdeck-confirm");
 }
