@@ -17,7 +17,9 @@ wayland-client = "0.31"
 wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
 # The protocols of wlroots (MIT): `wlr-data-control`.
 wayland-protocols-wlr = { version = "0.3.12", features = ["client"] }
-wayland-server = { version = "0.31", optional = true }
+# `libwayland_1_23` is only the name of the feature that lets a display say how much it keeps for
+# a client that reads slowly (`testing::ROOM`); it links no library of the system.
+wayland-server = { version = "0.31", optional = true, features = ["libwayland_1_23"] }
 # `memfd_create`, the one call that makes the memory a pool is made of, in a safe function (MIT or Apache-2.0,
 # already in the build).
 rustix = { workspace = true, features = ["fs"] }
@@ -33,7 +35,7 @@ calloop-wayland-source = "0.3"
 # A compositor of the test, in this process, that answers the client over a socket pair.
 wayland-protocols = { version = "0.32.13", features = ["client", "server", "staging"] }
 wayland-protocols-wlr = { version = "0.3.12", features = ["client", "server"] }
-wayland-server = "0.31"
+wayland-server = { version = "0.31", features = ["libwayland_1_23"] }
 
 [lints.rust]
 unsafe_code = "forbid"

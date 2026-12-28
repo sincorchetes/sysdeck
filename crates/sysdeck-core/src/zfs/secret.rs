@@ -104,23 +104,49 @@ mod tests {
         (reader.into(), writer)
     }
 
+    /// The pipe once nobody can write to it any more. Closing the writer here is not always
+    /// enough: when another test starts a program at that moment, the child of its `fork` has a
+    /// copy of the writer until its `exec`, and a pipe that still has a writer is, rightly, not
+    /// a passphrase. So the end of the last writer is waited for, as the kernel tells it.
+    fn closed(fd: OwnedFd) -> OwnedFd {
+        use rustix::event::{PollFd, PollFlags, Timespec, poll};
+        let a_moment = Timespec {
+            tv_sec: 0,
+            tv_nsec: 20_000_000,
+        };
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            let mut asked = [PollFd::new(&fd, PollFlags::empty())];
+            let _ = poll(&mut asked, Some(&a_moment));
+            if asked[0].revents().contains(PollFlags::HUP) {
+                break;
+            }
+            assert!(std::time::Instant::now() < until, "a writer is still there");
+        }
+        fd
+    }
+
+    /// A pipe holding `bytes` that nobody can write to any more.
+    fn whole_pipe_with(bytes: &[u8]) -> OwnedFd {
+        let (fd, writer) = pipe_with(bytes);
+        drop(writer);
+        closed(fd)
+    }
+
     #[test]
     fn it_travels_in_a_pipe_and_comes_out_whole() {
         let secret = Passphrase::new("a passphrase for the pipe").unwrap();
-        let fd = secret.into_pipe().unwrap();
+        let fd = closed(secret.into_pipe().unwrap());
         assert_eq!(Passphrase::from_pipe(fd), Some(secret));
         let longest = Passphrase::new(&"é".repeat(MAX / 2)).unwrap();
-        assert_eq!(
-            Passphrase::from_pipe(longest.into_pipe().unwrap()),
-            Some(longest)
-        );
+        let fd = closed(longest.into_pipe().unwrap());
+        assert_eq!(Passphrase::from_pipe(fd), Some(longest));
     }
 
     #[test]
     fn a_pipe_that_is_not_whole_is_not_a_passphrase() {
         // Written and closed: the one that is whole.
-        let (fd, writer) = pipe_with(b"closed and whole");
-        drop(writer);
+        let fd = whole_pipe_with(b"closed and whole");
         assert!(Passphrase::from_pipe(fd).is_some());
         // Not closed, so it may still be getting more: not waited for, and refused.
         let (fd, _open) = pipe_with(b"still being written");
@@ -134,15 +160,12 @@ mod tests {
             b"bell\x07 in it",
             b"\xff\xfe not utf eight",
         ] {
-            let (fd, writer) = pipe_with(bytes);
-            drop(writer);
+            let fd = whole_pipe_with(bytes);
             assert!(Passphrase::from_pipe(fd).is_none(), "{bytes:?}");
         }
-        let (fd, writer) = pipe_with(&[b'x'; MAX + 1]);
-        drop(writer);
+        let fd = whole_pipe_with(&[b'x'; MAX + 1]);
         assert!(Passphrase::from_pipe(fd).is_none(), "one byte too many");
-        let (fd, writer) = pipe_with(&[b'x'; MAX]);
-        drop(writer);
+        let fd = whole_pipe_with(&[b'x'; MAX]);
         assert!(Passphrase::from_pipe(fd).is_some(), "the most");
     }
 

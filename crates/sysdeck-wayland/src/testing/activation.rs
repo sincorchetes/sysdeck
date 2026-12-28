@@ -187,6 +187,7 @@ pub fn start(answer: Answer) -> (UnixStream, Receiver<Told>) {
     let (client, server) = UnixStream::pair().unwrap();
     let mut display = Display::<Compositor>::new().unwrap();
     let mut handle = display.handle();
+    handle.set_default_max_buffer_size(crate::testing::ROOM);
     handle.create_global::<Compositor, WlSeat, _>(1, ());
     handle.create_global::<Compositor, WlCompositor, _>(1, ());
     handle.create_global::<Compositor, Manager, _>(1, ());

@@ -135,6 +135,7 @@ pub fn start_at(screens: Vec<Spec>, compositor: u32) -> (UnixStream, Control, Re
     let (client, server) = UnixStream::pair().unwrap();
     let mut display = Display::<Compositor>::new().unwrap();
     let handle = display.handle();
+    handle.set_default_max_buffer_size(crate::testing::ROOM);
     handle.create_global::<Compositor, WlCompositor, _>(compositor, ());
     handle.create_global::<Compositor, ZwlrLayerShellV1, _>(4, ());
     handle.create_global::<Compositor, wayland_server::protocol::wl_shm::WlShm, _>(1, ());
