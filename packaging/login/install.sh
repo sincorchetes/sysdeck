@@ -71,6 +71,8 @@ label_selinux() {
   semodule -r sysdeck_login_files 2>/dev/null || true
   semodule -i "$build/sysdeck_login.pp" || { rm -rf "$build"; die "the SELinux module did not load"; }
   rm -rf "$build"
+  # The login screen runs in the domain of the module (see the file for why it is a drop-in).
+  install -Dm0644 "$here/selinux/greeter-context.conf" "$units/sysdeck-greeter.service.d/10-selinux.conf"
   restorecon -RF "$libexec" "$units/sysdeck-greeter.service"
 }
 
@@ -161,7 +163,8 @@ do_uninstall() {
     apparmor_parser -R "$apparmor_profile" 2>/dev/null || true
     rm -f "$apparmor_profile"
   fi
-  rm -f "$units/sysdeck-entryd.service" "$units/sysdeck-greeter.service"
+  rm -f "$units/sysdeck-entryd.service" "$units/sysdeck-greeter.service" "$units/sysdeck-greeter.service.d/10-selinux.conf"
+  rmdir "$units/sysdeck-greeter.service.d" 2>/dev/null || true
   remove_old_dropin
   rm -f /etc/pam.d/sysdeck-entry /etc/pam.d/sysdeck-greeter /etc/sysusers.d/sysdeck-login.conf
   rm -rf "$libexec" "$state" /var/lib/sysdeck-greeter /run/sysdeck

@@ -4,3 +4,6 @@
 /usr/lib/sysdeck-login/sysdeck-entry-worker	--	gen_context(system_u:object_r:sysdeck_entry_worker_exec_t,s0)
 /run/sysdeck(/.*)?	gen_context(system_u:object_r:sysdeck_entry_run_t,s0)
 /usr/lib/systemd/system/sysdeck-greeter\.service	--	gen_context(system_u:object_r:sysdeck_greeter_unit_t,s0)
+/usr/libexec/sysdeck-login/greeter-compositor	--	gen_context(system_u:object_r:sysdeck_greeter_exec_t,s0)
+/usr/lib/sysdeck-login/greeter-compositor	--	gen_context(system_u:object_r:sysdeck_greeter_exec_t,s0)
+/var/lib/sysdeck-greeter(/.*)?	gen_context(system_u:object_r:sysdeck_greeter_state_t,s0)
