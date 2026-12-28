@@ -34,6 +34,7 @@ let
         --set-default SYSDECK_WM_SHOT ${lib.getExe cfg.shotPackage} \
         --set-default SYSDECK_WM_PORTAL ${lib.getExe cfg.portalPackage} \
         --set-default SYSDECK_WM_RECORD ${lib.getExe cfg.recordPackage} \
+        --set-default SYSDECK_WM_CONFIRM ${lib.getExe cfg.confirmPackage} \
         --set-default SYSDECK_CLIPBOARD ${lib.getExe cfg.clipboardPackage} \
         --set-default SYSDECK_WM_XWAYLAND "${xwaylandProgram}" \
         ${lib.optionalString cfg.hdr.enable "--set-default SYSDECK_WM_HDR 1 "}${lib.optionalString (cfg.inputMethod != null) "--set-default SYSDECK_WM_INPUT_METHOD ${lib.getExe cfg.inputMethod} "}--set-default XCURSOR_THEME ${lib.escapeShellArg cfg.cursor.theme} \
@@ -131,6 +132,16 @@ in
       description = ''
         The package with `xdg-desktop-portal-sysdeck`, which asks before the screen is shared.
         The compositor starts it, and `xdg-desktop-portal` uses it in a session of sysdeck.
+      '';
+    };
+
+    confirmPackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.callPackage ./confirm-package.nix { };
+      defaultText = lib.literalExpression "pkgs.callPackage ./confirm-package.nix { }";
+      description = ''
+        The package with `sysdeck-confirm`, the box in which the window manager asks before it
+        records the screen when a file asked for it (the menu of the bar): the keys record at once.
       '';
     };
 
