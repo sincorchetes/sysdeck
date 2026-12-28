@@ -68,6 +68,12 @@ exclude_re = [
     # function that is tested (`toggle_recording_in`, `record_area_in`, `follow_pick_in`, `pause_recording_in`,
     # `tell_capture_in`).
     "src/(capture|record).rs:.*replace State::(tell_capture|toggle_recording|record_area|record_window|follow_pick|pause_recording) with",
+    # The same for a request by file and the answer to its question (`follow_record_request_in`,
+    # `confirm_answered_in` are tested; `nix/tests/wm-indicators.nix` runs these).
+    "src/record/(request|confirm).rs:.*replace State::(follow_record_request|confirm_answered) with",
+    # Whether what a request names is there is tested; the `!` only chooses whether a line is
+    # written to the journal.
+    "src/record/request.rs:.*delete ! in State::has_(screen_named|window_named|window_in_focus)",
     # What takes a surface of a program (a toplevel of xdg), which only a client makes: the list
     # of windows is tried in the virtual machine, and what it decides (`renamed`, the handles,
     # the sizes) is tested.

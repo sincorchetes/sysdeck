@@ -156,3 +156,12 @@ Built 2026-12-13. A picture of a window now has what the program opened over it,
 ## What the encoder said (built 2026-12-15)
 
 When `ffmpeg` fails, the notification says why and not only that it failed. Its error output is read while it works (a pipe of its own, in a thread, or it could block on a pipe that is full) and the end of it is kept, at most 4 KiB, then the last three lines that say something, joined, with no control characters and cut at 300 characters (`said.rs`). That is added to the error: "the encoder failed: Unknown encoder 'libx264'". If it said nothing, the error is the same as before. The same words are added when the pictures could not be given to it because it was gone. Tested with real encoders made up of a script (one that says why and one that says nothing).
+
+## A recording asked for by file is confirmed (built 2026-12-28)
+
+The keys of recording are the user's, and record at once. The menu of the bar asks with a file of the folder of the session (`bar-indicators.md`), and a file of the user's can be written by any program of the user. So what the file asks is a question for the user, not an order (M2 of `security-audit.md`).
+
+- **`sysdeck-confirm`** is the box that asks, over `sysdeck-overlay` as the password window is. It is told one word of a closed list (`record-screen`, `record-window`, `record-area`) and shows no name that came from the file. It starts on "Do not record"; Enter alone and Escape are no; yes is Down and Enter.
+- **The answer is one byte on its standard output**, which the compositor gives it as a socket that only it holds: `y`, or it is a no. No file is read for it. The compositor reads it from a source of its event loop, once and without waiting.
+- **In the compositor** (`sysdeck-wm/src/record/confirm.rs`): one question at a time (a second request is dropped), none behind the lock, 30 s at most, and after a yes the request is looked at again as if it had just arrived. A box that cannot be started records nothing. Its role may take the keyboard and nothing else.
+- **`SYSDECK_WM_CONFIRM`** names the program, as `SYSDECK_WM_RECORD` names the recorder; the module of NixOS sets it (`confirmPackage`).

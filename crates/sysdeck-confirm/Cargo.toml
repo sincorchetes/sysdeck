@@ -1,0 +1,19 @@
+[package]
+name = "sysdeck-confirm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The box of sysdeck-wm that asks the user before a recording that a program asked for starts"
+
+[dependencies]
+sysdeck-cli.workspace = true
+rust-i18n.workspace = true
+sys-locale = "0.3.2"
+sysdeck-core.workspace = true
+sysdeck-overlay.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
+
+[lints]
+workspace = true
