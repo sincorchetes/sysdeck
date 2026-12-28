@@ -72,12 +72,14 @@ impl Probe {
         Self::start_waiting(trusted, names, WAIT)
     }
 
-    /// The probe that says which program a process runs, whoever it is (for the Secret Service),
-    /// and not whether it is an owner. It is a probe of its own, apart from the one of the owners,
-    /// because it reads and hashes whole files and may take a while: a slow one must not hold the
-    /// answers that the owners are waiting for.
-    pub fn start_for_programs() -> Self {
-        Self::start_waiting(ROOT, &[], PROGRAM_WAIT)
+    /// The probe that says which program a process runs, whoever it is (for the Secret Service).
+    /// It is a probe of its own, apart from the one of the owners, because it reads and hashes
+    /// whole files and may take a while: a slow one must not hold the answers that the owners are
+    /// waiting for. `asked` are the executables that this probe tells as installed by root
+    /// (`identify`): for the keyring, the one program whose answers it believes, which is none
+    /// of its owners.
+    pub fn start_for_programs(asked: &[&str]) -> Self {
+        Self::start_waiting(ROOT, asked, PROGRAM_WAIT)
     }
 
     fn start_waiting(trusted: u32, names: &[&str], wait: Duration) -> Self {
@@ -105,10 +107,10 @@ impl Probe {
     /// The same for the probe that says which program a process runs (`start_for_programs`): the
     /// socket of its unit if it is there, with the wait of a probe that hashes whole files, and
     /// the child as before if there is none.
-    pub fn start_through_for_programs(socket: Option<&Path>) -> Self {
+    pub fn start_through_for_programs(socket: Option<&Path>, asked: &[&str]) -> Self {
         match socket.filter(|path| path.exists()) {
             Some(path) => Self::or_gone(path, Self::connect_waiting(path, PROGRAM_WAIT)),
-            None => Self::start_for_programs(),
+            None => Self::start_for_programs(asked),
         }
     }
 

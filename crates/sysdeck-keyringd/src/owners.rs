@@ -18,6 +18,11 @@ pub const OWNERS: [&str; 4] = [
     "sysdeck-keyring-search",
 ];
 
+/// The executables that the probe of programs tells as installed by root, apart from telling
+/// which program any process runs: the prompter, whose answer to "may this program?" is kept. It
+/// is not an owner, and the probe of the owners does not know it.
+pub const ASKED: [&str; 1] = [crate::prompt::PROGRAM];
+
 /// The names of the sockets of the two probes of this service (`sysdeck-owners-keyringd.socket`
 /// and `sysdeck-owners-keyringd-programs.socket`).
 const OWNERS_SERVICE: &str = "keyringd";
@@ -39,7 +44,7 @@ pub fn start_probe() -> Arc<Probe> {
 pub fn start_program_probe(secret_service: bool) -> Arc<Probe> {
     Arc::new(if secret_service {
         let socket = sysdeck_owners::socket_of(PROGRAMS_SERVICE);
-        Probe::start_through_for_programs(socket.as_deref())
+        Probe::start_through_for_programs(socket.as_deref(), &ASKED)
     } else {
         Probe::gone()
     })

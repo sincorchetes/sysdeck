@@ -1,7 +1,9 @@
 { pkgs
   # Where the programs are: a folder with `sysdeck-keyringd` and `sysdeck-keyring-prompt`, shared
   # with the virtual machine. Built in the shell of the repository with
-  # `cargo build -p sysdeck-keyringd -p sysdeck-owners -p sysdeck-keyring-prompt` and copied there. The folder is
+  # `cargo build --release -p sysdeck-keyringd -p sysdeck-owners -p sysdeck-keyring-prompt` and copied there
+  # (optimized, as they are installed: the keyring reads the whole file of the window that asks while
+  # the window waits 5 s for it, and a build that is not optimized is too big for that). The folder is
   # outside the store, so the test is run with its `driver` (not `nix build` of the test):
   #   nix build --impure -o /tmp/secrets-driver --expr \
   #     '(import ./nix/tests/keyring-secrets.nix { pkgs = import <nixpkgs> { }; }).driver'

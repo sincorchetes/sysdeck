@@ -143,7 +143,7 @@ fn the_probe_of_programs_behind_a_socket_waits_as_long_as_one_that_hashes_files(
     let folder = TempDir::new("owners-socket");
     let path = folder.path().join("programs.sock");
     let _unit = a_slow_unit_at(&path, SLOW);
-    let probe = Probe::start_through_for_programs(Some(&path));
+    let probe = Probe::start_through_for_programs(Some(&path), &[]);
     assert!(probe.is_through_socket());
     assert!(program_of_myself(&probe));
     assert!(!probe.is_gone());
@@ -163,13 +163,14 @@ fn the_probe_of_owners_behind_a_socket_gives_up_on_a_slow_answer() {
 fn the_probe_of_programs_is_the_child_without_a_socket_and_gone_for_one_that_is_not() {
     let folder = TempDir::new("owners-socket");
     // There is no `sysdeck-owners-probe` next to the test: the child cannot start, and that is said.
-    assert!(!Probe::start_through_for_programs(None).is_through_socket());
+    assert!(!Probe::start_through_for_programs(None, &[]).is_through_socket());
     assert!(
-        !Probe::start_through_for_programs(Some(&folder.path().join("none"))).is_through_socket()
+        !Probe::start_through_for_programs(Some(&folder.path().join("none")), &[])
+            .is_through_socket()
     );
     let not_a_socket = folder.path().join("file");
     std::fs::write(&not_a_socket, b"").unwrap();
-    assert!(Probe::start_through_for_programs(Some(&not_a_socket)).is_gone());
+    assert!(Probe::start_through_for_programs(Some(&not_a_socket), &[]).is_gone());
 }
 
 #[test]

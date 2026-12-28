@@ -6,11 +6,13 @@ Description=sysdeck: tells which program a caller of the Secret Service runs (on
 # so that the keyring can live in a namespace of its own (sysdeck-keyringd.service) while this reads
 # /proc/<pid>/exe of the other programs of the user, which a namespace cannot. It works for
 # sysdeck-keyringd alone (--client): it checks that the program at the other end of the socket is
-# that one, kept by root, before it answers anything. It has no names: it tells which program a
-# process runs (its file and what it holds) for the Secret Service, and refuses every question about
-# owners (sysdeck-keyringd/src/owners.rs; a test says it is so). A probe of its own because it hashes
-# whole files and may take a while: the service waits 12 s for it, and 2 s for the other one.
-ExecStart=@BINDIR@/sysdeck-owners-probe --client sysdeck-keyringd 0
+# that one, kept by root, before it answers anything. It tells which program a process runs (its
+# file and what it holds) for the Secret Service. Its one name is not an owner of the keyring: it is
+# the window that asks the user, and what this says of it is whether a process runs the one that
+# root installed, which the keyring cannot see from its namespace, where root is nobody
+# (sysdeck-keyringd/src/owners.rs; a test says the name is the same). A probe of its own because it
+# hashes whole files and may take a while: the service waits 12 s for it, and 2 s for the other one.
+ExecStart=@BINDIR@/sysdeck-owners-probe --client sysdeck-keyringd 0 sysdeck-keyring-prompt
 StandardInput=socket
 StandardOutput=null
 StandardError=journal
