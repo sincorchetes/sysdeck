@@ -103,9 +103,12 @@ red=0
 while [ "$round" -lt "$rounds" ] && [ "$(found)" -lt "$ENOUGH" ]; do
     round=$((round + 1))
     if ! cargo nextest run -p sysdeck-keyringd -p sysdeck-clipboard-search \
-        --profile lab -j "$at_once" > "$seen/round.log" 2>&1; then
+        --profile lab -j "$at_once" --failure-output final > "$seen/round.log" 2>&1; then
         red=$((red + 1))
         echo "round $round: not green"
+        echo "::group::what the test wrote last, round $round"
+        tail -n 260 "$seen/round.log" | cut -c1-700
+        echo "::endgroup::"
         grep -E '^ +(FAIL|TIMEOUT|SIGKILL|SIGABRT|ABORT|LEAK)' "$seen/round.log" | sort -u | head -n 12
         grep -E 'panicked at' -A 3 "$seen/round.log" | head -n 24
     fi

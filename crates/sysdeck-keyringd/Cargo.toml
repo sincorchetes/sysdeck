@@ -22,6 +22,8 @@ zeroize = "1"
 [dev-dependencies]
 rustix = { workspace = true, features = ["fs", "pipe"] }
 sysdeck-testutil.workspace = true
+# A LABORATORY, NOT TO BE MERGED: already in the tree, through zbus.
+tracing = "0.1.44"
 
 [lints]
 workspace = true

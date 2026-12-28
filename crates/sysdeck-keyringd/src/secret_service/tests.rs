@@ -27,6 +27,7 @@ mod flow;
 mod gate;
 mod limits;
 mod order;
+mod trace;
 mod unlock;
 mod unsaved;
 
@@ -138,13 +139,19 @@ pub(super) async fn rig(label: &str, open: bool, answers: Vec<Option<Verdict>>) 
         asked: Mutex::default(),
     });
     let programs = Arc::new(Programs::default());
+    trace::begin();
+    trace::step("the bus starts");
     let bus = PrivateBus::start();
+    trace::step("the server connects");
     let server = bus.connect().await;
+    trace::step("the service is served");
     let claimed = serve_with_context(&server, shared.clone(), user.clone(), programs.clone()).await;
     let (claim, ctx) = claimed.unwrap();
     assert_eq!(claim, Claim::Served);
+    trace::step("the client connects");
     let client = bus.connect().await;
     programs.set(&client, "/usr/bin/secret-tool", "aa");
+    trace::step("the rig is ready");
     Rig {
         ctx,
         bus,

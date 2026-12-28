@@ -7230,6 +7230,7 @@ dependencies = [
  "sysdeck-testutil",
  "sysdeck-vault",
  "tokio",
+ "tracing",
  "zbus",
  "zeroize",
 ]
