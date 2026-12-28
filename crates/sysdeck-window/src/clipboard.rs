@@ -71,6 +71,12 @@ impl Clipboard {
         Self(found.ok())
     }
 
+    /// The clipboard of the session if the window `has` one, and otherwise none, which is not
+    /// even looked for: nothing is copied and nothing is pasted.
+    pub fn of(has: bool) -> Self {
+        if has { Self::new() } else { Self(None) }
+    }
+
     pub fn copy(&mut self, text: String) {
         if let Some(clipboard) = &mut self.0
             && let Err(reason) = clipboard.set_text(text)
@@ -109,6 +115,13 @@ mod tests {
 
     fn asked(output: &[u8]) -> Option<String> {
         parsed(output).callbacks_mut().take_copy()
+    }
+
+    #[test]
+    fn a_window_with_no_clipboard_copies_and_pastes_nothing() {
+        let mut none = Clipboard::of(false);
+        none.copy("secret".to_owned());
+        assert_eq!(none.text(), None);
     }
 
     #[test]

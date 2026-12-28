@@ -84,6 +84,17 @@ pkgs.testers.runNixOSTest {
     # does not fail on them, a program may try a call and go without) so that they can be read.
     print(machine.succeed("journalctl -u sysdeck-greeter.service -b | grep -iE 'not permitted|EPERM' || echo 'no call was refused'"))
 
+    # The login screen offers no X server: its compositor was built with none, so nothing listens
+    # where X programs connect (the socket with no file is one that every user of the machine
+    # can reach), and the window looks for no clipboard.
+    def no_x_server():
+        machine.fail("grep -a X11-unix /proc/net/unix")
+        machine.fail("pgrep -x Xwayland")
+        machine.fail("journalctl -b --no-pager | grep -i 'Starting Xwayland'")
+        machine.fail("journalctl -b --no-pager | grep 'there is no clipboard'")
+
+    no_x_server()
+
     def lines(words):
         return int(machine.succeed(f"journalctl -b --no-pager | grep -c '{words}' || true"))
 
@@ -187,5 +198,6 @@ pkgs.testers.runNixOSTest {
     machine.wait_until_succeeds(f"test $(journalctl -b --no-pager | grep -c '{CLOSED}') -gt {closed}", timeout=30)
     machine.wait_until_fails(f"loginctl list-sessions --no-legend | grep -w alice | grep -qw {session}", timeout=30)
     machine.wait_until_fails("pgrep -x sysdeck-entry-w", timeout=30)
+    no_x_server()
   '';
 }

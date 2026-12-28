@@ -131,6 +131,16 @@ pkgs.testers.runNixOSTest {
     assert code != 0 and "is not a program of sysdeck" in out, (code, out)
     assert "true" in alice(f"{STRANGER} Status"), "Status is open"
 
+    # A name of an owner over another program is not an owner (H5 of the security audit). In a
+    # user and mount namespace of its own, alice puts `busctl`, which is root's and which nobody
+    # else can write, over the path of an installed owner, and runs it from there: its name, whose
+    # the file is and its folder are all as an owner's. The probe is outside that namespace, and
+    # the file at that path as the probe sees it is not the one that runs.
+    machine.succeed("install -m755 $(readlink -f /run/current-system/sw/bin/true) /opt/owner/sysdeck-window")
+    BUSCTL = machine.succeed("readlink -f $(command -v busctl)").strip()
+    code, out = alice_status(f"unshare -Urm sh -c 'mount --bind {BUSCTL} /opt/owner/sysdeck-window && exec /opt/owner/sysdeck-window {CALL} List'")
+    assert code != 0 and "is not a program of sysdeck" in out, (code, out)
+
     # Turned on, as the user does it: the drop-in of `packaging/user/`.
     dropin = "/home/alice/.config/systemd/user/sysdeck-keyringd.service.d"
     machine.succeed(f"mkdir -p {dropin} && chown -R alice:users /home/alice/.config")

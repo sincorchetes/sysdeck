@@ -29,4 +29,7 @@ fi
 
 # `-m last` shows the greeter on one output, the last one connected. The default of cage, `-m extend`,
 # makes one window across all the outputs, so with two screens each showed a part of the login.
-exec /usr/bin/cage -s -m last -- @LIBEXEC@/sysdeck-window --greeter
+#
+# A cage that was built with Xwayland always offers an X server and names it in DISPLAY, and starts
+# it when the first program connects. The login screen needs none, so it is not told where it is.
+exec /usr/bin/cage -s -m last -- env -u DISPLAY @LIBEXEC@/sysdeck-window --greeter
