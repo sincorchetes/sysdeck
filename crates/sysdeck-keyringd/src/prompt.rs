@@ -13,7 +13,7 @@ pub use desk::Desk;
 #[cfg(test)]
 use identity::MOST_REMEMBERED;
 use identity::owner_of_the_prompter;
-pub use identity::{Identity, Installed, Remembered};
+pub use identity::{Identity, Installed, PROGRAM, Remembered};
 
 use crate::{
     pipe,

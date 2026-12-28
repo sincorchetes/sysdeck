@@ -71,17 +71,22 @@ fn the_unit_of_the_owners_works_for_this_service_and_names_its_owners() {
 }
 
 #[test]
-fn the_unit_of_the_programs_has_no_owners_to_tell() {
+fn the_unit_of_the_programs_tells_the_prompter_and_no_owner() {
     let words = exec_start(PROGRAMS_UNIT);
     assert_eq!(
-        words,
-        [
-            "@BINDIR@/sysdeck-owners-probe",
-            "--client",
-            "sysdeck-keyringd",
-            "0"
-        ]
+        words.get(..4),
+        Some(
+            &[
+                "@BINDIR@/sysdeck-owners-probe",
+                "--client",
+                "sysdeck-keyringd",
+                "0"
+            ][..]
+        )
     );
+    assert_eq!(words.get(4..), Some(&ASKED[..]));
+    assert_eq!(ASKED, ["sysdeck-keyring-prompt"]);
+    assert!(ASKED.iter().all(|asked| !OWNERS.contains(asked)));
 }
 
 #[test]

@@ -10,13 +10,13 @@
 
 use std::{
     collections::HashSet,
-    os::fd::AsFd,
+    os::fd::{AsFd, BorrowedFd},
     sync::{Arc, Mutex, PoisonError},
 };
 
 use futures_util::future::BoxFuture;
 use sysdeck_core::keyring::prompt::NAME;
-use sysdeck_owners::{Probe, ROOT, is_installed, process_of};
+use sysdeck_owners::{Probe, process_of, reason, runs_the_file_at_its_path};
 use zbus::{
     Connection,
     fdo::DBusProxy,
@@ -33,37 +33,49 @@ pub trait Identity: Send + Sync {
     fn is_the_prompter(&self, owner: &str) -> BoxFuture<'_, bool>;
 }
 
-/// The daemon of the session bus says which process the connection is, the probe says which file
-/// it runs and what the file holds, and that file must be of the trusted user and hold the same
-/// (`sysdeck_owners::is_installed`). A probe that is gone, a process that is gone and a file that
-/// cannot be read are all a no.
+/// The daemon of the session bus says which process the connection is, and then two things must
+/// hold. The probe says that the process runs the prompter that root installed: the file that
+/// runs is named so, is root's and can be written by nobody else, in a folder that is the same
+/// (`Probe::identify`, the rule of the owners of a service, with the names this probe was started
+/// with: `owners::ASKED`). And the file at the path that the probe gives holds what the process
+/// runs (`sysdeck_owners::runs_the_file_at_its_path`), so that a process that runs something else
+/// under that path, in a mount of its own, is not it. A probe that is gone, a process that is
+/// gone and a file that cannot be read are all a no.
+///
+/// It is the probe that looks at whose the file is, and not this service: the unit of the
+/// service gives it a user namespace in which the user is the only id, so root is nobody here
+/// and no file is seen to be root's. The probe is a unit of the user manager, outside it.
 pub struct Installed {
     connection: Connection,
     probe: Arc<Probe>,
     program: &'static str,
-    trusted: u32,
 }
 
 impl Installed {
-    /// The prompter that root installed.
+    /// The prompter as `probe` tells it.
     pub fn new(connection: Connection, probe: Arc<Probe>) -> Self {
-        Self::of(connection, probe, PROGRAM, ROOT)
+        Self::named(connection, probe, PROGRAM)
     }
 
-    /// The same rule for a file named `program` that `trusted` installed.
-    pub fn of(
-        connection: Connection,
-        probe: Arc<Probe>,
-        program: &'static str,
-        trusted: u32,
-    ) -> Self {
+    /// The same rule for a file named `program`.
+    pub fn named(connection: Connection, probe: Arc<Probe>, program: &'static str) -> Self {
         Self {
             connection,
             probe,
             program,
-            trusted,
         }
     }
+}
+
+/// What the probe says of the process `pid`, or why it is not the installed `program`.
+fn told_by(probe: &Probe, pid: u32, pidfd: BorrowedFd<'_>, program: &str) -> Result<(), String> {
+    probe
+        .identify(pid, pidfd)
+        .map_err(|denied| reason(&denied))?;
+    let running = probe
+        .program(pid, pidfd)
+        .map_err(|why| format!("{why:?}"))?;
+    runs_the_file_at_its_path(&running, program).map_err(|why| format!("{why:?}"))
 }
 
 impl Identity for Installed {
@@ -73,18 +85,12 @@ impl Identity for Installed {
             let Ok((pid, pidfd)) = process_of(&self.connection, &owner).await else {
                 return false;
             };
-            let (probe, program, trusted) = (self.probe.clone(), self.program, self.trusted);
+            let (probe, program) = (self.probe.clone(), self.program);
             // Reading and hashing files is not for the thread that answers the bus, and not
             // `spawn_blocking`: the call can be polled by the executor of zbus.
             let (done, result) = tokio::sync::oneshot::channel();
             std::thread::spawn(move || {
-                let told = probe
-                    .program(pid, pidfd.as_fd())
-                    .map_err(|why| format!("{why:?}"))
-                    .and_then(|running| {
-                        is_installed(&running, program, trusted).map_err(|why| format!("{why:?}"))
-                    });
-                let _ = done.send(told);
+                let _ = done.send(told_by(&probe, pid, pidfd.as_fd(), program));
             });
             match result.await {
                 Ok(Ok(())) => true,
