@@ -135,7 +135,10 @@ fn routes_for<A: Family>(settings: &IpSettings<A>) -> impl Iterator<Item = Value
     // `default` alone does not say which family it is for.
     let default = default.map(|mut r| {
         let all = if A::BITS == 32 { "0.0.0.0/0" } else { "::/0" };
-        r["to"] = Value::String(all.into());
+        // A route is a mapping; one that is not is left as it is.
+        if let Some(route) = r.as_object_mut() {
+            route.insert("to".into(), Value::String(all.into()));
+        }
         r
     });
     let others = settings

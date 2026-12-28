@@ -165,7 +165,7 @@ fn open_unchanged(path: &Path, expected: &str) -> io::Result<fs::File> {
     let mut now = Vec::new();
     // One byte more than expected is enough to tell that it grew.
     (&mut file)
-        .take(expected.len() as u64 + 1)
+        .take((expected.len() as u64).saturating_add(1))
         .read_to_end(&mut now)?;
     if now == expected.as_bytes() {
         Ok(file)
