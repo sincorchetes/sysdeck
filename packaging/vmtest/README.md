@@ -41,7 +41,7 @@ it. One run at a time: two machines at once want more memory than most desks hav
 | `services` | both | Every service of the system bus starts, confined, with nothing refused; no grant is on after the install; a strict unit cannot write in `/run` |
 | `zfs` | both | With a real ZFS: every kind of request of `sysdeck-zfsd` and of the two ZFS classes of the backups; on Debian, what their profiles must refuse |
 | `selinuxd` | AlmaLinux | `sysdeck-selinuxd` does nothing until it is given its files, and then switches the mode and a boolean with no capability |
-| `backups-mount` | Debian | The profile of the LVM class of the backups lets it mount what it asks, read only, and nothing else |
+| `backups-mount` | Debian | The profiles of the LVM and Btrfs classes of the backups let each mount what it asks, and nothing else |
 
 A check is a `bash` script of `checks/` that sources `lib.sh`, says `PASS:` or `FAIL:` for each
 thing and ends with `summary`. To look inside a machine there is no shell to attach to: write a

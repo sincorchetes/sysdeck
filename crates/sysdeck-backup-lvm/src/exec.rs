@@ -6,14 +6,12 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use sysdeck_backup_proc::ToolDirs;
+use sysdeck_backup_proc::{MOUNT_CALL, ToolDirs};
 use sysdeck_backup_snap::RunnerError;
 
 /// More than this on the standard output is not a listing of ours.
 pub const MAX_OUTPUT: u64 = 1 << 20;
 const POLL: Duration = Duration::from_millis(10);
-/// What has `mount` of util-linux ask with mount(2) and not with the newer calls.
-const MOUNT_CALL: (&str, &str) = ("LIBMOUNT_FORCE_MOUNT2", "always");
 const BUSY_TRIES: u32 = 20;
 const BUSY_WAIT: Duration = Duration::from_millis(25);
 
