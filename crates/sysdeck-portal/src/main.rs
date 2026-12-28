@@ -24,7 +24,6 @@ use std::sync::Arc;
 use futures_lite::future::block_on;
 use sysdeck_core::locale::resolve_locale;
 use wayland_client::Connection as Wayland;
-use zbus::Connection;
 
 use asking::Asking;
 use beat::Beat;
@@ -87,7 +86,7 @@ fn asking() -> Result<Asking, Box<dyn Error>> {
 }
 
 async fn run() -> zbus::Result<()> {
-    let connection = Connection::session().await?;
+    let connection = sysdeck_serving::session().await?;
     service::serve(&connection, sharer()).await?;
     // The connection answers on its own; this only keeps the program alive.
     std::future::pending::<()>().await;

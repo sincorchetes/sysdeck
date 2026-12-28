@@ -6,6 +6,7 @@ license.workspace = true
 description = "The bar of sysdeck-wm: workspaces, what is playing, clock and battery"
 
 [dependencies]
+sysdeck-serving.workspace = true
 sysdeck-cli.workspace = true
 sysdeck-wayland.workspace = true
 # Local time: Unlicense or MIT, already in the build.

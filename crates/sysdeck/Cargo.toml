@@ -53,6 +53,7 @@ settings = ["dep:sysdeck-settings"]
 session = ["dep:sysdeck-session"]
 
 [dependencies]
+sysdeck-serving.workspace = true
 base64 = "0.22.1"
 crossterm = { workspace = true, features = ["event-stream"] }
 futures-util.workspace = true

@@ -192,7 +192,7 @@ struct Agent {
 /// polkit, or a desktop agent may already serve this session and polkit will use it.
 /// Without an agent, what needs a password just fails with polkit's own answer.
 async fn start_agent() -> Option<Agent> {
-    let connection = Connection::system().await.ok()?;
+    let connection = sysdeck_serving::system().await.ok()?;
     let locale = sysdeck_auth::polkit_locale(sys_locale::get_locale().as_deref());
     let asks = sysdeck_auth::serve(&connection, SystemHelper::default(), &locale)
         .await

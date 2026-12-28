@@ -49,7 +49,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     // The keyring is told that this is its prompter while the file it runs can still be read;
     // the memory is made private right after, before any question is taken.
     let (session, keyring) = runtime.block_on(async {
-        let session = zbus::Connection::session().await?;
+        let session = sysdeck_serving::session().await?;
         let keyring = hello::say(&session).await;
         zbus::Result::Ok((session, keyring))
     })?;

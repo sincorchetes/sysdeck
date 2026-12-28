@@ -29,7 +29,6 @@ use tokio::{
     signal::unix::{SignalKind, signal},
     sync::mpsc,
 };
-use zbus::Connection;
 
 /// The runtime starts after the service has confined itself (`sysdeck-confine`): Landlock holds back
 /// the thread that asks and the ones it makes afterwards, not those that already run.
@@ -57,7 +56,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 async fn serve(probe: Arc<Probe>, folder: PathBuf) -> Result<(), Box<dyn Error>> {
     let published = Arc::new(Mutex::new(Published::default()));
-    let session = Connection::session().await?;
+    let session = sysdeck_serving::session().await?;
     let service = Service::new(
         published.clone(),
         Arc::new(on_the_bus(session.clone(), probe)),

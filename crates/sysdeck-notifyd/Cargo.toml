@@ -6,6 +6,7 @@ license.workspace = true
 description = "Notifications and on-screen notices of sysdeck-wm"
 
 [dependencies]
+sysdeck-serving.workspace = true
 sysdeck-cli.workspace = true
 # The client side of Wayland, written for sysdeck (`docs/design/wayland-client.md`).
 sysdeck-wayland.workspace = true

@@ -113,7 +113,7 @@ pub fn action_of(button: u32) -> Option<Action> {
 /// Opens the bus of the session and sends what the items do. Without a bus there is no tray:
 /// the bar goes on without one.
 pub fn follow(tell: Sender<Event>) -> Option<Connection> {
-    let bus = match block_on(Connection::session()) {
+    let bus = match block_on(sysdeck_serving::session()) {
         Ok(bus) => bus,
         Err(error) => {
             eprintln!("sysdeck-bar: no tray: {error}");
