@@ -8,13 +8,29 @@ fn the_unit_and_the_actions_match_the_code() {
     for line in [
         format!("User={SELINUX_USER}"),
         format!("BusName={SELINUX_NAME}"),
-        "CapabilityBoundingSet=CAP_MAC_ADMIN".to_owned(),
-        "AmbientCapabilities=CAP_MAC_ADMIN".to_owned(),
+        // It holds no capability: an empty bounding set.
+        "CapabilityBoundingSet=".to_owned(),
         "ReadWritePaths=/sys/fs/selinux".to_owned(),
-        // Its capability loads profiles under AppArmor: it does not start there.
+        // It has no work where SELinux does not rule: it does not start there.
         "ConditionSecurity=selinux".to_owned(),
     ] {
         assert!(unit.lines().any(|l| l == line), "{line}");
+    }
+    let gives = unit
+        .lines()
+        .any(|l| !l.starts_with('#') && (l.contains("AmbientCapabilities") || l.contains("CAP_")));
+    assert!(!gives, "the service is given no capability");
+    for policy in [
+        include_str!("../../../packaging/apparmor/sysdeck-selinuxd"),
+        include_str!("../../../packaging/selinux/sysdeck.te"),
+    ] {
+        let allowed = policy
+            .lines()
+            .any(|l| !l.trim_start().starts_with('#') && l.contains("mac_admin"));
+        assert!(
+            !allowed,
+            "a policy still allows a capability that the unit does not give"
+        );
     }
     let (before_service, _) = unit.split_once("[Service]").unwrap();
     assert!(

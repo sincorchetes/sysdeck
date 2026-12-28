@@ -1,5 +1,5 @@
-# sysdeck-selinuxd: the mode of SELinux and its booleans, written in selinuxfs. It has only
-# CAP_MAC_ADMIN; the group of the files it writes is given by its grant (`grants/selinuxd.conf`).
+# sysdeck-selinuxd: the mode of SELinux and its booleans, written in selinuxfs. It has no
+# capability; the group of the files it writes is given by its grant (`grants/selinuxd.conf`).
 abi <abi/3.0>,
 
 include <tunables/global>
@@ -8,8 +8,6 @@ profile sysdeck-selinuxd @LIBEXEC@/sysdeck-selinuxd {
   include <abstractions/sysdeck-service>
 
   @LIBEXEC@/sysdeck-selinuxd mr,
-
-  capability mac_admin,
 
   /sys/fs/selinux/enforce rw,
   /sys/fs/selinux/booleans/ r,

@@ -1,8 +1,7 @@
 [Unit]
 Description=sysdeck service that switches SELinux between enforcing and permissive
-# Only on a machine that SELinux rules. Anywhere else there is nothing for it to switch, and its
-# capability means something else: under AppArmor, CAP_MAC_ADMIN is what loads and replaces
-# profiles. A process with it is not started where it has no work.
+# Only on a machine that SELinux rules. Anywhere else there is nothing for it to switch, and a
+# process is not started where it has no work.
 ConditionSecurity=selinux
 
 [Service]
@@ -17,11 +16,12 @@ ExecStart=@LIBEXECDIR@/sysdeck-selinuxd
 Restart=on-failure
 User=sysdeck-selinux
 
-# CAP_MAC_ADMIN is the only capability, and this is the only service that has it: it lets the
-# service write the mode of SELinux. It needs no network. It writes one file, which is in /sys, so
-# the kernel tunables (read-only for most services) are left writable for it, and only for that path.
-CapabilityBoundingSet=CAP_MAC_ADMIN
-AmbientCapabilities=CAP_MAC_ADMIN
+# No capability at all. What lets it write the mode and the booleans is the permission of SELinux
+# that its domain has and the group of those files, which root gives it; it was given CAP_MAC_ADMIN
+# before, and measured on AlmaLinux 10 it does the same work with none (M21 of
+# `docs/design/security-audit.md`). It needs no network. What it writes is in /sys, so the kernel
+# tunables (read-only for most services) are left writable for it, and only for that path.
+CapabilityBoundingSet=
 ReadWritePaths=/sys/fs/selinux
 RestrictAddressFamilies=AF_UNIX
 PrivateNetwork=true
