@@ -60,6 +60,12 @@ fn the_environment_is_clean_and_the_path_is_the_one_that_was_given() {
         String::from_utf8(seen).unwrap(),
         format!("[C][][{}][]\n", dir.path().display())
     );
+    let call = script(&dir, "call", "echo \"[$LIBMOUNT_FORCE_MOUNT2]\"");
+    assert_eq!(
+        go(&call, &[], &dir),
+        said("[always]\n"),
+        "mount is told to ask in the way that a profile of AppArmor sees"
+    );
 }
 
 #[test]

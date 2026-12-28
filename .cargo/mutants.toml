@@ -279,4 +279,6 @@ exclude_re = [
     "sysdeck-core/src/secrets/agent.rs:.*replace Agent::forget with \\(\\)",
     # The wait of the dialog: `<` and `<=` differ only if the clock reads the very instant of the limit.
     "sysdeck-core/src/secrets/dialog.rs:.*replace < with <= in run",
+    # The same for the deadline of a command of the backups.
+    "sysdeck-backup-proc/src/lib.rs:.*replace < with <= in bounded",
 ]

@@ -22,11 +22,16 @@ profile sysdeck-backup-run-btrfs @LIBEXEC@/sysdeck-backup-run-btrfs flags=(attac
   /etc/sysdeck/backup-volumes r,
 
   # The top level of each filesystem and its snapshots are mounted here, one folder for each run. The
-  # snapshots of the volume are made in a folder of ours inside the top level.
+  # snapshots of the volume are made in a folder of ours inside the top level, so the top level can be
+  # written; a snapshot is read only. These are the two mounts that the class asks for, and the only
+  # ones allowed: Btrfs, in this folder, and nothing in either that runs, is a device or raises a
+  # user. They match because the class has `mount` ask with mount(2) (`LIBMOUNT_FORCE_MOUNT2=always`);
+  # with the calls that `mount` uses otherwise AppArmor sees a move and no option.
   /run/sysdeck-backup-mnt/ r,
   /run/sysdeck-backup-mnt/*/ rw,
   /run/sysdeck-backup-mnt/*/** rw,
-  mount -> /run/sysdeck-backup-mnt/*/,
+  mount fstype=btrfs options=(rw, nosuid, nodev, noexec) -> /run/sysdeck-backup-mnt/*/,
+  mount fstype=btrfs options=(ro, nosuid, nodev, noexec) -> /run/sysdeck-backup-mnt/*/,
   umount /run/sysdeck-backup-mnt/*/,
   /run/mount/utab r,
   @{PROC}/@{pid}/{mountinfo,mounts} r,

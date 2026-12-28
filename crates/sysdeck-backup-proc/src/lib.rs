@@ -61,6 +61,11 @@ pub enum Error {
     TooMuch,
 }
 
+/// What has `mount` of util-linux ask with mount(2) and not with the newer calls. With those, a
+/// profile of AppArmor sees a move and no option, and cannot tell a mount that is read only from one
+/// that is not (L1 of `docs/design/security-audit.md`). It means nothing to the other commands.
+pub const MOUNT_CALL: (&str, &str) = ("LIBMOUNT_FORCE_MOUNT2", "always");
+
 /// Runs `program` with `args`. `path` is the only thing in its `PATH`. A command that prints more than
 /// `most_output` bytes is `TooMuch` (exactly that many are fine).
 pub fn run(
@@ -75,7 +80,8 @@ pub fn run(
         .args(args)
         .env_clear()
         .env("LC_ALL", "C")
-        .env("PATH", path);
+        .env("PATH", path)
+        .env(MOUNT_CALL.0, MOUNT_CALL.1);
     let said = bounded(&mut command, None, deadline, most_output, false)?;
     Ok(Output {
         success: said.success,
