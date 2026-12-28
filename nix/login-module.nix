@@ -9,12 +9,22 @@ let
   libexec = "${cfg.package}/libexec/sysdeck-login";
   keyboard = config.services.xserver.xkb;
 
+  # cage with no Xwayland. Built with it, cage listens for X programs on a socket that any user of
+  # the machine can connect to (an abstract one), and starts an X server as the user of the login
+  # screen for the first that does. The package takes its wlroots under a name that has the
+  # version in it.
+  wlrootsOfCage = lib.findFirst (lib.hasPrefix "wlroots") null
+    (lib.attrNames (lib.functionArgs pkgs.cage.override));
+  cage = assert wlrootsOfCage != null; pkgs.cage.override {
+    ${wlrootsOfCage} = pkgs.${wlrootsOfCage}.override { enableXWayland = false; };
+  };
+
   greeterCompositor = pkgs.writeTextFile {
     name = "sysdeck-greeter-compositor";
     executable = true;
     text = builtins.replaceStrings
       [ "/usr/bin/cage" "@LIBEXEC@" ]
-      [ "${pkgs.cage}/bin/cage" libexec ]
+      [ "${cage}/bin/cage" libexec ]
       (builtins.readFile ../packaging/login/greeter-compositor);
   };
 

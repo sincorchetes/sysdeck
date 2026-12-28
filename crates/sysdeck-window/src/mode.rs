@@ -60,6 +60,13 @@ impl Mode {
         }
     }
 
+    /// Whether the window has the clipboard of the session. The login screen has none: nothing
+    /// that is typed there is for another program, and looking for one is what made its
+    /// compositor start an X server (`docs/design/login.md`).
+    pub fn has_clipboard(self) -> bool {
+        self != Self::Greeter
+    }
+
     pub fn app_id(self) -> &'static str {
         match self {
             Self::Dashboard => "sysdeck",
@@ -75,6 +82,14 @@ impl Mode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_login_screen_alone_has_no_clipboard() {
+        assert!(!Mode::Greeter.has_clipboard());
+        for mode in [Mode::Dashboard, Mode::Terminal, Mode::Apps, Mode::Power] {
+            assert!(mode.has_clipboard(), "{mode:?}");
+        }
+    }
 
     #[test]
     fn each_panel_runs_sysdeck_and_opens_in_the_big_window() {
