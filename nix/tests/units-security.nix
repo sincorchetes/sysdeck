@@ -25,7 +25,7 @@ let
     "sysdeck-backup-run-capture@" = 8;
     "sysdeck-backup-run-mount@" = 43;
     "sysdeck-backup-run-restore@" = 10;
-    "sysdeck-backup-run-snapshot@" = 42;
+    "sysdeck-backup-run-snapshot@" = 26;
     "sysdeck-backup-run-zfs-mount@" = 44;
     "sysdeck-backup-run-zfs-snapshot@" = 21;
     "sysdeck-backup-scheduled" = 6;

@@ -336,6 +336,96 @@ pkgs.testers.runNixOSTest {
         finding("instance-with-a-slash-unescaped", brief(status, out))
     attempt("7. the instance name of a template unit", instance_name)
 
+    # --- 8. the file-system sandbox of the class that makes snapshots (M10 of the security audit) ---------
+    def file_system():
+        scrub()
+        _, config = sh("lvmconfig --typeconfig full backup/backup backup/archive backup/backup_dir backup/archive_dir global/locking_dir global/run_dir")
+        finding("fs-lvm-config", config.replace("\n", " ") + " || " + sh("systemctl --version | head -n 1")[1])
+        _, folders = sh("ls -ld /etc/lvm /etc/lvm/* /run/lock/lvm /run/lvm /run/lvm/* | tr -s ' ' | cut -d' ' -f1,3,4,9-")
+        finding("fs-lvm-folders-before", folders.replace("\n", ", "))
+
+        def metadata():
+            _, said = sh("ls /etc/lvm/archive | wc -l; grep -m1 seqno /etc/lvm/backup/vg0 | tr -d ' \\t'; vgs --noheadings -o vg_seqno vg0 | tr -d ' '")
+            return "archives, the backup, the group: " + said.replace("\n", ", ")
+
+        def wide(status, out):
+            return f"exit {status}: " + out.replace("\n", " | ")[-420:]
+
+        base = ["CapabilityBoundingSet=CAP_SYS_ADMIN", "NoNewPrivileges=true"]
+        commands = [
+            ("read", "lvs --noheadings -o lv_name vg0 && vgs --noheadings -o vg_free vg0 && blkid -o value -s TYPE /dev/mapper/vg0-xfs"),
+            ("classic", SNAP.replace("sandbox-s", "sandbox-f") + " && lvremove -f vg0/sandbox-f"),
+            ("thin", "lvcreate -s -pr -n sandbox-t --addtag sysdeck_backup vg0/tx && lvchange -ay -K vg0/sandbox-t && lvremove -f vg0/sandbox-t"),
+        ]
+        LOCKS, RUN, ARCHIVE, BACKUP = "/run/lock/lvm", "/run/lvm", "/etc/lvm/archive", "/etc/lvm/backup"
+
+        def strict(*paths):
+            return ["ProtectSystem=strict"] + (["ReadWritePaths=" + " ".join(paths)] if paths else [])
+
+        # What `ProtectKernelTunables=` would close, named by hand: the option itself opens `/run` (found here).
+        KERNEL = "ReadOnlyPaths=/dev /sys /proc/sys -/proc/sysrq-trigger"
+        whole = strict(LOCKS, ARCHIVE, BACKUP) + [
+            KERNEL, "ProtectHome=true", "PrivateTmp=true", "ProtectKernelModules=true",
+            "ProtectKernelLogs=true", "RestrictNamespaces=true",
+            "UMask=0077", "RestrictAddressFamilies=AF_UNIX", "IPAddressDeny=any",
+            "SystemCallFilter=@system-service", "SystemCallErrorNumber=EPERM", "DevicePolicy=closed",
+            "DeviceAllow=/dev/mapper/control rw", "DeviceAllow=block-device-mapper rw", "DeviceAllow=block-virtblk rw",
+            "LockPersonality=true", "MemoryDenyWriteExecute=true", "RestrictRealtime=true", "RestrictSUIDSGID=true",
+            "SystemCallArchitectures=native", "ProtectClock=true", "ProtectHostname=true", "LimitCORE=0",
+        ]
+        sets = [
+            ("no sandbox", []),
+            ("strict, nothing writable", strict()),
+            ("strict + locks", strict(LOCKS)),
+            ("strict + archive + backup", strict(ARCHIVE, BACKUP)),
+            ("strict + locks + backup", strict(LOCKS, BACKUP)),
+            ("strict + locks + archive", strict(LOCKS, ARCHIVE)),
+            ("strict + locks + archive + backup", strict(LOCKS, ARCHIVE, BACKUP)),
+            ("strict + locks + archive + backup + run", strict(LOCKS, ARCHIVE, BACKUP, RUN)),
+            ("ProtectHome", ["ProtectHome=true"]),
+            ("PrivateTmp", ["PrivateTmp=true"]),
+            ("ProtectKernelTunables", ["ProtectKernelTunables=true"]),
+            ("ProtectKernelModules", ["ProtectKernelModules=true"]),
+            ("ProtectKernelLogs", ["ProtectKernelLogs=true"]),
+            ("ProtectControlGroups", ["ProtectControlGroups=true"]),
+            ("ProtectProc=invisible", ["ProtectProc=invisible"]),
+            ("RestrictNamespaces", ["RestrictNamespaces=true"]),
+            (KERNEL, [KERNEL]),
+            ("the whole unit", whole),
+        ]
+        for label, props in sets:
+            for name, script in commands:
+                status, out = unit(base + props, script)
+                finding(f"fs-{name} [{label}]", wide(status, out) + " || " + metadata())
+                scrub()
+
+        # The folders of the metadata on a machine where LVM never wrote one: an entry with `-` is skipped.
+        sh("mv /etc/lvm/archive /etc/lvm/archive.away; mv /etc/lvm/backup /etc/lvm/backup.away")
+        status, out = unit(base + strict(LOCKS, "-" + ARCHIVE, "-" + BACKUP), commands[1][1])
+        finding("fs-classic [strict, the folders of the metadata are not there]", wide(status, out) + " || " + sh("ls -d /etc/lvm/archive /etc/lvm/backup")[1].replace("\n", ", "))
+        sh("rmdir /etc/lvm/archive /etc/lvm/backup; mv /etc/lvm/archive.away /etc/lvm/archive; mv /etc/lvm/backup.away /etc/lvm/backup")
+        scrub()
+
+        # What the whole unit may write: each place by itself, as the root of the class.
+        # A file of the kernel is written with what it already says, so nothing changes if it can be.
+        places = ["/etc", "/etc/lvm", ARCHIVE, BACKUP, LOCKS, RUN, "/run", "/root", "/home", "/var/lib", "/usr", "/boot", "/tmp", "/var/tmp", "/dev", "/dev/shm"]
+        kernel = ["/proc/sys/vm/swappiness", "/sys/kernel/mm/ksm/run"]
+        probe = ("for d in " + " ".join(places) + "; do if touch $d/sandbox-probe 2>/dev/null; then echo \"$d yes\"; else echo \"$d no\"; fi; done; "
+                 "for f in " + " ".join(kernel) + "; do if { cat $f > $f; } 2>/dev/null; then echo \"$f yes\"; else echo \"$f no\"; fi; done")
+        narrow = strict(LOCKS, ARCHIVE, BACKUP) + ["ProtectHome=true", "PrivateTmp=true"]
+        singles = [(" + ".join(p), narrow + p) for p in [
+            ["ProtectKernelTunables=true"], ["ProtectKernelModules=true"], ["ProtectKernelLogs=true"],
+            ["ProtectControlGroups=true"], ["ProtectProc=invisible"], ["RestrictNamespaces=true"], ["MountAPIVFS=true"],
+            ["ProtectKernelTunables=true", "ReadOnlyPaths=/run /dev"], [KERNEL],
+        ]]
+        for label, props in [("no sandbox", []), ("strict, home and tmp", narrow)] + singles + [("the whole unit", whole)]:
+            status, out = unit(base + props, probe)
+            finding(f"fs-writes [{label}]", out.replace("\n", ", "))
+            _, on_host = sh("for d in " + " ".join(places) + "; do test -e $d/sandbox-probe && echo $d; done")
+            finding(f"fs-writes-that-reached-the-host [{label}]", on_host.replace("\n", ", ") or "(none)")
+            sh("rm -f " + " ".join(p + "/sandbox-probe" for p in places))
+    attempt("8. the file-system sandbox of the class that makes snapshots", file_system)
+
     snaps = sh("lvs --noheadings @sysdeck_backup")[1]
     assert not snaps, f"left: {snaps}"
     assert not failures, f"failed: {failures}"
