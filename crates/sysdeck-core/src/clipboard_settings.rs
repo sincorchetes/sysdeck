@@ -54,7 +54,8 @@ fn after(now: usize, steps: &[usize]) -> usize {
         .iter()
         .copied()
         .find(|step| *step > now)
-        .unwrap_or(steps[0])
+        .or_else(|| steps.first().copied())
+        .unwrap_or(now)
 }
 
 /// `chosen` if it is in `least..=most`, else nothing.

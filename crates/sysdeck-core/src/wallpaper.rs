@@ -132,7 +132,11 @@ impl WallpaperSettings {
             (Some(Role::Bad), 2) => {
                 colors.pop();
             }
-            (Some(role), _) => colors[slot] = role.next(),
+            (Some(role), _) => {
+                if let Some(color) = colors.get_mut(slot) {
+                    *color = role.next();
+                }
+            }
             (None, 2) => colors.push(Role::Base),
             (None, _) => {}
         }
@@ -150,7 +154,8 @@ impl WallpaperSettings {
         let now = self
             .preset()
             .and_then(|p| PRESETS.iter().position(|q| q == p));
-        &PRESETS[now.map_or(0, |at| (at + 1) % PRESETS.len())]
+        let next = now.map_or(0, |at| at.saturating_add(1));
+        PRESETS.iter().cycle().nth(next).unwrap_or(&PRESETS[0])
     }
 }
 

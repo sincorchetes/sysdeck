@@ -94,3 +94,10 @@ fn the_methods_only_ipv6_has_are_known_by_name() {
 fn a_mask_of_an_ipv4_prefix_does_not_leak_into_the_upper_bits() {
     assert_eq!(cidr("10.0.0.0", 8).mask() >> 32, 0);
 }
+
+#[test]
+fn a_host_bit_anywhere_under_the_prefix_is_not_the_start_of_a_network() {
+    assert!(!cidr("10.0.1.0", 8).is_network());
+    assert!(!cidr("10.128.0.0", 8).is_network());
+    assert!(cidr("10.0.0.0", 8).is_network());
+}

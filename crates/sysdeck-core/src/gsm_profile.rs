@@ -9,6 +9,7 @@
 
 use std::collections::HashMap;
 
+use crate::variant::owned;
 use zbus::{Connection, OwnedObjectPath, Proxy, Variant};
 
 use crate::{
@@ -124,10 +125,6 @@ pub fn validate(profile: &GsmProfile) -> Result<(), Invalid> {
         return Err(Invalid::Number);
     }
     Ok(())
-}
-
-fn owned(value: Variant<'_>) -> zbus::OwnedVariant {
-    value.try_to_owned().expect("an owned value")
 }
 
 /// The profile a mobile broadband connection is in `settings`, if it is one. The secrets

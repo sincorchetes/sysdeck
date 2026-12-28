@@ -18,10 +18,11 @@ const LINTS: [&str; 5] = [
     "clippy::arithmetic_side_effects",
 ];
 
-/// The services of the system bus, the programs of the login manager, the binding to PAM, what
+/// The crate that the services and the TUI share, whole; the services of the system bus, the programs of the login manager, the binding to PAM, what
 /// they share, the tool that root runs to give a service its files, and the system backups:
 /// their service, their driver, their classes and the libraries those are built from.
-const HELD: [&str; 40] = [
+const HELD: [&str; 41] = [
+    "sysdeck-core",
     "sysdeck-grant",
     "sysdeck-groupd",
     "sysdeck-repod",

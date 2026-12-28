@@ -61,7 +61,7 @@ pub(super) fn parse_line(line: &str) -> Option<Line<'_>> {
     rest = rest.trim_start();
     let mut options = "";
     if rest.starts_with('[') {
-        let end = rest.find(']')? + 1;
+        let end = rest.find(']')?.saturating_add(1);
         (options, rest) = rest.split_at(end);
     }
     let mut words = rest.split_whitespace();
@@ -82,7 +82,7 @@ pub(super) fn parse_line(line: &str) -> Option<Line<'_>> {
 }
 
 fn lines_of(text: &str) -> Vec<Block> {
-    let mut start = 0;
+    let mut start = 0usize;
     let mut blocks = vec![];
     for line in text.split_inclusive('\n') {
         if let Some(parsed) = parse_line(line) {
@@ -105,7 +105,7 @@ fn lines_of(text: &str) -> Vec<Block> {
                 },
             });
         }
-        start += line.len();
+        start = start.saturating_add(line.len());
     }
     blocks
 }
@@ -150,13 +150,13 @@ fn stanza(start: usize, text: &str) -> Option<Block> {
 
 fn stanzas_of(text: &str) -> Vec<Block> {
     let mut blocks = vec![];
-    let (mut at, mut start) = (0, 0);
+    let (mut at, mut start) = (0usize, 0usize);
     for line in text.split_inclusive('\n') {
         if line.trim().is_empty() {
             blocks.extend(stanza(start, &text[start..at]));
-            start = at + line.len();
+            start = at.saturating_add(line.len());
         }
-        at += line.len();
+        at = at.saturating_add(line.len());
     }
     blocks.extend(stanza(start, &text[start..]));
     blocks
@@ -176,7 +176,7 @@ pub fn blocks(text: &str, deb822: bool) -> Vec<Block> {
 pub fn replace(text: &str, deb822: bool, was: &str, new: Option<&str>) -> Option<String> {
     let block = blocks(text, deb822).into_iter().find(|b| b.text == was)?;
     let head = &text[..block.start];
-    let mut tail = &text[block.start + block.text.len()..];
+    let mut tail = &text[block.start.saturating_add(block.text.len())..];
     if new.is_none() && deb822 {
         // The blank line that parted it from the next one goes with it.
         tail = tail.strip_prefix('\n').unwrap_or(tail);

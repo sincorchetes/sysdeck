@@ -213,3 +213,18 @@ fn anything_a_shell_could_read_as_more_than_a_word_is_refused() {
         );
     }
 }
+
+#[test]
+fn a_pci_address_has_each_of_its_three_separators_in_its_place() {
+    assert!(is_pci_address("0000:01:00.0"));
+    for bad in [
+        "0000a01:00.0",
+        "0000:01a00.0",
+        "0000:01:00a0",
+        "0000:01:00.",
+        "0000:01:00.00",
+        "",
+    ] {
+        assert!(!is_pci_address(bad), "{bad}");
+    }
+}

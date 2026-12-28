@@ -150,6 +150,14 @@ fn the_file_is_bounded_before_it_is_read() {
         wireguard("w", &long),
         Err(ImportError::TooMany("allowed addresses"))
     );
+    let most = (0..8)
+        .map(|i| format!("1.1.1.{i}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    assert!(
+        wireguard("w", &with(&format!("DNS = {most}"))).is_ok(),
+        "eight DNS servers are the most, and are taken"
+    );
     let dns = (0..9)
         .map(|i| format!("1.1.1.{i}"))
         .collect::<Vec<_>>()

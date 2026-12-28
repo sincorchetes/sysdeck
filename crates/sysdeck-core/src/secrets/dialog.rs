@@ -214,11 +214,11 @@ fn run(program: &Path, request: &Request, wait: Duration) -> Result<Vec<(String,
         let _ = stderr.by_ref().take(MAX_ERRORS).read_to_end(&mut text);
         let _ = sent_errors.send(text);
     });
-    let deadline = Instant::now() + wait;
+    let started = Instant::now();
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break Some(status),
-            Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(100)),
+            Ok(None) if started.elapsed() < wait => thread::sleep(Duration::from_millis(100)),
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();

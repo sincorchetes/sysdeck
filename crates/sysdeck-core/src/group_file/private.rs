@@ -50,13 +50,13 @@ fn no_other_account_has_it(passwd: &str, owner: u32, gid: u32) -> Option<bool> {
 
 /// Whether the one group with `gid` lists nobody but `owner_name`, and the file is sound.
 fn only_the_owner_is_listed(group: &str, owner_name: &str, gid: u32) -> bool {
-    let mut found = 0;
+    let mut found = 0u32;
     for line in lines(group) {
         let Some((id, members)) = group_line(line) else {
             return false;
         };
         if id == gid {
-            found += 1;
+            found = found.saturating_add(1);
             if members.iter().any(|member| *member != owner_name) {
                 return false;
             }

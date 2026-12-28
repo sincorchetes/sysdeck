@@ -139,3 +139,45 @@ fn every_error_says_how_to_write_it() {
         assert!(!error.to_string().is_empty());
     }
 }
+
+#[test]
+fn a_date_is_its_day_counted_from_1970_and_the_day_is_that_date() {
+    let known = [
+        ((1970, 1, 1), 0),
+        ((1969, 12, 31), -1),
+        ((1970, 3, 1), 59),
+        ((2000, 2, 29), 11_016),
+        ((2000, 3, 1), 11_017),
+        ((2024, 2, 29), 19_782),
+        ((2026, 12, 28), 20_815),
+        ((1900, 3, 1), -25_508),
+        ((1600, 1, 1), -135_140),
+    ];
+    for ((year, month, day), days) in known {
+        assert_eq!(
+            days_from_civil(year, month, day),
+            days,
+            "{year}-{month}-{day}"
+        );
+        assert_eq!(civil_from_days(days), (year, month, day), "{days}");
+    }
+}
+
+#[test]
+fn every_day_goes_to_a_date_and_back_and_no_number_makes_it_panic() {
+    for days in (-800_000..800_000).step_by(37) {
+        let (year, month, day) = civil_from_days(days);
+        assert!(
+            (1..=12).contains(&month) && (1..=31).contains(&day),
+            "{days}"
+        );
+        assert_eq!(days_from_civil(year, month, day), days);
+    }
+    for days in [i64::MIN, i64::MAX] {
+        let _ = civil_from_days(days);
+    }
+    for year in [i64::MIN, i64::MAX] {
+        let _ = days_from_civil(year, 1, 1);
+        let _ = days_from_civil(year, u32::MAX, u32::MAX);
+    }
+}

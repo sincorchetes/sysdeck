@@ -115,7 +115,10 @@ impl Listing {
         let mut listing = Self::default();
         for line in lines {
             let fields: Vec<&str> = line.as_ref().split('\t').collect();
-            let entries = listing.datasets.len() + listing.snapshots.len();
+            let entries = listing
+                .datasets
+                .len()
+                .saturating_add(listing.snapshots.len());
             match fields.as_slice() {
                 ["pool", name, health, size, allocated, guid, scan]
                     if listing.pools.len() < MAX_POOLS =>

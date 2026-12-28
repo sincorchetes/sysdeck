@@ -274,4 +274,9 @@ exclude_re = [
     # The two flags of the context are different bits: `|` and `^` of them are the same number, so no test
     # can tell them apart (`&` is the other, and is tried).
     "sysdeck-wayland/src/seat/keyboard/keymap.rs:.*replace \\| with \\^ in context",
+    # The agent of secrets forgets a request when NetworkManager has its answer: seeing that needs the
+    # real NetworkManager on a bus, which `nix/tests/keyring-nm.nix` has. What is tracked and cancelled is tested.
+    "sysdeck-core/src/secrets/agent.rs:.*replace Agent::forget with \\(\\)",
+    # The wait of the dialog: `<` and `<=` differ only if the clock reads the very instant of the limit.
+    "sysdeck-core/src/secrets/dialog.rs:.*replace < with <= in run",
 ]

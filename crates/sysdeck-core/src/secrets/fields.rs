@@ -2,7 +2,8 @@
 
 use std::collections::HashMap;
 
-use zbus::{OwnedVariant, Variant};
+use crate::variant::owned;
+use zbus::OwnedVariant;
 
 /// Most secrets asked in one question.
 pub const MAX_FIELDS: usize = 4;
@@ -109,13 +110,6 @@ pub fn message(hints: &[String]) -> Option<String> {
         .map(|c| if c.is_control() { ' ' } else { c })
         .collect();
     (!text.trim().is_empty()).then_some(text)
-}
-
-fn owned<'a, T>(value: T) -> OwnedVariant
-where
-    Variant<'a>: From<T>,
-{
-    Variant::from(value).try_to_owned().expect("an owned value")
 }
 
 /// The answer as NetworkManager wants it: a VPN keeps its secrets together in one map

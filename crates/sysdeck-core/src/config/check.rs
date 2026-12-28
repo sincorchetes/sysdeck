@@ -66,7 +66,7 @@ pub(super) fn dropped(read: &Table, kept: &Table, at: &str, problems: &mut Vec<S
 
 fn lost_items(name: &str, read: &[Value], kept: &[Value], problems: &mut Vec<String>) {
     if kept.len() < read.len() {
-        let lost = read.len() - kept.len();
+        let lost = read.len().saturating_sub(kept.len());
         problems.push(format!(
             "`{name}`: {lost} of {} entries would be dropped",
             read.len()

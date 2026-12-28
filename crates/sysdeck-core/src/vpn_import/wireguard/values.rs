@@ -5,12 +5,13 @@
 pub(in crate::vpn_import) fn is_key(text: &str) -> bool {
     let bytes = text.as_bytes();
     bytes.len() == 44
-        && bytes[43] == b'='
-        && bytes[..43]
+        && bytes.get(43) == Some(&b'=')
+        && bytes
             .iter()
+            .take(43)
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/'))
         && matches!(
-            bytes[42],
+            bytes.get(42).copied().unwrap_or(0),
             b'A' | b'E'
                 | b'I'
                 | b'M'

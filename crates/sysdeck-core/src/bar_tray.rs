@@ -40,7 +40,8 @@ impl TrayPosition {
     /// The one after this, going round.
     pub fn next(self) -> Self {
         let at = Self::ALL.iter().position(|p| *p == self).unwrap_or(0);
-        Self::ALL[(at + 1) % Self::ALL.len()]
+        let after = Self::ALL.iter().copied().cycle().nth(at.saturating_add(1));
+        after.unwrap_or(self)
     }
 }
 

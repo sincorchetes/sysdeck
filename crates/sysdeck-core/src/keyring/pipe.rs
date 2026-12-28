@@ -32,7 +32,7 @@ pub enum Refused {
 pub fn take(fd: OwnedFd) -> Result<Zeroizing<String>, Refused> {
     let mut bytes = Zeroizing::new(Vec::new());
     File::from(fd)
-        .take(MAX_SECRET as u64 + 1)
+        .take((MAX_SECRET as u64).saturating_add(1))
         .read_to_end(&mut bytes)
         .map_err(|_| Refused::Io)?;
     if bytes.len() > MAX_SECRET {
@@ -46,7 +46,7 @@ pub fn take(fd: OwnedFd) -> Result<Zeroizing<String>, Refused> {
 pub fn take_up_to(fd: OwnedFd, most: usize) -> Result<Zeroizing<Vec<u8>>, Refused> {
     let mut bytes = Zeroizing::new(Vec::new());
     File::from(fd)
-        .take(most as u64 + 1)
+        .take((most as u64).saturating_add(1))
         .read_to_end(&mut bytes)
         .map_err(|_| Refused::Io)?;
     if bytes.len() > most {

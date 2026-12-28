@@ -116,7 +116,7 @@ impl Changes {
         }
         for (at, (key, value)) in self.0.iter().enumerate() {
             check_one(key, value).map_err(|why| refused(key, why))?;
-            if self.0[..at].iter().any(|(k, _)| k == key) {
+            if self.0.iter().take(at).any(|(k, _)| k == key) {
                 return Err(refused(key, Refusal::Key));
             }
         }
@@ -152,11 +152,13 @@ fn bounds(lines: &[&str], id: &str) -> Option<(usize, usize)> {
     if found.next().is_some() {
         return None;
     }
-    let end = lines[at + 1..]
+    let start = at.saturating_add(1);
+    let end = lines
         .iter()
+        .skip(start)
         .position(|l| l.starts_with('['))
-        .map_or(lines.len(), |n| at + 1 + n);
-    Some((at + 1, end))
+        .map_or(lines.len(), |n| start.saturating_add(n));
+    Some((start, end))
 }
 
 /// What the section `id` of `text` says.
@@ -166,13 +168,14 @@ pub fn read(text: &str, id: &str) -> Option<Section> {
     let mut section = Section::default();
     // The entry that a continuation line goes on with.
     let mut last: Option<usize> = None;
-    for line in &lines[start..end] {
+    for line in lines.get(start..end)? {
         if is_continuation(line)
             && let Some(at) = last
         {
-            let value = &mut section.entries[at].1;
-            value.push(' ');
-            value.push_str(line.trim());
+            if let Some((_, value)) = section.entries.get_mut(at) {
+                value.push(' ');
+                value.push_str(line.trim());
+            }
             continue;
         }
         last = None;
@@ -181,10 +184,12 @@ pub fn read(text: &str, id: &str) -> Option<Section> {
                 Some(at) => at,
                 None => {
                     section.entries.push((key.to_owned(), String::new()));
-                    section.entries.len() - 1
+                    section.entries.len().saturating_sub(1)
                 }
             };
-            value_of(line).clone_into(&mut section.entries[at].1);
+            if let Some((_, value)) = section.entries.get_mut(at) {
+                value_of(line).clone_into(value);
+            }
             last = Some(at);
         } else if let Some(comment) = line.strip_prefix('#')
             && key_of(comment.trim_start()) == Some("baseurl")
@@ -206,7 +211,7 @@ pub fn edit(text: &str, id: &str, changes: &Changes) -> Option<String> {
     let mut found: Vec<&str> = vec![];
     // What the continuation lines of the last key become: dropped or commented out.
     let mut after: Option<bool> = None;
-    for line in &lines[start..end] {
+    for line in lines.get(start..end)? {
         if is_continuation(line)
             && let Some(comment) = after
         {
@@ -246,11 +251,14 @@ pub fn edit(text: &str, id: &str, changes: &Changes) -> Option<String> {
             missing.push_str(&format!("{key}={value}{ending}"));
         }
     }
-    let mut head = lines[..start].concat();
+    let mut head = lines.get(..start)?.concat();
     if !head.ends_with('\n') {
         head.push_str(ending);
     }
-    Some(format!("{head}{missing}{body}{}", lines[end..].concat()))
+    Some(format!(
+        "{head}{missing}{body}{}",
+        lines.get(end..)?.concat()
+    ))
 }
 
 /// The one `.repo` file in `folder` that has the repository `id`, and its text. Only regular

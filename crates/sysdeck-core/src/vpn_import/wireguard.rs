@@ -2,7 +2,8 @@
 
 use std::collections::HashMap;
 
-use zbus::{OwnedVariant, Variant};
+use crate::variant::owned;
+use zbus::OwnedVariant;
 
 mod lines;
 mod values;
@@ -16,13 +17,6 @@ use super::{ImportError, Imported, interface_name, name_from};
 use crate::netconf::{self, Cidr, IpConfig, IpSettings, Method, Settings};
 
 type Dict = HashMap<String, OwnedVariant>;
-
-fn owned<'a, T>(value: T) -> OwnedVariant
-where
-    Variant<'a>: From<T>,
-{
-    Variant::from(value).try_to_owned().expect("an owned value")
-}
 
 fn peer_dict(peer: &Peer) -> Result<Dict, ImportError> {
     let public = peer

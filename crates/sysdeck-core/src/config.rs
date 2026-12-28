@@ -136,8 +136,8 @@ impl Config {
         profile: UserProfile,
     ) -> Result<(), user_profile::SaveError> {
         user_profile::can_save(&self.power_profiles, replacing, &profile)?;
-        match replacing.and_then(|n| self.power_profiles.iter().position(|p| p.name == n)) {
-            Some(at) => self.power_profiles[at] = profile,
+        match replacing.and_then(|n| self.power_profiles.iter_mut().find(|p| p.name == n)) {
+            Some(old) => *old = profile,
             None => self.power_profiles.push(profile),
         }
         Ok(())
@@ -168,8 +168,8 @@ impl Config {
         app: FavoriteApp,
     ) -> Result<(), favorite_app::SaveAppError> {
         favorite_app::can_save(&self.favorite_apps, replacing, &app)?;
-        match replacing.and_then(|n| self.favorite_apps.iter().position(|a| a.name == n)) {
-            Some(at) => self.favorite_apps[at] = app,
+        match replacing.and_then(|n| self.favorite_apps.iter_mut().find(|a| a.name == n)) {
+            Some(old) => *old = app,
             None => self.favorite_apps.push(app),
         }
         Ok(())
@@ -220,6 +220,8 @@ pub use store::{SYSTEM_DEFAULT, Store};
 
 #[cfg(test)]
 mod check_tests;
+#[cfg(test)]
+mod favorite_tests;
 #[cfg(test)]
 mod merge_tests;
 #[cfg(test)]

@@ -108,7 +108,7 @@ impl Rule {
                     .split_whitespace()
                     .map(|v| number(v, min, max))
                     .collect::<Option<_>>()?;
-                let rising = found.windows(2).all(|w| w[0] <= w[1]);
+                let rising = found.iter().zip(found.iter().skip(1)).all(|(a, b)| a <= b);
                 (found.len() == count && rising).then(|| {
                     let words: Vec<_> = found.iter().map(i64::to_string).collect();
                     words.join(" ")

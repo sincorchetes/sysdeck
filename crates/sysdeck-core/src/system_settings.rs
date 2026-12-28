@@ -147,32 +147,51 @@ pub fn utc_text(microseconds: u64) -> String {
 
 /// The day, counted from 1970-01-01, of a date of the proleptic Gregorian calendar.
 pub fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
-    let year = year - i64::from(month <= 2);
+    let year = year.saturating_sub(i64::from(month <= 2));
     let era = year.div_euclid(400);
     let year_of_era = year.rem_euclid(400);
-    let shifted_month = i64::from((month + 9) % 12);
-    let day_of_year = (153 * shifted_month + 2) / 5 + i64::from(day) - 1;
-    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
-    era * 146_097 + day_of_era - 719_468
+    let shifted_month = i64::from(month.saturating_add(9) % 12);
+    let day_of_year = (shifted_month.saturating_mul(153).saturating_add(2) / 5)
+        .saturating_add(i64::from(day))
+        .saturating_sub(1);
+    let day_of_era = year_of_era
+        .saturating_mul(365)
+        .saturating_add(year_of_era / 4)
+        .saturating_sub(year_of_era / 100)
+        .saturating_add(day_of_year);
+    era.saturating_mul(146_097)
+        .saturating_add(day_of_era)
+        .saturating_sub(719_468)
 }
 
 /// The date of a day counted from 1970-01-01 (the proleptic Gregorian calendar).
 pub fn civil_from_days(days: i64) -> (i64, u32, u32) {
-    let z = days + 719_468;
+    let z = days.saturating_add(719_468);
     let era = z.div_euclid(146_097);
     let day_of_era = z.rem_euclid(146_097);
-    let year_of_era =
-        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let shifted_month = (5 * day_of_year + 2) / 153;
-    let day = u32::try_from(day_of_year - (153 * shifted_month + 2) / 5 + 1).unwrap_or(1);
+    let year_of_era = day_of_era
+        .saturating_sub(day_of_era / 1460)
+        .saturating_add(day_of_era / 36_524)
+        .saturating_sub(day_of_era / 146_096)
+        / 365;
+    let days_before = year_of_era
+        .saturating_mul(365)
+        .saturating_add(year_of_era / 4)
+        .saturating_sub(year_of_era / 100);
+    let day_of_year = day_of_era.saturating_sub(days_before);
+    let shifted_month = day_of_year.saturating_mul(5).saturating_add(2) / 153;
+    let days_of_months = shifted_month.saturating_mul(153).saturating_add(2) / 5;
+    let day =
+        u32::try_from(day_of_year.saturating_sub(days_of_months).saturating_add(1)).unwrap_or(1);
     let month = u32::try_from(if shifted_month < 10 {
-        shifted_month + 3
+        shifted_month.saturating_add(3)
     } else {
-        shifted_month - 9
+        shifted_month.saturating_sub(9)
     })
     .unwrap_or(1);
-    let year = year_of_era + era * 400 + i64::from(month <= 2);
+    let year = year_of_era
+        .saturating_add(era.saturating_mul(400))
+        .saturating_add(i64::from(month <= 2));
     (year, month, day)
 }
 

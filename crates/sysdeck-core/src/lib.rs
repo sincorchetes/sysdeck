@@ -1,5 +1,18 @@
 //! Shared models and D-Bus contracts for sysdeck and sysdeckd.
 
+// What can panic or wrap is refused when the crate is built, not found when it runs (L11 of
+// `docs/design/security-audit.md`): the services with privileges are built from it. The tests may.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects
+    )
+)]
+
 pub mod app_gpu;
 pub mod backup_notices;
 pub mod backup_watch;
@@ -58,6 +71,7 @@ pub mod unit_file;
 pub mod units;
 pub mod usage;
 pub mod user_profile;
+mod variant;
 pub mod vpn_import;
 pub mod vpn_options;
 pub mod vpn_plugins;

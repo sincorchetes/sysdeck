@@ -40,12 +40,18 @@ impl Curve {
         let temperatures_ok = points
             .iter()
             .all(|(t, _)| t.is_finite() && (COLDEST..=HOTTEST).contains(t))
-            && points.windows(2).all(|w| w[0].0 < w[1].0);
+            && points
+                .iter()
+                .zip(points.iter().skip(1))
+                .all(|(a, b)| a.0 < b.0);
         if !temperatures_ok {
             return Err(Problem::Temperatures);
         }
         let speeds_ok = points.iter().all(|(_, p)| (MIN_PERCENT..=100).contains(p))
-            && points.windows(2).all(|w| w[0].1 <= w[1].1);
+            && points
+                .iter()
+                .zip(points.iter().skip(1))
+                .all(|(a, b)| a.1 <= b.1);
         if !speeds_ok {
             return Err(Problem::Speeds);
         }
@@ -56,18 +62,24 @@ impl Curve {
     /// last, and a straight line between two points.
     pub fn percent_at(&self, temperature: f64) -> u8 {
         let points = &self.0;
-        let (first, last) = (points[0], points[points.len() - 1]);
+        // A curve has two points at least; with none, a fan runs at full speed.
+        let (Some(first), Some(last)) = (points.first().copied(), points.last().copied()) else {
+            return 100;
+        };
         if temperature <= first.0 {
             return first.1;
         }
         if temperature >= last.0 {
             return last.1;
         }
-        let at = points
-            .windows(2)
-            .find(|w| temperature <= w[1].0)
-            .unwrap_or(&points[points.len() - 2..]);
-        let ((t0, p0), (t1, p1)) = (at[0], at[1]);
+        let mut pairs = points.iter().zip(points.iter().skip(1));
+        let between = pairs
+            .clone()
+            .find(|(_, after)| temperature <= after.0)
+            .or_else(|| pairs.next_back());
+        let Some((&(t0, p0), &(t1, p1))) = between else {
+            return last.1;
+        };
         let share = (temperature - t0) / (t1 - t0);
         let percent = f64::from(p0) + share * (f64::from(p1) - f64::from(p0));
         u8::try_from(percent.round() as i64)
