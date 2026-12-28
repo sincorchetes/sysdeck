@@ -2,12 +2,11 @@
 
 use std::{
     fs,
-    path::PathBuf,
     sync::{Arc, Mutex},
     time::Duration,
 };
 
-use sysdeck_testutil::PrivateBus;
+use sysdeck_testutil::{PrivateBus, TempDir};
 use tokio::sync::mpsc;
 use zbus::{
     Connection, OwnedObjectPath, fdo, interface,
@@ -123,13 +122,17 @@ impl FakeUser {
 pub(super) struct Fake {
     _bus: PrivateBus,
     _service: Connection,
+    _etc: TempDir,
     pub(super) bus: Bus,
     pub(super) calls: Calls,
 }
 
-fn etc() -> PathBuf {
-    let root = std::env::temp_dir().join(format!("sysdeck-users-bus-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
+/// The files of accounts of a machine, in a folder of its own for each test and removed with
+/// it: the tests here run at once, and with one folder for all of them each began by taking
+/// away what another was making.
+fn etc() -> TempDir {
+    let dir = TempDir::new("users-bus");
+    let root = dir.path();
     fs::create_dir_all(root.join("etc")).unwrap();
     fs::write(
         root.join("etc/passwd"),
@@ -137,7 +140,7 @@ fn etc() -> PathBuf {
     )
     .unwrap();
     fs::write(root.join("etc/group"), "users:x:100:\nwheel:x:10:ana\n").unwrap();
-    root
+    dir
 }
 
 pub(super) async fn fake(fail: bool) -> Fake {
@@ -167,10 +170,12 @@ pub(super) async fn fake(fail: bool) -> Fake {
         .await
         .unwrap();
     let client = bus.connect().await;
+    let etc = etc();
     Fake {
         _bus: bus,
         _service: service,
-        bus: Bus::over(client, etc()),
+        bus: Bus::over(client, etc.path().to_owned()),
+        _etc: etc,
         calls,
     }
 }
@@ -239,7 +244,8 @@ async fn a_refusal_is_told_in_the_words_of_the_service() {
 #[tokio::test]
 async fn no_accounts_service_on_the_bus_is_told_as_such() {
     let bus = PrivateBus::start();
-    let client = Bus::over(bus.connect().await, etc());
+    let etc = etc();
+    let client = Bus::over(bus.connect().await, etc.path().to_owned());
     assert_eq!(client.read().await.err(), Some(Trouble::NoService));
 }
 
