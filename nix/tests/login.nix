@@ -2,12 +2,17 @@
 
 # Boots NixOS with the login manager of sysdeck in a virtual machine, types a user and a
 # password on its screen and checks that the session starts as that user and that the screen
-# comes back when it ends. Run it with:
+# comes back when it ends. With the real PAM and as root, it also checks what
+# `docs/design/security-audit.md` could not see otherwise: root is refused the same way whatever
+# its password (M16), what a session says is the user's in the journal (M14), and a session that
+# is ended from outside, or that outlives the login manager, is closed in PAM (M15). Run it with:
 #   nix build --impure --expr 'import ./nix/tests/login.nix { pkgs = import <nixpkgs> { }; }'
 let
-  # A session that only writes down who runs it.
+  # A session that only writes down who runs it, and says one line where a session says what goes
+  # wrong.
   marker = pkgs.writeShellScript "marker-session" ''
     id -un > /tmp/session-user
+    echo line-of-the-session >&2
     exec sleep 1000
   '';
   session = pkgs.runCommand "marker-wayland-session" { passthru.providedSessions = [ "marker" ]; } ''
@@ -79,20 +84,108 @@ pkgs.testers.runNixOSTest {
     # does not fail on them, a program may try a call and go without) so that they can be read.
     print(machine.succeed("journalctl -u sysdeck-greeter.service -b | grep -iE 'not permitted|EPERM' || echo 'no call was refused'"))
 
-    machine.send_chars("alice\n")
-    machine.sleep(3)
-    machine.send_chars("secret-of-alice\n")
-    machine.sleep(5)
-    machine.screenshot("sessions")
-    machine.send_chars("\n")
+    def lines(words):
+        return int(machine.succeed(f"journalctl -b --no-pager | grep -c '{words}' || true"))
 
-    machine.wait_for_file("/tmp/session-user")
-    assert machine.succeed("cat /tmp/session-user").strip() == "alice"
-    machine.succeed("loginctl list-sessions --no-legend | grep -w alice")
+    def refused(user, password):
+        """Types a user and a password that are not let in. Says how long the answer took, from the
+        password on, and the line of the journal that says it."""
+        words = f"login of .{user}.: refused"
+        before = lines(words)
+        machine.send_chars(user + "\n")
+        machine.sleep(3)
+        start = float(machine.succeed("date +%s.%N"))
+        machine.send_chars(password + "\n")
+        machine.wait_until_succeeds(f"test $(journalctl -b --no-pager | grep -c '{words}') -gt {before}", timeout=30)
+        line = machine.succeed(f"journalctl -b -o short-unix --no-pager | grep '{words}' | tail -1")
+        machine.sleep(3)
+        return float(line.split()[0]) - start, line.split(": ", 1)[1].strip()
 
+    def log_in():
+        machine.succeed("rm -f /tmp/session-user")
+        machine.send_chars("alice\n")
+        machine.sleep(3)
+        machine.send_chars("secret-of-alice\n")
+        machine.sleep(5)
+        machine.screenshot("sessions")
+        machine.send_chars("\n")
+        machine.wait_for_file("/tmp/session-user")
+        assert machine.succeed("cat /tmp/session-user").strip() == "alice"
+        machine.wait_until_succeeds("loginctl list-sessions --no-legend | grep -w alice | grep -qw seat0")
+
+    def session_of_alice():
+        return machine.succeed("loginctl list-sessions --no-legend | grep -w alice | grep -w seat0").split()[0]
+
+    def greeter_is_back():
+        machine.wait_until_succeeds(greeter)
+        machine.sleep(10)
+
+    CLOSED = "pam_unix(sysdeck-entry:session): session closed for user alice"
+
+    # Root is not let in, and the screen cannot be used to find its password (M16): a right one
+    # and a wrong one are refused at the same step, with the same code of PAM, which is the one
+    # of a wrong password of anybody, and after the delay of a failure. What the screen is told
+    # comes from that code alone (`Refusal::event`). The two passwords are as long as each
+    # other, since typing them is in the time that is measured.
+    machine.succeed("echo 'root:secret-of-root' | chpasswd")
+    wrong, wrong_line = refused("root", "eecret-of-root")
+    right, right_line = refused("root", "secret-of-root")
+    other, other_line = refused("alice", "wrong-of-alice")
+    print(f"root with a wrong password: {wrong:.2f} s, with the right one: {right:.2f} s, alice with a wrong one: {other:.2f} s")
+    told = 'login of "root": refused at authentication (PAM code 7)'
+    assert wrong_line == told and right_line == told, (wrong_line, right_line)
+    assert other_line == 'login of "alice": refused at authentication (PAM code 7)', other_line
+    # The delay of a failure is 2 s, which PAM makes longer or shorter by up to a quarter.
+    for seconds in (wrong, right, other):
+        assert 1.4 < seconds < 4.0, (wrong, right, other)
+    machine.fail("loginctl list-sessions --no-legend | grep -w root")
+
+    log_in()
+
+    # What the session says goes to the journal as the user's, in a stream of its own, and not
+    # as a line of the login manager, which is root's (M14).
+    uid = machine.succeed("id -u alice").strip()
+    machine.wait_until_succeeds(f"journalctl -b _UID={uid} _TRANSPORT=stdout -o cat --no-pager | grep -qx line-of-the-session")
+    entry = machine.succeed(f"journalctl -b _UID={uid} _TRANSPORT=stdout -o json --no-pager | grep line-of-the-session")
+    assert "marker-session" in entry, entry
+    machine.fail("journalctl -b _UID=0 --no-pager | grep line-of-the-session")
+    machine.fail("journalctl -b -u sysdeck-entryd.service --no-pager | grep line-of-the-session")
+    marker = machine.succeed("pgrep -u alice -x sleep").split()[0]
+    for descriptor in (1, 2):
+        assert machine.succeed(f"readlink /proc/{marker}/fd/{descriptor}").startswith("socket:")
+
+    # A session that is ended from outside is closed in PAM all the same (M15): logind tells the
+    # processes of the session to end, the worker is one of them (`pam_systemd` put it there), and
+    # it closes the session instead of dying with it.
+    closed = lines(CLOSED)
+    machine.succeed(f"loginctl terminate-session {session_of_alice()}")
+    machine.wait_until_succeeds(f"test $(journalctl -b --no-pager | grep -c '{CLOSED}') -gt {closed}", timeout=30)
+    machine.wait_until_fails("loginctl list-sessions --no-legend | grep -w alice | grep -w seat0", timeout=30)
+    machine.fail("pgrep -u alice -x sleep")
+    greeter_is_back()
+
+    # A session that ends by itself, and the screen comes back.
+    log_in()
+    closed = lines(CLOSED)
     machine.succeed("pkill -u alice -x sleep")
-    machine.wait_until_succeeds(greeter)
-    machine.sleep(10)
+    machine.wait_until_succeeds(f"test $(journalctl -b --no-pager | grep -c '{CLOSED}') -gt {closed}", timeout=30)
+    greeter_is_back()
     machine.screenshot("again")
+
+    # Stopping the login manager, as an update of the package does, does not end a session that
+    # is open (`KillMode=process`: the worker is told nothing), and the worker that is left
+    # closes it in PAM when it ends.
+    log_in()
+    session = session_of_alice()
+    machine.succeed("systemctl stop sysdeck-entryd.service")
+    machine.sleep(5)
+    machine.succeed(f"loginctl list-sessions --no-legend | grep -w alice | grep -w seat0 | grep -qw {session}")
+    machine.succeed("pgrep -u alice -x sleep")
+    machine.succeed("pgrep -x sysdeck-entry-w")
+    closed = lines(CLOSED)
+    machine.succeed("pkill -u alice -x sleep")
+    machine.wait_until_succeeds(f"test $(journalctl -b --no-pager | grep -c '{CLOSED}') -gt {closed}", timeout=30)
+    machine.wait_until_fails(f"loginctl list-sessions --no-legend | grep -w alice | grep -qw {session}", timeout=30)
+    machine.wait_until_fails("pgrep -x sysdeck-entry-w", timeout=30)
   '';
 }
