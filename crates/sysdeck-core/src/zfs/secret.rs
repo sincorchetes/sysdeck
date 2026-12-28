@@ -47,18 +47,18 @@ impl Passphrase {
         let mut pipe = File::from(fd);
         // One more than the most, to know that there is more; and wiped, whatever happens.
         let mut buffer = Zeroizing::new([0_u8; MAX + 1]);
-        let mut held = 0;
+        let mut held = 0usize;
         loop {
-            match pipe.read(&mut buffer[held..]) {
+            match pipe.read(buffer.get_mut(held..)?) {
                 Ok(0) => break,
-                Ok(read) => held += read,
+                Ok(read) => held = held.saturating_add(read),
                 Err(_) => return None,
             }
             if held > MAX {
                 return None;
             }
         }
-        Self::new(std::str::from_utf8(&buffer[..held]).ok()?)
+        Self::new(std::str::from_utf8(buffer.get(..held)?).ok()?)
     }
 }
 

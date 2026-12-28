@@ -160,7 +160,7 @@ impl Change {
     /// `None` unless every part is something sysdeck would ask for.
     pub fn decode(verb: &str, words: &[String]) -> Option<Self> {
         let first = name(words.first()?)?;
-        let rest = &words[1..];
+        let rest = words.get(1..)?;
         match (verb, rest) {
             ("set-ip", _) => Some(Change::SetIp(first, Box::new(decode_ip(rest)?))),
             ("set-enabled", [word]) if word == "on" || word == "off" => {

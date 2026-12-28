@@ -71,7 +71,7 @@ fn address(item: &str, interface: &mut Interface) -> bool {
     } else {
         return false;
     }
-    interface.v4.len() + interface.v6.len() <= MAX_ADDRESSES
+    interface.v4.len().saturating_add(interface.v6.len()) <= MAX_ADDRESSES
 }
 
 fn ignore(reading: &mut Reading, key: &str) {
@@ -114,7 +114,7 @@ fn interface_key(
                     _ => domains = true,
                 }
             }
-            if interface.dns4.len() + interface.dns6.len() > MAX_DNS {
+            if interface.dns4.len().saturating_add(interface.dns6.len()) > MAX_DNS {
                 return Err(ImportError::TooMany("DNS servers"));
             }
             if domains {
@@ -179,7 +179,7 @@ pub(super) fn read(text: &str) -> Result<Reading, ImportError> {
     let mut reading = Reading::default();
     let mut section = None;
     for (at, raw) in text.lines().enumerate() {
-        let line = at + 1;
+        let line = at.saturating_add(1);
         let content = raw.split('#').next().unwrap_or("").trim();
         if content.is_empty() {
             continue;

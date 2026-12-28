@@ -45,9 +45,9 @@ pub struct Choice {
 pub fn is_pci_address(text: &str) -> bool {
     let bytes = text.as_bytes();
     bytes.len() == 12
-        && bytes[4] == b':'
-        && bytes[7] == b':'
-        && bytes[10] == b'.'
+        && bytes.get(4) == Some(&b':')
+        && bytes.get(7) == Some(&b':')
+        && bytes.get(10) == Some(&b'.')
         && text
             .chars()
             .enumerate()

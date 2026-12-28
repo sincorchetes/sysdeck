@@ -101,17 +101,20 @@ impl Agent {
     }
 
     fn track(&self, path: &str, setting: &str, cancelled: &Arc<AtomicBool>) {
-        self.pending.lock().unwrap().push(Pending {
-            path: path.to_owned(),
-            setting: setting.to_owned(),
-            cancelled: cancelled.clone(),
-        });
+        self.pending
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(Pending {
+                path: path.to_owned(),
+                setting: setting.to_owned(),
+                cancelled: cancelled.clone(),
+            });
     }
 
     fn forget(&self, cancelled: &Arc<AtomicBool>) {
         self.pending
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .retain(|p| !Arc::ptr_eq(&p.cancelled, cancelled));
     }
 }
@@ -186,7 +189,10 @@ impl Agent {
 
     /// NetworkManager gave up on a request: what is shown for it can go.
     fn cancel_get_secrets(&self, connection_path: ObjectPath<'_>, setting_name: String) {
-        let pending = self.pending.lock().unwrap();
+        let pending = self
+            .pending
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         for p in pending.iter() {
             if p.path == connection_path.as_str() && p.setting == setting_name {
                 p.cancelled.store(true, Ordering::SeqCst);

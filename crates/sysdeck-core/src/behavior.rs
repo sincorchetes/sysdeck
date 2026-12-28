@@ -3,6 +3,7 @@
 //! and which hardware address is shown to the network. WiFi and wired settings are built
 //! on it, so the rules are in one place.
 
+use crate::variant::owned;
 use zbus::Variant;
 
 use crate::netconf::{ClientError, Settings};
@@ -69,10 +70,6 @@ pub fn is_mac(text: &str) -> bool {
 /// The text of a setting of a section, if it is one.
 pub fn text<'a>(settings: &'a Settings, section: &str, key: &str) -> Option<&'a str> {
     settings.get(section)?.get(key)?.downcast_ref::<&str>().ok()
-}
-
-fn owned(value: Variant<'_>) -> zbus::OwnedVariant {
-    value.try_to_owned().expect("an owned value")
 }
 
 /// What the `connection` section says: automatic connection, priority and metered. What is

@@ -30,9 +30,9 @@ fn core_times(line: &str) -> Result<CpuTimes, String> {
         return Err(format!("{line:?}: too few fields"));
     }
     let total: u64 = ticks.iter().sum();
-    let idle = ticks[3] + ticks[4];
+    let idle: u64 = ticks.iter().skip(3).take(2).sum();
     Ok(CpuTimes {
-        busy: total - idle,
+        busy: total.saturating_sub(idle),
         total,
     })
 }

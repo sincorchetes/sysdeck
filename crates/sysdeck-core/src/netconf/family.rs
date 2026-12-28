@@ -8,7 +8,8 @@ use std::{
     str::FromStr,
 };
 
-use zbus::{Array, OwnedVariant, Variant};
+use crate::variant::owned;
+use zbus::{Array, OwnedVariant};
 
 use super::{model::Method, wire::Section};
 
@@ -50,13 +51,6 @@ fn dns_data<A: Family>(section: &Section, limit: usize) -> Vec<A> {
                 .collect()
         })
         .unwrap_or_default()
-}
-
-fn owned<'a, T>(value: T) -> OwnedVariant
-where
-    Variant<'a>: From<T>,
-{
-    Variant::from(value).try_to_owned().expect("an owned value")
 }
 
 impl Family for Ipv4Addr {

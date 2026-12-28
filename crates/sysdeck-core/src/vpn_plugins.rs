@@ -8,7 +8,7 @@
 
 use std::collections::HashMap;
 
-use zbus::{OwnedVariant, Variant};
+use crate::variant::owned;
 
 use crate::{
     netconf::{self, IpConfig, Settings},
@@ -88,13 +88,6 @@ pub fn starting_options(service: &str) -> Vec<(String, String)> {
         Some("openvpn") => vec![("connection-type".into(), "tls".into())],
         _ => vec![],
     }
-}
-
-fn owned<'a, T>(value: T) -> OwnedVariant
-where
-    Variant<'a>: From<T>,
-{
-    Variant::from(value).try_to_owned().expect("an owned value")
 }
 
 /// A profile of the plugin, ready to be saved: it never connects by itself and takes its

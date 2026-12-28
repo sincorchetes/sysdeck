@@ -53,7 +53,7 @@ pub fn summary(stamps: &BootStamps, user: bool) -> Option<Summary> {
     if stamps.finish == 0 || stamps.finish < stamps.userspace {
         return None;
     }
-    let userspace = stamps.finish - stamps.userspace;
+    let userspace = stamps.finish.saturating_sub(stamps.userspace);
     if user {
         return Some(Summary {
             phases: vec![(Phase::Userspace, userspace)],
@@ -106,7 +106,7 @@ impl UnitTimes {
         if self.activating == 0 {
             0
         } else if self.activated >= self.activating {
-            self.activated - self.activating
+            self.activated.saturating_sub(self.activating)
         } else {
             self.deactivated.saturating_sub(self.activating)
         }

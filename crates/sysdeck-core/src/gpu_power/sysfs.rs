@@ -29,7 +29,7 @@ fn number(path: &Path) -> Option<u64> {
 
 /// Microwatts in a file, as whole watts.
 fn watts(path: &Path) -> Option<u32> {
-    u32::try_from((number(path)? + 500_000) / 1_000_000).ok()
+    u32::try_from(number(path)?.saturating_add(500_000) / 1_000_000).ok()
 }
 
 /// The PCI address a `device` link names, if the device is a display controller (class `0x03`).

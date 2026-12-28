@@ -63,12 +63,17 @@ pub fn check(control: Control, hottest: Option<f64>) -> Result<Control, Refusal>
 
 /// The value of `pwmN` for a speed in percent: 0 to 255.
 pub fn pwm_of(percent: u8) -> u8 {
-    u8::try_from((u32::from(percent.min(100)) * 255 + 50) / 100).unwrap_or(u8::MAX)
+    let scaled = u32::from(percent.min(100))
+        .saturating_mul(255)
+        .saturating_add(50)
+        / 100;
+    u8::try_from(scaled).unwrap_or(u8::MAX)
 }
 
 /// The speed in percent of a value of `pwmN`.
 pub fn percent_of(pwm: u8) -> u8 {
-    u8::try_from((u32::from(pwm) * 100 + 127) / 255).unwrap_or(100)
+    let scaled = u32::from(pwm).saturating_mul(100).saturating_add(127) / 255;
+    u8::try_from(scaled).unwrap_or(100)
 }
 
 /// Whether `id` can be the name of a fan: short, and letters, digits and `_.:-`.

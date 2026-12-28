@@ -193,7 +193,7 @@ fn delete(
     people: &[Person],
 ) -> Result<String, Refusal> {
     let at = find(groups, name)?.ok_or(Refusal::Missing)?;
-    let gid = groups[at].as_ref().map_or(0, |g| g.gid);
+    let gid = groups.get(at).and_then(Option::as_ref).map_or(0, |g| g.gid);
     if is_powerful(name) || !(GID_MIN..=GID_MAX).contains(&gid) {
         return Err(Refusal::System);
     }
@@ -217,7 +217,7 @@ fn member(
     add: bool,
 ) -> Result<String, Refusal> {
     let at = find(groups, name)?.ok_or(Refusal::Missing)?;
-    let Some(group) = groups[at].as_ref() else {
+    let Some(group) = groups.get(at).and_then(Option::as_ref) else {
         return Err(Refusal::Missing);
     };
     if !changeable(name, group.gid) {

@@ -45,14 +45,13 @@ fn change<'a>(
     let mut out = String::new();
     for line in lines {
         let fields: Vec<&str> = line.trim_end_matches('\n').split(':').collect();
-        if fields.len() == 4 && fields[0] == group {
-            let mut members: Vec<&str> = fields[3].split(',').filter(|m| !m.is_empty()).collect();
+        if let [name, password, admins, listed] = fields.as_slice()
+            && *name == group
+        {
+            let mut members: Vec<&str> = listed.split(',').filter(|m| !m.is_empty()).collect();
             edit(&mut members);
             out.push_str(&format!(
-                "{}:{}:{}:{}\n",
-                fields[0],
-                fields[1],
-                fields[2],
+                "{name}:{password}:{admins}:{}\n",
                 members.join(",")
             ));
         } else {

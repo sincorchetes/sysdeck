@@ -32,7 +32,7 @@ impl Typed {
 
     /// Adds a character. `false` if it was not taken: a control character, or no room left.
     pub fn push(&mut self, c: char) -> bool {
-        let fits = self.0.len() + c.len_utf8() <= MOST;
+        let fits = self.0.len().saturating_add(c.len_utf8()) <= MOST;
         if fits && !c.is_control() {
             self.0.push(c);
             true

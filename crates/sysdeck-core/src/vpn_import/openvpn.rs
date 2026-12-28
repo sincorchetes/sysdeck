@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 
-use zbus::{OwnedVariant, Variant};
+use crate::variant::owned;
 
 use super::{
     ImportError, Imported, MAX_FILE, MAX_LINES, name_from,
@@ -56,13 +56,6 @@ const HARMLESS: [&str; 13] = [
 ];
 
 type Data = HashMap<String, String>;
-
-fn owned<'a, T>(value: T) -> OwnedVariant
-where
-    Variant<'a>: From<T>,
-{
-    Variant::from(value).try_to_owned().expect("an owned value")
-}
 
 /// Whether the text looks like an OpenVPN configuration.
 pub fn looks_like_openvpn(text: &str) -> bool {
@@ -198,7 +191,7 @@ fn read(text: &str) -> Result<Reading, ImportError> {
     }
     let mut reading = Reading::default();
     for (at, raw) in text.lines().enumerate() {
-        let line = at + 1;
+        let line = at.saturating_add(1);
         let content = raw.trim();
         if content.is_empty() || content.starts_with(['#', ';']) {
             continue;
@@ -206,8 +199,11 @@ fn read(text: &str) -> Result<Reading, ImportError> {
         if content.starts_with('<') {
             return Err(ImportError::Unsupported("inline certificates"));
         }
-        let words: Vec<&str> = content.split_whitespace().collect();
-        let key = words[0].trim_start_matches('-').to_ascii_lowercase();
+        let mut words = content.split_whitespace();
+        let Some(first) = words.next() else {
+            continue;
+        };
+        let key = first.trim_start_matches('-').to_ascii_lowercase();
         if COMMANDS.contains(&key.as_str()) {
             return Err(ImportError::Forbidden(
                 COMMANDS
@@ -217,7 +213,8 @@ fn read(text: &str) -> Result<Reading, ImportError> {
                     .unwrap_or("command"),
             ));
         }
-        reading.directive(&key, &words[1..], line)?;
+        let rest: Vec<&str> = words.collect();
+        reading.directive(&key, &rest, line)?;
     }
     Ok(reading)
 }

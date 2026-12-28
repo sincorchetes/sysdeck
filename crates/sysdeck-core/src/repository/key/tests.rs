@@ -65,3 +65,20 @@ fn a_cut_or_damaged_key_is_an_error_and_never_a_panic() {
         let _ = Key::read(&damaged);
     }
 }
+
+#[test]
+fn a_packet_of_the_new_format_says_a_length_of_two_octets() {
+    // ((first - 192) << 8) + second + 192: 192 and 108 are 300, 193 and 0 are 448.
+    for (first, second, length) in [(192u8, 108u8, 300usize), (193, 0, 448), (223, 255, 8383)] {
+        let body = vec![7u8; length];
+        let mut data = vec![0xC6, first, second];
+        data.extend(&body);
+        data.push(9);
+        assert_eq!(packet(&data), Some((6, body.as_slice(), &[9u8][..])));
+        assert_eq!(
+            packet(&data[..data.len() - 2]),
+            None,
+            "a packet that is cut"
+        );
+    }
+}

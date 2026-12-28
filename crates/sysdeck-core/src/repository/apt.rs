@@ -71,8 +71,10 @@ fn check_changes(changes: &Changes) -> Result<(), Refused> {
         return Err(refused("", Refusal::Key));
     }
     for (at, (key, value)) in changes.0.iter().enumerate() {
-        let twice = changes.0[..at]
+        let twice = changes
+            .0
             .iter()
+            .take(at)
             .any(|(k, _)| k.eq_ignore_ascii_case(key));
         if !editable(key) || twice {
             return Err(refused(key, Refusal::Key));

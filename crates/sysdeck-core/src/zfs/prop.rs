@@ -58,7 +58,7 @@ impl Property {
 /// A number of bytes: digits that do not start with zero, and `K`, `M`, `G`, `T` or `P`.
 fn is_size(text: &str) -> bool {
     let digits = text.trim_end_matches(['K', 'M', 'G', 'T', 'P']);
-    let unit = text.len() - digits.len();
+    let unit = text.len().saturating_sub(digits.len());
     unit <= 1
         && (1..=15).contains(&digits.len())
         && !digits.starts_with('0')

@@ -25,8 +25,14 @@ const NICE: usize = 16;
 pub fn stat(text: &str) -> Result<Stat, String> {
     let open = text.find('(').ok_or("stat has no name")?;
     let close = text.rfind(')').ok_or("stat has no name")?;
-    let name = text.get(open + 1..close).ok_or("stat has no name")?;
-    let fields: Vec<&str> = text[close + 1..].split_whitespace().collect();
+    let name = text
+        .get(open.saturating_add(1)..close)
+        .ok_or("stat has no name")?;
+    let fields: Vec<&str> = text
+        .get(close.saturating_add(1)..)
+        .unwrap_or("")
+        .split_whitespace()
+        .collect();
     let field = |at: usize| -> Result<&str, String> {
         fields
             .get(at)
@@ -45,7 +51,7 @@ pub fn stat(text: &str) -> Result<Stat, String> {
             .and_then(|s| s.chars().next())
             .ok_or("stat has too few fields")?,
         parent: number(1)? as u32,
-        cpu_ticks: number(11)? + number(12)?,
+        cpu_ticks: number(11)?.saturating_add(number(12)?),
         threads: number(17)? as u32,
         start_ticks: number(19)?,
         nice: field(NICE)?

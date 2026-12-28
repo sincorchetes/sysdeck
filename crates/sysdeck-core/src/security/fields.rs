@@ -16,15 +16,15 @@ pub fn fields(line: &str) -> Vec<(&str, &str)> {
             continue;
         };
         let key = &rest[..equals];
-        let after = &rest[equals + 1..];
+        let after = &rest[equals.saturating_add(1)..];
         let (value, used) = match after.strip_prefix('"') {
             Some(quoted) => match quoted.find('"') {
-                Some(end) => (&quoted[..end], equals + 1 + 1 + end + 1),
+                Some(end) => (&quoted[..end], equals.saturating_add(end).saturating_add(3)),
                 None => (quoted, rest.len()),
             },
             None => {
                 let end = after.find(char::is_whitespace).unwrap_or(after.len());
-                (&after[..end], equals + 1 + end)
+                (&after[..end], equals.saturating_add(end).saturating_add(1))
             }
         };
         found.push((key, value));

@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 
+use crate::variant::owned;
 use zbus::{Array, OwnedVariant, Variant};
 
 use super::{
@@ -116,13 +117,6 @@ pub fn read_config(settings: &Settings) -> IpConfig {
         v4: read_ip(settings),
         v6: read_ip(settings),
     }
-}
-
-fn owned<'a, T>(value: T) -> OwnedVariant
-where
-    Variant<'a>: From<T>,
-{
-    Variant::from(value).try_to_owned().expect("an owned value")
 }
 
 fn entry(pairs: Vec<(&str, OwnedVariant)>) -> Section {

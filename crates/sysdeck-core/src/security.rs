@@ -97,17 +97,17 @@ impl Report {
 /// Looks at `settings`. A service about which the manager told nothing scores as fully exposed
 /// only if there is nothing to count; `known` says how much the score rests on.
 pub fn audit(unit: &str, settings: &Settings) -> Report {
-    let (mut total, mut exposed) = (0, 0);
+    let (mut total, mut exposed) = (0u32, 0u32);
     let mut open = Vec::new();
-    let mut known = 0;
+    let mut known = 0usize;
     for check in &CHECKS {
         let Some(is_open) = (check.open)(settings) else {
             continue;
         };
-        known += 1;
-        total += check.weight;
+        known = known.saturating_add(1);
+        total = total.saturating_add(check.weight);
         if is_open {
-            exposed += check.weight;
+            exposed = exposed.saturating_add(check.weight);
             open.push(Finding {
                 name: check.name,
                 weight: check.weight,
@@ -117,7 +117,7 @@ pub fn audit(unit: &str, settings: &Settings) -> Report {
     open.sort_by(|a, b| b.weight.cmp(&a.weight).then(a.name.cmp(b.name)));
     Report {
         unit: unit.to_owned(),
-        exposure: (exposed * 100).checked_div(total).unwrap_or(0),
+        exposure: exposed.saturating_mul(100).checked_div(total).unwrap_or(0),
         open,
         known,
     }

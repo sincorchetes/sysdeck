@@ -70,10 +70,12 @@ impl<A: Family> Cidr<A> {
     pub fn mask(self) -> u128 {
         let bits = u32::from(A::BITS);
         let prefix = u32::from(self.prefix).min(bits);
-        let all = 1u128.checked_shl(bits).map_or(u128::MAX, |one| one - 1);
+        let all = 1u128
+            .checked_shl(bits)
+            .map_or(u128::MAX, |one| one.saturating_sub(1));
         let host = 1u128
-            .checked_shl(bits - prefix)
-            .map_or(u128::MAX, |one| one - 1);
+            .checked_shl(bits.saturating_sub(prefix))
+            .map_or(u128::MAX, |one| one.saturating_sub(1));
         all & !host
     }
 
@@ -90,7 +92,7 @@ impl<A: Family> Cidr<A> {
     fn all_bits() -> u128 {
         1u128
             .checked_shl(u32::from(A::BITS))
-            .map_or(u128::MAX, |one| one - 1)
+            .map_or(u128::MAX, |one| one.saturating_sub(1))
     }
 }
 

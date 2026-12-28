@@ -142,7 +142,9 @@ fn packet(data: &[u8]) -> Option<(u8, &[u8], &[u8])> {
             0..=191 => (usize::from(first), rest),
             192..=223 => {
                 let (&second, rest) = rest.split_first()?;
-                let length = ((usize::from(first) - 192) << 8) + usize::from(second) + 192;
+                let length = (usize::from(first).saturating_sub(192) << 8)
+                    .saturating_add(usize::from(second))
+                    .saturating_add(192);
                 (length, rest)
             }
             255 => big_endian(rest, 4)?,
