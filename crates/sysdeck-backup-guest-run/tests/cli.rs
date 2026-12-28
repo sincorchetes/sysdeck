@@ -22,7 +22,10 @@ fn run(args: &[&str]) -> (Option<i32>, String, String) {
 fn the_help_and_the_version_are_answered_with_zero_on_the_output() {
     let (code, out, err) = run(&["--help"]);
     assert_eq!((code, err.as_str()), (Some(0), ""));
-    assert!(out.contains("serve | sweep | pin UUID"), "{out}");
+    assert!(
+        out.contains("serve [libvirt-asks-polkit] | sweep | pin UUID"),
+        "{out}"
+    );
     let (code, out, err) = run(&["-V"]);
     assert_eq!((code, err.as_str()), (Some(0), ""));
     assert!(out.starts_with("sysdeck-backup-guest-run "), "{out}");

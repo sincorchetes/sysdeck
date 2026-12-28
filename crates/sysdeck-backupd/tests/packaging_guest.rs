@@ -13,6 +13,7 @@ const TMPFILES: &str = include_str!("../../../packaging/tmpfiles.conf");
 const SYSUSERS: &str = include_str!("../../../packaging/sysusers.conf");
 const MAKEFILE: &str = include_str!("../../../packaging/Makefile");
 const RULES: &str = include_str!("../../../packaging/polkit-rules.js");
+const GUEST_RULE: &str = include_str!("../../../packaging/polkit-backup-guest.rules.example");
 const README: &str = include_str!("../../../packaging/README.md");
 
 const USER: &str = "sysdeck-backup-guest";
@@ -100,8 +101,16 @@ fn the_connection_is_the_input_and_nothing_it_prints_goes_to_the_client() {
     assert!(
         value(&service, "ExecStart")
             .iter()
-            .all(|line| line.ends_with("sysdeck-backup-guest-run serve"))
+            .all(|line| line.ends_with("sysdeck-backup-guest-run serve @LIBVIRT@"))
     );
+    // What the Makefile puts there is nothing, unless whoever installs says otherwise: the
+    // program then reads the configuration of libvirt for itself.
+    assert!(
+        MAKEFILE
+            .lines()
+            .any(|line| line.trim_end() == "LIBVIRT    ?=")
+    );
+    assert!(MAKEFILE.contains("-e 's|@LIBVIRT@|$(LIBVIRT)|g'"));
 }
 
 #[test]
@@ -155,8 +164,57 @@ fn the_folders_are_the_ones_of_the_code_and_the_instances_do_not_take_them_from_
 }
 
 #[test]
+fn the_rules_that_are_installed_let_nobody_into_libvirt() {
+    // What the connection to libvirt is worth is a setting of the machine: the package does not
+    // decide it for whoever installs it.
+    let code: String = RULES
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect();
+    assert!(!code.contains("libvirt"), "{code}");
+    assert!(!code.contains(USER), "{code}");
+    let installed: Vec<&str> = MAKEFILE
+        .lines()
+        .filter(|line| {
+            line.contains("polkit-backup-guest.rules.example") && line.contains("install")
+        })
+        .collect();
+    assert_eq!(installed.len(), 1, "{installed:?}");
+    assert!(
+        installed[0].contains("$(DATADIR)/doc/sysdeck/"),
+        "{installed:?}"
+    );
+    assert!(!installed[0].contains("rules.d"), "{installed:?}");
+}
+
+#[test]
+fn the_rule_to_copy_names_the_machines_and_says_what_libvirt_must_ask_first() {
+    assert!(GUEST_RULE.contains("access_drivers = [ \"polkit\" ]"));
+    let freeze = GUEST_RULE
+        .split("org.libvirt.api.domain.fs-freeze")
+        .nth(1)
+        .expect("the freeze");
+    let condition = freeze.split("return").next().unwrap_or_default();
+    assert!(
+        condition.contains("MACHINES.indexOf(action.lookup(\"domain_uuid\")) >= 0"),
+        "{condition}"
+    );
+    // As it is shipped the list is empty: no machine until somebody writes one.
+    let list = GUEST_RULE
+        .split("var MACHINES = [")
+        .nth(1)
+        .and_then(|rest| rest.split("];").next())
+        .expect("the list");
+    assert!(
+        list.lines()
+            .all(|line| line.trim().is_empty() || line.trim().starts_with("//")),
+        "{list}"
+    );
+}
+
+#[test]
 fn polkit_gives_the_unit_the_connection_and_the_freeze_and_nothing_else() {
-    let rule = RULES
+    let rule = GUEST_RULE
         .split("polkit.addRule(")
         .find(|block| block.contains(&format!("\"{USER}\"")))
         .expect("a rule for the unit");
@@ -176,10 +234,10 @@ fn polkit_gives_the_unit_the_connection_and_the_freeze_and_nothing_else() {
         "it is judged by its user"
     );
     assert!(!rule.contains("isInGroup"), "and not by a group");
-    assert_eq!(rule.matches("polkit.Result.YES").count(), 1);
+    assert_eq!(rule.matches("polkit.Result.YES").count(), 2);
     assert_eq!(
         rule.matches("polkit.Result.").count(),
-        1,
+        2,
         "never AUTH or NOT_AUTHORIZED"
     );
 }

@@ -89,6 +89,25 @@ let
     # when it closes is lost.
     time.sleep(1)
   '';
+  # The program as a unit of another distribution starts it: `serve` and nothing after it, with a
+  # connection as its input.
+  unvouched = ''
+    import socket, subprocess
+    ours, theirs = socket.socketpair()
+    ours.sendall(b"freeze 0000000000000001 vg0/images\n")
+    done = subprocess.run(["${programs}/bin/sysdeck-backup-guest-run", "serve"],
+                          stdin=theirs, stderr=subprocess.PIPE, text=True)
+    theirs.close()
+    ours.settimeout(5)
+    print("EXIT", done.returncode)
+    print(done.stderr)
+    # A program that ended with the request unread leaves a reset, which is no answer either.
+    try:
+        said = ours.recv(64)
+    except ConnectionResetError:
+        said = b""
+    print("REPLY", said)
+  '';
 in
 pkgs.testers.runNixOSTest {
   name = "sysdeck-backups-guest";
@@ -115,6 +134,7 @@ pkgs.testers.runNixOSTest {
     environment.etc."g2.xml".text = domain "g2" uuidB "${imageDir}/other.img";
     environment.etc."guest-client.py".text = client;
     environment.etc."guest-control.py".text = control;
+    environment.etc."guest-unvouched.py".text = unvouched;
     environment.systemPackages = [ programs ] ++ (with pkgs; [
       python3 lvm2 e2fsprogs btrfs-progs util-linux coreutils
     ]);
@@ -125,5 +145,18 @@ pkgs.testers.runNixOSTest {
     UUID_B = "${uuidB}"
     PIN = "${pin}"
     IMAGES = "${imageDir}"
-  '' + builtins.readFile ./fixtures/guest-test.py;
+  '' + builtins.readFile ./fixtures/guest-test.py + ''
+
+    # Where libvirt is not told to ask polkit about each call, the connection for writing is the
+    # whole of libvirt, so the unit serves nothing (H4 of docs/design/security-audit.md). On NixOS
+    # the configuration of libvirt is a file of the store, so the unit of the module is told that
+    # polkit is asked (the module does not build a system where it is not), which is why the
+    # experiments above could freeze. The program by itself, as the unit runs it elsewhere, finds
+    # no configuration to read here: it must end with 2, say why, and answer nothing.
+    machine.succeed("systemctl cat sysdeck-backup-guest-run@.service | grep -q 'sysdeck-backup-guest-run serve libvirt-asks-polkit$'")
+    code, out = machine.execute(as_user("sysdeck-backup-guest", "python3 /etc/guest-unvouched.py") + " 2>&1")
+    assert code == 0 and "EXIT 2" in out and "REPLY b'''" in out, (code, out)
+    assert "libvirt is not told to ask polkit" in out, out
+    finding("no_polkit_driver", "nothing is served and the program says why")
+  '';
 }

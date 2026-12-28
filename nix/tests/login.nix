@@ -76,6 +76,10 @@ pkgs.testers.runNixOSTest {
     machine.succeed(inside + "touch /var/lib/sysdeck-greeter/.probe")
     machine.succeed(inside + f"touch /run/user/{uid}/.probe")
     machine.fail(inside + "touch /etc/.probe")
+    # /run is read-only too, which the unit has to say by hand (`ReadOnlyPaths=/run`): with the
+    # options that hide the settings of the kernel, systemd would leave it writable.
+    machine.fail(inside + "touch /run/.probe")
+    machine.fail(inside + "touch /run/systemd/.probe")
     machine.fail(inside + "touch /var/.probe")
     machine.fail(inside + "test -e /tmp/host-marker")
     machine.succeed("systemctl is-active sysdeck-greeter.service")

@@ -1,0 +1,37 @@
+// The rule of polkit of the unit that freezes the libvirt guests of the system backups
+// (sysdeck-backup-guest-run). It is NOT installed where polkit reads it: with it, the user
+// sysdeck-backup-guest may connect to libvirt for writing, and what that is worth depends on the
+// machine.
+//
+// Before copying it to /etc/polkit-1/rules.d/61-sysdeck-backup-guest.rules:
+//
+//   1. libvirt must ask polkit about each call. In /etc/libvirt/libvirtd.conf, and in
+//      /etc/libvirt/virtqemud.conf where the daemons are the split ones:
+//
+//          access_drivers = [ "polkit" ]
+//
+//      and the daemon started again. Without that line a connection for writing may do anything
+//      to any machine, and to the host through one. The unit reads those files and serves
+//      nothing while the line is missing, whatever this rule says.
+//
+//   2. MACHINES must hold the uuid of each machine of /etc/sysdeck/backup-guests and no other,
+//      in lower case. libvirt gives polkit the uuid of the machine as `domain_uuid`.
+//
+// It allows two things and nothing else: to connect for writing, and to freeze and thaw (one
+// action for both) the machines of the list.
+var MACHINES = [
+    // "11111111-2222-3333-4444-555555555555",
+];
+
+polkit.addRule(function (action, subject) {
+    if (subject.user != "sysdeck-backup-guest") {
+        return;
+    }
+    if (action.id == "org.libvirt.unix.manage") {
+        return polkit.Result.YES;
+    }
+    if (action.id == "org.libvirt.api.domain.fs-freeze" &&
+        MACHINES.indexOf(action.lookup("domain_uuid")) >= 0) {
+        return polkit.Result.YES;
+    }
+});

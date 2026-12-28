@@ -59,8 +59,11 @@ TOOLDIR     ?= /usr/sbin:/usr/bin
 # For a real copy: make install CAPTURE='--capture /run/sysdeck-backup-capture.sock'
 REPOSITORY ?= /var/lib/sysdeck-backup-repository
 CAPTURE    ?=
+# What the unit that freezes guests is told about libvirt: nothing, so that it reads the
+# configuration of libvirt for itself (see sysdeck-backup-guest-run@.service.in).
+LIBVIRT    ?=
 
-SUBST = sed -e 's|@LIBEXECDIR@|$(LIBEXECDIR)|g' -e 's|@TOOLDIR@|$(TOOLDIR)|g' -e 's|@REPOSITORY@|$(REPOSITORY)|g' -e 's|@CAPTURE@|$(CAPTURE)|g'
+SUBST = sed -e 's|@LIBEXECDIR@|$(LIBEXECDIR)|g' -e 's|@TOOLDIR@|$(TOOLDIR)|g' -e 's|@REPOSITORY@|$(REPOSITORY)|g' -e 's|@CAPTURE@|$(CAPTURE)|g' -e 's|@LIBVIRT@|$(LIBVIRT)|g'
 
 .PHONY: install install-window install-login install-apparmor uninstall activate
 
@@ -162,6 +165,8 @@ install:
 	install -Dm0644 modules-load.conf $(DESTDIR)$(MODULESLOADDIR)/sysdeck-backup.conf
 	install -Dm0644 ../data/polkit/org.sysdeck.policy $(DESTDIR)$(DATADIR)/polkit-1/actions/org.sysdeck.policy
 	install -Dm0644 polkit-rules.js $(DESTDIR)$(DATADIR)/polkit-1/rules.d/60-sysdeck.rules
+	# Not where polkit reads it: whoever freezes guests fills it in and copies it (see the file).
+	install -Dm0644 polkit-backup-guest.rules.example $(DESTDIR)$(DATADIR)/doc/sysdeck/polkit-backup-guest.rules.example
 	# The font of the icons, with its license beside it, as the OFL asks.
 	install -Dm0644 ../data/fonts/sysdeck-icons.ttf $(DESTDIR)$(DATADIR)/fonts/sysdeck-icons/sysdeck-icons.ttf
 	install -Dm0644 ../data/fonts/OFL.txt $(DESTDIR)$(DATADIR)/fonts/sysdeck-icons/OFL.txt
@@ -191,6 +196,7 @@ uninstall:
 	rm -f $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle@.service $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run-zfs $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run-btrfs $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-cycle $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-capture $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-restorer $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-custody $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-maintain $(DESTDIR)$(UNITDIR)/sysdeck-backup-maintain.service
 	if [ -z "$(DESTDIR)" ] && [ -d /etc/netplan ]; then chgrp root /etc/netplan /etc/netplan/*.yaml; chmod 0755 /etc/netplan; chmod 0600 /etc/netplan/*.yaml; fi
 	rm -f $(DESTDIR)$(DATADIR)/polkit-1/rules.d/60-sysdeck.rules
+	rm -f $(DESTDIR)$(DATADIR)/doc/sysdeck/polkit-backup-guest.rules.example
 	# What sysdeck set in the kernel does not outlive it.
 	if [ -z "$(DESTDIR)" ]; then rm -f /etc/sysctl.d/90-sysdeck.conf /etc/systemd/logind.conf.d/90-sysdeck.conf; fi
 	rm -f $(DESTDIR)$(TMPFILESDIR)/sysdeck.conf $(DESTDIR)$(MODULESLOADDIR)/sysdeck-backup.conf

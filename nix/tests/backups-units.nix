@@ -7,6 +7,9 @@
 #
 #   - a whole run through the real flow, backupd -> socket -> cycle -> the classes, on a classic and on a
 #     thin volume, and nothing of it is left;
+#   - the class that makes snapshots under the file-system sandbox of its unit: it writes the three
+#     folders of LVM and a `/tmp` of its own, and no other place it tries; a run under it archives the
+#     metadata and leaves the backup of the group current;
 #   - a volume that is not on the list of root's is refused by the service, and by the class even when
 #     it is asked directly; the classes refuse each other's verbs; whoever is not in the group cannot
 #     connect;
@@ -56,6 +59,21 @@ pkgs.testers.runNixOSTest {
     systemd.services."sysdeck-backup-run-mount@".serviceConfig.ExecStartPre =
       pkgs.writeShellScript "stall-mount" ''
         if [ -e /run/stall-mount ]; then ${pkgs.coreutils}/bin/sleep 25; fi
+        exit 0
+      '';
+    # Only this test: while /run/probe-snapshot exists, the class that makes snapshots first tries to
+    # write a file in each of these places, under the sandbox of its unit, and says in the journal
+    # which it could. A file of the kernel is written with what it already says.
+    systemd.services."sysdeck-backup-run-snapshot@".serviceConfig.ExecStartPre =
+      pkgs.writeShellScript "probe-snapshot" ''
+        [ -e /run/probe-snapshot ] || exit 0
+        for d in /etc /etc/lvm /etc/sysdeck /run /run/lvm /run/sysdeck-backup-mnt /root /home /var/lib /usr \
+            /dev /dev/shm /tmp /var/tmp /etc/lvm/archive /etc/lvm/backup /run/lock/lvm; do
+          if ${pkgs.coreutils}/bin/touch $d/snapshot-class-probe 2>/dev/null; then echo "PROBE $d yes" >&2; else echo "PROBE $d no" >&2; fi
+        done
+        for f in /proc/sys/vm/swappiness /sys/kernel/mm/ksm/run; do
+          if { ${pkgs.coreutils}/bin/cat $f > $f; } 2>/dev/null; then echo "PROBE $f yes" >&2; else echo "PROBE $f no" >&2; fi
+        done
         exit 0
       '';
   };
@@ -157,6 +175,56 @@ pkgs.testers.runNixOSTest {
             nothing_left()
             assert sh("ls /run/sysdeck-backup | grep -E '[.]lock$'")[0] != 0, "a lock file is left by a run that ended"
     attempt("2. a whole run through the real units, on a classic and on a thin volume", whole_runs)
+
+    # --- 2b. what the class that makes snapshots may write (M10 of the security audit) ---------------
+    def the_snapshot_class_is_strict():
+        lvm = ["/run/lock/lvm", "/etc/lvm/archive", "/etc/lvm/backup"]
+        show = lambda prop: sh(f"systemctl show -p {prop} --value sysdeck-backup-run-snapshot@probe.service")[1]
+        props = {p: show(p) for p in ["ProtectSystem", "ReadWritePaths", "ReadOnlyPaths", "ProtectHome", "PrivateTmp",
+                                      "ProtectKernelModules", "ProtectKernelLogs", "RestrictNamespaces", "MountAPIVFS"]}
+        finding("snapshot-class-sandbox", str(props))
+        assert props["ProtectSystem"] == "strict", props
+        assert props["ReadWritePaths"].split() == lvm, props
+        assert props["ReadOnlyPaths"].split() == ["/run", "/dev", "/sys", "/proc/sys", "-/proc/sysrq-trigger"], props
+        assert props["ProtectHome"] == "yes" and props["PrivateTmp"] == "yes" and props["MountAPIVFS"] == "no", props
+        _, folders = sh("stat -c '%n %U:%G %a' " + " ".join(lvm))
+        finding("folders-of-lvm", folders.replace("\n", " | "))
+        assert folders.splitlines() == [f"{d} root:root 700" for d in lvm], folders
+
+        # A run under it keeps the copies of the metadata as LVM does outside: the snapshot made and the
+        # snapshot removed are two changes of the group, each archived, and the backup is the group as it is.
+        archives = lambda: int(sh("ls /etc/lvm/archive | wc -l")[1])
+        before, runs = archives(), ended()
+        status, out = bus("alice", "RunNow", "sb", "vg0/data", "false")
+        assert status == 0, out
+        machine.wait_until_succeeds(f"test $(journalctl -b -o cat --no-pager -u 'sysdeck-backup-cycle@*.service' | grep -c ' ended ') -gt {runs}", timeout=120)
+        line = [l for l in cycle_log().splitlines() if " ended " in l][-1]
+        assert "ended Done" in line and "left 0" in line, line
+        _, backup = sh("grep -m1 seqno /etc/lvm/backup/vg0 | tr -dc 0-9")
+        _, group = sh("vgs --noheadings -o vg_seqno vg0 | tr -dc 0-9")
+        finding("metadata-after-a-run", f"archives {before} -> {archives()}; seqno of the backup {backup}, of the group {group}")
+        assert archives() >= before + 2 and backup == group, (before, archives(), backup, group)
+        nothing_left()
+
+        # What it can write, tried by the unit itself: the three folders of LVM and a /tmp of its own.
+        ask = lambda line: sh(f"printf '{line}\\n' | runuser -u sysdeck-backup -- socat -t 5 - UNIX-CONNECT:/run/sysdeck-backup-snapshot.sock")
+        machine.succeed("touch /run/probe-snapshot")
+        status, out = ask("list")
+        machine.succeed("rm -f /run/probe-snapshot")
+        assert out.startswith("OK"), out
+        machine.succeed("journalctl --sync")
+        _, said = sh("journalctl -b -o cat --no-pager -u 'sysdeck-backup-run-snapshot@*.service' | grep '^PROBE '")
+        could = {l.split()[1]: l.split()[2] for l in said.splitlines()}
+        finding("snapshot-class-writes", ", ".join(f"{k} {v}" for k, v in could.items()))
+        assert len(could) == 19, could
+        private = ["/tmp", "/var/tmp"]
+        for place, answer in could.items():
+            assert answer == ("yes" if place in lvm + private else "no"), f"{place}: {answer}"
+        _, host = sh("find /etc /root /home /var /usr /run /dev /tmp -name snapshot-class-probe")
+        finding("snapshot-class-writes-on-the-host", host.replace("\n", ", "))
+        assert sorted(host.split()) == sorted(d + "/snapshot-class-probe" for d in lvm), host
+        machine.succeed("rm -f " + " ".join(d + "/snapshot-class-probe" for d in lvm))
+    attempt("2b. the class that makes snapshots writes the folders of LVM and nothing else", the_snapshot_class_is_strict)
 
     # --- 3. the list of root's -----------------------------------------------------------------------
     def the_list():

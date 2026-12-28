@@ -21,18 +21,12 @@ pub fn run(args: &[OsString]) -> ExitCode {
             eprintln!("{usage}");
             REFUSED
         }
-        Ok(Action::Serve) => match connection_on_stdin() {
-            Ok(stream) => serve_one(
-                stream,
-                &Paths::system(),
-                &RpcHypervisor::system(),
-                &RealHost,
-            ),
-            Err(_) => {
-                eprintln!("sysdeck-backup-guest-run: the standard input is not a connection");
-                FAILED
-            }
-        },
+        Ok(Action::Serve) => serve_with(Paths::system()),
+        Ok(Action::ServeVouched) => serve_with(Paths {
+            libvirt: None,
+            ..Paths::system()
+        }),
+        // Not held back by what libvirt asks polkit (`cmd::serve_one`): it only thaws.
         Ok(Action::Sweep) => sweep_now(&Paths::system(), &RpcHypervisor::system()),
         Ok(Action::Pin(uuid)) => pin_of(
             &RpcHypervisor::system_read_only(),
@@ -40,4 +34,15 @@ pub fn run(args: &[OsString]) -> ExitCode {
             &mut std::io::stdout(),
         ),
     })
+}
+
+/// The connection that systemd accepted, served with the paths of the system.
+fn serve_with(paths: Paths) -> u8 {
+    match connection_on_stdin() {
+        Ok(stream) => serve_one(stream, &paths, &RpcHypervisor::system(), &RealHost),
+        Err(_) => {
+            eprintln!("sysdeck-backup-guest-run: the standard input is not a connection");
+            FAILED
+        }
+    }
 }

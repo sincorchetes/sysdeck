@@ -222,6 +222,8 @@ in
         # The file system and /proc: read-only but for the state and /run/user, where the compositor
         # makes its Wayland socket (the reasons are in the template).
         ProtectSystem = "strict";
+        # Said by hand: next to the three options below, systemd leaves /run writable (the template).
+        ReadOnlyPaths = [ "/run" ];
         ReadWritePaths = [ "/run/user" ];
         PrivateTmp = true;
         ProtectProc = "invisible";

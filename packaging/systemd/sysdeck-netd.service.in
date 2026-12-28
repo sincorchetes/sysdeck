@@ -21,6 +21,10 @@ UMask=0077
 
 NoNewPrivileges=true
 ProtectSystem=strict
+# `ProtectSystem=strict` alone leaves /run read-only, but not next to `ProtectKernelTunables=`,
+# `ProtectControlGroups=` or `ProtectProc=`: with any of them /run is writable again (measured,
+# docs/design/security-audit.md). So it is said by hand; what the unit may write there is named.
+ReadOnlyPaths=/run
 ProtectHome=true
 PrivateTmp=true
 PrivateDevices=true

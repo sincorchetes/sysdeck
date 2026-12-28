@@ -162,6 +162,7 @@ let
     for u in ${lib.concatStringsSep " " units}; do
       sed -e 's|@LIBEXECDIR@|${bin}|g' -e 's|@TOOLDIR@|${cfg.toolsPackage}/bin|g' \
         -e 's|@REPOSITORY@|${toString cfg.repository}|g' -e 's|@CAPTURE@|${captureFlag}|g' \
+        -e 's|@LIBVIRT@|libvirt-asks-polkit|g' \
         ${../packaging/systemd}/$u.service.in > $out/lib/systemd/system/$u.service
     done
     ${lib.optionalString copying "for t in ${lib.concatStringsSep " " timers}; do cp ${../packaging/systemd}/$t.timer $out/lib/systemd/system/$t.timer; done"}
@@ -467,6 +468,13 @@ in
           message = "services.sysdeckd.backups.quiesce.domains needs programs.sysdeck.machines.systemConnection.enable (and so programs.sysdeck.machines.enable): the unit that freezes the guests talks to libvirtd, which must judge each call by polkit (access_drivers = [ \"polkit\" ]) on a socket that polkit alone guards. It is not turned on from here: opening libvirtd to polkit is a decision of its own, and the group libvirtd is not a way round it.";
         }
         {
+          # The unit that freezes is told that libvirt asks polkit, since the file libvirtd is
+          # started with is in the store and not where the unit could read it. So it is checked
+          # here, on the text that file is made of.
+          assertion = !guestsOn || lib.hasInfix "access_drivers = [ \"polkit\" ]" config.virtualisation.libvirtd.extraConfig;
+          message = "services.sysdeckd.backups.quiesce.domains: virtualisation.libvirtd.extraConfig must have the line access_drivers = [ \"polkit\" ] (programs.sysdeck.machines.systemConnection.enable writes it). Without it the unit that freezes the guests could do anything to any machine.";
+        }
+        {
           assertion = lib.all validVolume volumeNames;
           message = "services.sysdeckd.backups.volumes: each volume is written vg/lv, with names of LVM (letters, digits and + _ . -, not starting with -). Wrong: ${toString (lib.filter (v: !validVolume v) volumeNames)}";
         }
@@ -577,11 +585,15 @@ in
       # What `packaging/tmpfiles.conf` has for the backups: the journals and the locks are a folder of
       # the user of the runs, which its group reads (the service on the bus is in it), and where the
       # snapshots are mounted is root's alone, not under it. The records that a version before this
-      # one left were for their owner alone.
+      # one left were for their owner alone. The last three are the folders of LVM that the class that
+      # makes snapshots may write.
       systemd.tmpfiles.rules = [
         "d /run/sysdeck-backup 0750 ${user} ${user} -"
         "d /run/sysdeck-backup-mnt 0700 root root -"
         "z /var/lib/sysdeck-backup/* 0640 - - -"
+        "d /run/lock/lvm 0700 root root -"
+        "d /etc/lvm/archive 0700 root root -"
+        "d /etc/lvm/backup 0700 root root -"
       ] ++ lib.optional guestsOn "d /run/sysdeck-backup-guest 0700 ${guestUser} ${guestUser} -";
 
       environment.etc."sysdeck/backup-volumes" = {

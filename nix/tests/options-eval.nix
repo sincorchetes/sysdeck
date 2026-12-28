@@ -120,6 +120,10 @@ let
     "backups: the folders are the state of the user and the mounts of root" =
       lib.elem "d /run/sysdeck-backup 0750 sysdeck-backup sysdeck-backup -" backups.systemd.tmpfiles.rules
       && lib.elem "d /run/sysdeck-backup-mnt 0700 root root -" backups.systemd.tmpfiles.rules;
+    "backups: the folders of LVM that the class that makes snapshots may write are made, and only with the backups on" =
+      lib.all (d: lib.elem "d ${d} 0700 root root -" backups.systemd.tmpfiles.rules
+        && !(lib.any (lib.hasInfix d) minimal.systemd.tmpfiles.rules))
+        [ "/run/lock/lvm" "/etc/lvm/archive" "/etc/lvm/backup" ];
     "backups: polkit is on and its actions are installed, with nothing else of sysdeck on" =
       backups.security.polkit.enable
       && lib.any (p: (p.name or "") == "org.sysdeck.policy") backups.environment.systemPackages
