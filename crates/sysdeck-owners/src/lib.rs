@@ -3,8 +3,11 @@
 //! says of itself.
 //!
 //! An owner is a file named like one of the names the service lists that **belongs to root and
-//! that nobody else can write**, in a folder that is the same. A program of the user cannot make
-//! such a file, so it cannot become an owner by copying itself or by being named `sysdeck`.
+//! that nobody else can write**, in a folder that is the same, and that **is the file at its
+//! path as whoever checks sees it**. A program of the user cannot make such a file, so it cannot
+//! become an owner by copying itself or by being named `sysdeck`; and it cannot borrow the name
+//! and the folder of an owner for another file of root's by mounting that file over the path in
+//! a namespace of its own, since the path is looked at from outside that namespace.
 
 #![forbid(unsafe_code)]
 
@@ -32,8 +35,6 @@ pub use programs::{Program, Unidentified};
 
 /// The user that must own an owner's file and its folder.
 pub const ROOT: u32 = 0;
-/// What the kernel adds to the link of an executable that was replaced or removed while it runs.
-const DELETED: &str = " (deleted)";
 /// The bits of a mode that let the group or anyone else write.
 const OTHERS_WRITE: u32 = 0o022;
 
@@ -75,6 +76,12 @@ pub fn of_process(proc: &Path, pid: u32, trusted: u32, names: &[&str]) -> Result
     let file = file
         .metadata()
         .map_err(|error| unread(pid, "its file", &error))?;
+    // The link says where the file is in the namespace of the process, which may be one of its
+    // own with another file mounted there. What is at that path here must be the file that runs.
+    let there = std::fs::symlink_metadata(&target).map_err(|_| Denied::NotOwner(shown.clone()))?;
+    if (there.dev(), there.ino()) != (file.dev(), file.ino()) {
+        return Err(Denied::NotOwner(shown));
+    }
     let folder = target.parent().map(Path::to_owned).unwrap_or_default();
     let folder = std::fs::metadata(folder).map_err(|_| Denied::NotOwner(shown.clone()))?;
     if is_kept(file.uid(), file.mode(), trusted) && is_kept(folder.uid(), folder.mode(), trusted) {
@@ -109,11 +116,12 @@ pub(crate) fn cause_of(error: &std::io::Error) -> &'static str {
     }
 }
 
-/// The file name is one of the names, ignoring what the kernel adds to a replaced binary.
+/// The file name is one of the names. A binary that was replaced or removed while it runs has
+/// ` (deleted)` after its name, which is no name of an owner: nothing is at its path any more, or
+/// another file is, so it could not be told to be the file that runs.
 fn is_named_like_an_owner(path: &Path, names: &[&str]) -> bool {
     let name = path.file_name().and_then(|name| name.to_str());
-    name.map(|name| name.strip_suffix(DELETED).unwrap_or(name))
-        .is_some_and(|name| names.contains(&name))
+    name.is_some_and(|name| names.contains(&name))
 }
 
 /// Belongs to `trusted` and cannot be written by the group or by anyone else.

@@ -81,10 +81,26 @@ fn a_program_with_another_name_is_not_an_owner_however_safe_its_file() {
 }
 
 #[test]
-fn the_mark_of_a_replaced_binary_is_ignored_but_nothing_else_after_the_name() {
+fn a_file_that_is_not_the_one_at_its_path_is_not_an_owner() {
+    // What a mount of the user's own does: the link names the path of an owner, and what runs
+    // is another file, as well kept as an owner's.
+    let scratch = Scratch::new("elsewhere");
+    scratch.process("sysdeck", 0o755, 0o755);
+    assert_eq!(of_process(&scratch.0, 7, me(), NAMES), Ok(()));
+    let other = scratch.0.join("other");
+    fs::create_dir_all(&other).unwrap();
+    fs::write(other.join("busctl"), b"y").unwrap();
+    let named = scratch.0.join("bin").join("sysdeck");
+    fs::remove_file(&named).unwrap();
+    symlink(other.join("busctl"), &named).unwrap();
+    assert!(not_owner(of_process(&scratch.0, 7, me(), NAMES)));
+}
+
+#[test]
+fn a_binary_that_was_replaced_while_it_ran_is_not_an_owner_and_nothing_after_the_name_is_ignored() {
     let scratch = Scratch::new("deleted");
     scratch.process("sysdeck (deleted)", 0o755, 0o755);
-    assert_eq!(of_process(&scratch.0, 7, me(), NAMES), Ok(()));
+    assert!(not_owner(of_process(&scratch.0, 7, me(), NAMES)));
     let scratch = Scratch::new("deleted-twice");
     scratch.process("sysdeck (deleted) (deleted)", 0o755, 0o755);
     assert!(not_owner(of_process(&scratch.0, 7, me(), NAMES)));
