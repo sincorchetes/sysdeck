@@ -20,7 +20,6 @@ use sysdeck_confine::confine_or_stop;
 use sysdeck_core::hardening::keep_memory_private;
 use sysdeck_owners::Probe;
 use tokio::sync::Notify;
-use zbus::Connection;
 
 /// The runtime starts after the service has confined itself (`sysdeck-confine`): Landlock holds
 /// back the thread that asks and the ones it makes afterwards, not those that already run. There
@@ -52,7 +51,7 @@ async fn serve(probe: Arc<Probe>) -> Result<(), Box<dyn Error>> {
     let watched = history.clone();
     let quit = Arc::new(Notify::new());
     let lost = keep_following(move || watch::follow(watched), quit.clone());
-    let session = Connection::session().await?;
+    let session = sysdeck_serving::session().await?;
     let service = Service::new(
         history,
         Arc::new(on_the_bus(session.clone(), probe)),

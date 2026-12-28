@@ -53,7 +53,7 @@ pub enum Message {
 /// panel (the sender) or the UI is gone.
 pub fn job(commands: mpsc::Receiver<Command>) -> Job {
     Job::new(ID, move |out| async move {
-        match Connection::system().await {
+        match sysdeck_serving::system().await {
             Ok(connection) => {
                 // The keyring is on the bus of the session; without it a VPN asks for its
                 // password each time, as it did.

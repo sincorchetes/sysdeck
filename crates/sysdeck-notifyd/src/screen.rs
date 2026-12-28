@@ -68,7 +68,7 @@ pub struct Screen {
 }
 
 pub fn run() -> Result<(), Box<dyn Error>> {
-    let session = block_on(zbus::Connection::session())?;
+    let session = block_on(sysdeck_serving::session())?;
     let (tell, requests) = channel::channel();
     block_on(bus::serve(&session, tell.clone()))?;
     let (outcomes, told) = mpsc::channel();

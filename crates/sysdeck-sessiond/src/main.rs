@@ -17,7 +17,7 @@ async fn main() -> zbus::Result<()> {
     let lock_minutes = std::env::var("SYSDECK_SESSIOND_LOCK_MINUTES")
         .ok()
         .and_then(|minutes| minutes.parse().ok());
-    let user = Connection::session().await?;
+    let user = sysdeck_serving::session().await?;
     let mut session = Session::new(Connection::system().await?, user.clone()).locking_with(locker);
     match sysdeck_sessiond::saver::serve(&user).await {
         Ok(holds) => session = session.holding_with(holds),
