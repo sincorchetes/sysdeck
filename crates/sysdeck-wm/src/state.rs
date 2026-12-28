@@ -34,6 +34,7 @@ use crate::inhibit::Inhibit;
 use crate::layers::layer_shell;
 use crate::lock::Lock;
 use crate::pointer::Extensions;
+use crate::record::Confirm;
 use crate::ruling::Ruling;
 use crate::sandbox::Sandbox;
 use crate::screen::Latency;
@@ -133,6 +134,8 @@ pub struct State {
     pub recording: Option<Client>,
     /// What the recorder is told for the part of the screen that the user is choosing.
     pub pending_area: Option<Vec<OsString>>,
+    /// The question about a recording that was asked for by file, while it is on the screen.
+    pub confirm: Confirm,
     /// The display of X programs, once `xwayland-satellite` was started.
     pub x_display: Option<OsString>,
     /// What listens for X programs and starts the satellite for them.
@@ -173,6 +176,7 @@ impl State {
             bell: Bell::new(display, events.clone()),
             toplevel_drag: ToplevelDrag::new(display),
             sandbox: Sandbox::new(display, events.clone()),
+            confirm: Confirm::new(events.clone()),
             idle: Idle::new(display, events),
             latency: Latency::new(),
             layer_shell: layer_shell(display),

@@ -76,7 +76,13 @@ Until now the supervisor and its worker ran in `xdm_t`, the domain of display ma
 
 **Found by the second login:** with the first session the terminal is left with the type of its user, and the second login needs the worker to take it from that type; and the end of a session needs `signal`. Without those two rules the second login **hung** the worker, with no message: it was seen only in enforcing, and the same run in permissive passed. That is the case for trying the whole life of a session and not one login.
 
-**Not verified:** the greeter of the **screen** (`sysdeck-greeter.service`, `cage`) was not run, and it has no domain yet (it stays as it was); users of other SELinux roles (`staff_u`, `user_u`; only `unconfined_u` was tried); a session that dies by itself; autologin and lock screens (the login manager has none). The AppArmor profile of `sysdeck-entryd` is still a draft in complain mode (Debian).
+**Not verified:** the greeter of the **screen** (`sysdeck-greeter.service`, `cage`) was not run, and it has no domain yet (it stays as it was); users of other SELinux roles (`staff_u`, `user_u`; only `unconfined_u` was tried); a session that dies by itself; autologin and lock screens (the login manager has none).
+
+### AppArmor (Debian)
+
+The profile `sysdeck-entryd` (`packaging/login/apparmor`) was a draft in complain mode; it is **in enforce now**. In complain it logged only four things that the draft lacked (the language of the machine, `/proc/<pid>/uid_map`, `SIGTERM` to the session at its end, and `net_admin`, which both programs ask for and go on without, so it is **not** given). The worker stays in the profile (`mrix`); `sysdeck-session-exec` leaves it (`Ux`), because what it starts is the session of the user. `systemctl`, which starts and stops the login screen, ran unconfined (`Ux`) and has a **child profile** now (`sysdeck-entryd//systemctl`): the bus of systemd and the reading of `/proc` that it does, and no other file of the machine. That restricts what it can touch, not what it can ask of systemd (the kernel of Debian does not mediate D-Bus messages), and the supervisor is root with `CAP_SETUID`, so it is a wall for files and nothing more.
+
+**Checked in Debian 13, profile in enforce, the same scenario as in AlmaLinux** (login, end of session and return of the login screen, a wrong password and an unknown user and then a right login, a locked account): all pass, and the only thing AppArmor refuses is `net_admin`. Least privilege, on a copy of the profile with a shell in place of the program: it cannot write in `/etc` or `/var/lib`, nor read `/root`, `/etc/fstab` or the home of a user, and it can write `/run/sysdeck` and read the folders of the sessions.
 
 ## What is not done
 

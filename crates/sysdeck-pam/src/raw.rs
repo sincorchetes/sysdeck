@@ -43,7 +43,9 @@ impl Raw {
         user: &UserName,
         conversation: Box<dyn Conversation>,
     ) -> Result<Self, Failure> {
-        let (service, user) = (service.to_c_string(), user.to_c_string());
+        let (Some(service), Some(user)) = (service.to_c_string(), user.to_c_string()) else {
+            return Err(Failure::unavailable(PAM_BUF_ERR));
+        };
         Self::start_with(conversation, |conv, handle| {
             // SAFETY (U2): both names are `CString`s that outlive the call; `conv` and `handle`
             // are valid for it. `pam_start` copies the `pam_conv` struct, and what its
@@ -61,7 +63,9 @@ impl Raw {
         user: &UserName,
         conversation: Box<dyn Conversation>,
     ) -> Result<Self, Failure> {
-        let (service, user) = (service.to_c_string(), user.to_c_string());
+        let (Some(service), Some(user)) = (service.to_c_string(), user.to_c_string()) else {
+            return Err(Failure::unavailable(PAM_BUF_ERR));
+        };
         Self::start_with(conversation, |conv, handle| {
             // SAFETY (U2): as `start`, and `confdir` outlives the call.
             unsafe {
@@ -181,8 +185,10 @@ impl Raw {
     /// Sets `NAME=value` in the environment PAM keeps for the session, which modules read.
     #[allow(unsafe_code)]
     pub(crate) fn set_env(&mut self, name: &EnvName, value: &EnvValue) -> c_int {
-        let entry = CString::new(format!("{}={}", name.as_str(), value.as_str()))
-            .expect("a checked name and value have no NUL");
+        // A checked name and value have no NUL; if one had, nothing is given to PAM.
+        let Ok(entry) = CString::new(format!("{}={}", name.as_str(), value.as_str())) else {
+            return self.done(PAM_BUF_ERR);
+        };
         // SAFETY (U2): the handle is live; `entry` outlives the call and `pam_putenv` copies it.
         let code = unsafe { pam_putenv(self.handle, entry.as_ptr()) };
         self.done(code)
@@ -190,7 +196,9 @@ impl Raw {
 
     #[allow(unsafe_code)]
     pub(crate) fn set_tty(&mut self, tty: &TtyName) -> c_int {
-        let tty = tty.to_c_string();
+        let Some(tty) = tty.to_c_string() else {
+            return self.done(PAM_BUF_ERR);
+        };
         // SAFETY (U2): the handle is live; `tty` outlives the call and `pam_set_item` copies it.
         let code = unsafe { pam_set_item(self.handle, PAM_TTY, tty.as_ptr().cast::<c_void>()) };
         self.done(code)

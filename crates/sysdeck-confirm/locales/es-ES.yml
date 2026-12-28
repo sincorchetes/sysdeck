@@ -1,0 +1,9 @@
+_version: 1
+confirm.title: "Grabación de pantalla"
+confirm.screen: "Un programa pide grabar tu pantalla."
+confirm.window: "Un programa pide grabar una ventana."
+confirm.area: "Un programa pide grabar una parte de tu pantalla, que elegirás tú."
+confirm.hint: "Di que no si no lo pediste en el menú de la barra."
+confirm.no: "No grabar"
+confirm.yes: "Grabar"
+confirm.help: "↑↓: elegir · Enter: aceptar · Esc: no grabar"

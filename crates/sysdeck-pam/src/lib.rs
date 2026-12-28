@@ -6,6 +6,20 @@
 //! purpose, in the place that needs it, with a `SAFETY` comment saying why it holds. No other
 //! crate of ours is meant to have any.
 #![deny(unsafe_code)]
+// What can panic or wrap is refused when the crate is built (L11 of
+// `docs/design/security-audit.md`): this code runs as root before anybody is logged in, part of
+// it inside a call of a library in C. The one place that counts what is in memory says so and
+// is allowed its sums by name (`envlist::take`). The tests may.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects
+    )
+)]
 
 mod conversation;
 mod converse;

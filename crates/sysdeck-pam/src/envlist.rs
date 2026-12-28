@@ -32,7 +32,10 @@ pub struct EnvVar {
 ///
 /// `list` is what `pam_getenvlist` returned: a non-null array of non-null, NUL-terminated,
 /// `malloc`'d strings that ends with a NULL, all owned by the caller and not used again.
-#[allow(unsafe_code)]
+// The sums here count what is in memory: the pointers of an array that exists, and the bytes of a
+// string that exists with its NUL. They cannot pass what an address can hold, and a sum that
+// stopped short of the truth would wipe and free less than what there is.
+#[allow(unsafe_code, clippy::arithmetic_side_effects)]
 pub(crate) unsafe fn take(list: *mut *mut c_char, free: Free) -> Result<Vec<EnvVar>, Failure> {
     let (mut vars, mut count, mut refused) = (Vec::new(), 0, false);
     loop {
@@ -77,11 +80,13 @@ pub(crate) unsafe fn take(list: *mut *mut c_char, free: Free) -> Result<Vec<EnvV
 
 /// `NAME=value` with a plain name, or nothing.
 fn split(entry: &[u8]) -> Option<EnvVar> {
-    let at = entry.iter().position(|&byte| byte == b'=')?;
-    let name = std::str::from_utf8(&entry[..at]).ok()?;
+    // The name is what is before the first `=`, and the value all that is after it.
+    let mut parts = entry.splitn(2, |&byte| byte == b'=');
+    let (name, value) = (parts.next()?, parts.next()?);
+    let name = std::str::from_utf8(name).ok()?;
     Some(EnvVar {
         name: EnvName::new(name).ok()?,
-        value: entry[at + 1..].to_vec(),
+        value: value.to_vec(),
     })
 }
 

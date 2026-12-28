@@ -133,4 +133,4 @@ Tick each on each system; for anything that fails, send `sudo bash packaging/log
 - **SELinux:** the module `selinux/sysdeck_login.*` gives the supervisor and the worker a domain
   each (`docs/design/mac-policies.md`). The login screen itself (`cage`) has none yet, and only
   users of the `unconfined_u` kind were tried.
-- **AppArmor:** the profile is in complain mode and blocks nothing.
+- **AppArmor:** the profile of `sysdeck-entryd` is in enforce (`docs/design/mac-policies.md`). The login screen itself (`cage`) has none yet.

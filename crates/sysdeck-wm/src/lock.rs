@@ -162,6 +162,7 @@ impl State {
     /// Takes the screen and the input away from everything else.
     pub fn lock_now(&mut self) {
         self.close_menu();
+        self.forget_question("the screen was locked");
         self.drag = None;
         let (serial, time) = (SERIAL_COUNTER.next_serial(), InputTime::now());
         if let Some(pointer) = self.seat.get_pointer() {

@@ -6832,6 +6832,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-confirm"
+version = "0.1.0"
+dependencies = [
+ "rust-i18n",
+ "sys-locale",
+ "sysdeck-cli",
+ "sysdeck-core",
+ "sysdeck-overlay",
+ "sysdeck-testutil",
+]
+
+[[package]]
 name = "sysdeck-containers"
 version = "0.1.0"
 dependencies = [

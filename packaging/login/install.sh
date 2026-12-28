@@ -107,13 +107,13 @@ do_install() {
   done
   remove_old_dropin
   if selinux_active; then
-    say "SELinux: sysdeck-entryd runs in the domain of display managers"
+    say "SELinux: the module of the login manager (a domain for the supervisor and one for the worker)"
     label_selinux
   fi
   # After the labels, which systemd reads when it loads a unit.
   systemctl daemon-reload
   if apparmor_active; then
-    say "AppArmor: profile loaded in complain mode (it blocks nothing)"
+    say "AppArmor: profile loaded (enforce)"
     place "$here/apparmor/sysdeck-entryd" "$apparmor_profile" 0644
     apparmor_parser -r "$apparmor_profile"
   fi

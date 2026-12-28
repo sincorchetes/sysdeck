@@ -73,6 +73,21 @@ pkgs.testers.runNixOSTest {
             "chown alice $d/.asked && chmod 600 $d/.asked && mv $d/.asked $d/record-request"
         )
 
+    # A recording that a file asks for is confirmed on the screen (M2 of the security audit): any
+    # program of the user can write that file. The box starts on "do not record".
+    box = "pgrep -u alice -f bin/sysdeck-confirm"
+
+    def box_is_there():
+        machine.wait_until_succeeds(box, timeout=30)
+        # The program is there before its box is drawn and has the keyboard.
+        machine.sleep(8)
+
+    def say_yes():
+        box_is_there()
+        machine.send_key("down")
+        machine.send_key("ret")
+        machine.wait_until_fails(box, timeout=30)
+
     def videos():
         return int(machine.succeed("ls /home/alice/Videos 2>/dev/null | grep -c mp4 || true").strip() or 0)
 
@@ -105,16 +120,37 @@ pkgs.testers.runNixOSTest {
 
     # The screen, asked for as the menu asks: the recorder starts, says since when it records, and
     # the request is forgotten. Pausing and going on, and then stopping it.
+    # Enter alone is no, and so is Escape: nothing is recorded, and the request is forgotten.
+    for key in ["ret", "esc"]:
+        ask("screen")
+        box_is_there()
+        machine.screenshot(f"asking-{key}")
+        machine.fail(recorder)
+        machine.send_key(key)
+        machine.wait_until_fails(box, timeout=30)
+        machine.sleep(2)
+        machine.fail(recorder)
+        machine.fail(f"ls {folder}/record-request")
+    assert videos() == 0, videos()
+    # One question at a time: a second request while the first waits makes no second box.
     ask("screen")
+    box_is_there()
+    ask("screen")
+    machine.sleep(2)
+    machine.succeed("test $(pgrep -u alice -f bin/sysdeck-confirm | wc -l) -eq 1")
+    machine.send_key("down")
+    machine.send_key("ret")
+    machine.wait_until_fails(box, timeout=30)
     try:
         machine.wait_until_succeeds(recorder, timeout=30)
         machine.wait_until_succeeds(f"test -s {folder}/recording", timeout=30)
         machine.wait_until_fails(f"ls {folder}/record-request", timeout=30)
         machine.sleep(4)
         machine.screenshot("recording")
-        # Asking to begin while it records is not another recording.
+        # Asking to begin while it records is not another recording, and is not even asked about.
         ask("area")
         machine.sleep(3)
+        machine.fail(box)
         machine.succeed("test $(pgrep -u alice -f bin/sysdeck-record | wc -l) -eq 1")
         ask("pause")
         machine.wait_until_succeeds(f"ls {folder}/record-pause", timeout=30)
@@ -140,6 +176,7 @@ pkgs.testers.runNixOSTest {
     machine.wait_until_succeeds("test $(pgrep -u alice -x foot | wc -l) -eq 2", timeout=30)
     machine.wait_until_succeeds(f"test $(wc -l < {folder}/windows) -eq 2", timeout=30)
     ask(f"window @{window_id}")
+    say_yes()
     try:
         machine.wait_until_succeeds(recorder, timeout=30)
         machine.wait_until_succeeds("test $(ls /home/alice/Videos/*.mp4 | wc -l) -eq 2", timeout=30)
@@ -162,6 +199,7 @@ pkgs.testers.runNixOSTest {
     for words in ["window @nothing-has-this-name", "screen @NO-SUCH-1", "screen; reboot", "window @"]:
         ask(words)
         machine.sleep(3)
+        machine.fail(box)
         machine.fail(recorder)
         machine.fail(f"ls {folder}/record-request")
 
@@ -169,6 +207,7 @@ pkgs.testers.runNixOSTest {
     screen = machine.succeed(f"awk '$1 == \"monitor\" {{print $2; exit}}' {folder}/seen").strip()
     print("the screen:", screen)
     ask(f"screen @{screen}")
+    say_yes()
     try:
         machine.wait_until_succeeds(recorder, timeout=30)
         machine.wait_until_succeeds("test $(ls /home/alice/Videos/*.mp4 | wc -l) -eq 3", timeout=30)
@@ -181,6 +220,7 @@ pkgs.testers.runNixOSTest {
 
     # A part of the screen: the compositor shows the screen to drag over, as with the key.
     ask("area")
+    say_yes()
     machine.sleep(4)
     machine.screenshot("choosing-a-part")
     machine.send_key("esc")
