@@ -2,7 +2,11 @@
 //! not traceable by other processes of the same user. Both are safe calls of `rustix`; there is
 //! no `mlock`, because that is `unsafe` territory we do not enter.
 
-use rustix::process::{DumpableBehavior, Resource, Rlimit, set_dumpable_behavior, setrlimit};
+use std::sync::OnceLock;
+
+use rustix::process::{
+    DumpableBehavior, Pid, Resource, Rlimit, getrlimit, prlimit, set_dumpable_behavior, setrlimit,
+};
 
 /// Turns core files off and refuses a debugger. If the system refuses either, it is said, with
 /// the name of `program`, and the program goes on: a lock screen or a password window that does
@@ -21,6 +25,48 @@ pub fn refuse() -> Result<(), rustix::io::Errno> {
     };
     setrlimit(Resource::Core, none)?;
     set_dumpable_behavior(DumpableBehavior::NotDumpable)
+}
+
+/// The limit of a core file that the program had before `leave_no_core_file`, for the programs
+/// it starts that are not its own.
+static BEFORE: OnceLock<Rlimit> = OnceLock::new();
+
+/// Makes a crash of this program leave no core file, **and nothing else**: for the programs that
+/// show and take secrets but that the services of the session must still be able to tell
+/// (`sysdeck`, `sysdeck-window`). A program whose memory is private (`keep_memory_private`)
+/// cannot be told by the probes (`sysdeck-owners`), so it would have to say that it is there to
+/// each service before it hid, and a service that started again later would not know it until
+/// the program was started again. This keeps what a crash would write to the disk from holding
+/// a secret, and leaves the program as easy to tell as it was. It does not keep another process
+/// of the same user from reading the memory where the system lets it (`ptrace_scope`).
+///
+/// Only the soft limit is lowered, so that it can be given back to what the program starts for
+/// the user (`give_back_core_limit`): a shell in the Terminal is not ours to restrict.
+pub fn leave_no_core_file(program: &str) {
+    let before = getrlimit(Resource::Core);
+    let lowered = Rlimit {
+        current: Some(0),
+        maximum: before.maximum,
+    };
+    match setrlimit(Resource::Core, lowered) {
+        Ok(()) => {
+            let _ = BEFORE.set(before);
+        }
+        Err(error) => eprintln!("{program}: a crash may leave a core file: {error}"),
+    }
+}
+
+/// Gives the process `pid`, which this program just started for the user, the limit of a core
+/// file that this program had before it lowered its own. Nothing if it never lowered it, and
+/// nothing is said if the process is already gone.
+pub fn give_back_core_limit(pid: u32) {
+    let (Some(before), Some(pid)) = (
+        BEFORE.get(),
+        i32::try_from(pid).ok().and_then(Pid::from_raw),
+    ) else {
+        return;
+    };
+    let _ = prlimit(Some(pid), Resource::Core, *before);
 }
 
 #[cfg(test)]
