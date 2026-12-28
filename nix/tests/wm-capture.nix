@@ -11,7 +11,11 @@ pkgs.testers.runNixOSTest {
   nodes.machine = { config, pkgs, ... }: {
     imports = [ ../module.nix ];
     programs.sysdeck.wm.enable = true;
-    environment.systemPackages = [ pkgs.foot pkgs.ffmpeg pkgs.pipewire ];
+    environment.systemPackages = [
+      pkgs.foot pkgs.ffmpeg pkgs.pipewire
+      # For `fixtures/portal-frontend.py`, which calls the portal as its frontend does.
+      (pkgs.python3.withPackages (p: [ p.dbus-python ]))
+    ];
     users.users.alice = {
       isNormalUser = true;
       password = "secret-of-alice";
@@ -250,30 +254,45 @@ pkgs.testers.runNixOSTest {
     # which waits for the user to choose in the window of ours.
     request = "/org/freedesktop/portal/desktop/request/test/1"
     session = "/org/freedesktop/portal/desktop/session/test/1"
-    name = "org.freedesktop.impl.portal.desktop.sysdeck"
-    cast = "org.freedesktop.impl.portal.ScreenCast"
-    call = f"busctl --user call {name} /org/freedesktop/portal/desktop {cast}"
-    machine.succeed(alice(f"{call} CreateSession 'oosa{{sv}}' {request} {session} test.app 0")).startswith("ua{sv} 0")
-    machine.succeed(alice(f"{call} SelectSources 'oosa{{sv}}' {request}2 {session} test.app 0"))
-    machine.execute(
-        alice(f"{call} Start 'oossa{{sv}}' {request}3 {session} test.app \"\" 0 > /tmp/started 2>&1 &")
-    )
+    # Each call is made by a program that holds the name of the frontend while it calls, since
+    # the backend answers only that connection (L8 of docs/design/security-audit.md).
+    call = "python3 ${./fixtures/portal-frontend.py}"
+    stranger = f"{call} --stranger"
+
+    def answered(words):
+        said = machine.succeed(alice(f"{call} {words}"))
+        assert said.startswith("response 0"), said
+        return said
+
+    # A program of the session that is not the frontend makes no session: it is told that the
+    # request failed, and the journal says that the call was not the frontend's.
+    said = machine.succeed(alice(f"{stranger} create {request}0 {session}"))
+    assert said.strip() == "response 2", said
+    machine.succeed("journalctl --no-pager | grep -q 'a call that is not the frontend'")
+
+    answered(f"create {request} {session}")
+    answered(f"select {request}2 {session}")
+    # Nor does it start the session that the frontend made, or close it.
+    said = machine.succeed(alice(f"{stranger} start {request}1 {session}"))
+    assert said.strip() == "response 2", said
+    machine.execute(alice(f"{stranger} close {session}"))
+    machine.execute(alice(f"{call} start {request}3 {session} > /tmp/started 2>&1 &"))
     # The window to choose is there, over everything. Nothing waits in it until the user points
     # at one: an Enter by itself shares nothing, and `1` and then Enter share the first screen.
     machine.sleep(5)
     machine.screenshot("choosing")
     machine.send_key("ret")
     machine.sleep(2)
-    machine.fail("grep -q streams /tmp/started")
+    machine.fail("grep -q stream /tmp/started")
     machine.send_key("1")
     machine.send_key("ret")
     try:
-        machine.wait_until_succeeds("grep -q streams /tmp/started", timeout=60)
+        machine.wait_until_succeeds("grep -q stream /tmp/started", timeout=60)
     finally:
         print(machine.execute("cat /tmp/started")[1])
         journal()
     started = machine.succeed("cat /tmp/started")
-    assert started.startswith("ua{sv} 0 "), started
+    assert started.startswith("response 0"), started
     # A node of PipeWire that programs can read, as the portal said.
     machine.succeed(alice("pw-dump | grep -q sysdeck-screen"))
     machine.fail("journalctl --no-pager | grep -i 'pixels of a picture were not given'")
@@ -281,13 +300,7 @@ pkgs.testers.runNixOSTest {
 
     # A screenshot, as the frontend asks for it: the same window asks which screen, and what
     # comes back is the address of a PNG among the pictures of the user.
-    shot = "org.freedesktop.impl.portal.Screenshot"
-    machine.execute(
-        alice(
-            f"busctl --user call {name} /org/freedesktop/portal/desktop {shot} Screenshot "
-            f"'ossa{{sv}}' {request}4 test.app \"\" 0 > /tmp/shot 2>&1 &"
-        )
-    )
+    machine.execute(alice(f"{call} shot {request}4 > /tmp/shot 2>&1 &"))
     machine.sleep(5)
     machine.screenshot("choosing-picture")
     machine.send_key("1")
@@ -298,49 +311,43 @@ pkgs.testers.runNixOSTest {
         print(machine.execute("cat /tmp/shot")[1])
         journal()
     taken = machine.succeed("cat /tmp/shot")
-    assert taken.startswith("ua{sv} 0 "), taken
-    path = machine.succeed("grep -o 'file://[^\"]*' /tmp/shot").strip()[len("file://"):]
+    assert taken.startswith("response 0"), taken
+    path = machine.succeed("grep -o 'file://.*' /tmp/shot").strip()[len("file://"):]
     assert path.startswith("/home/alice/Pictures/Screenshots/screenshot-"), path
     machine.succeed(f"od -An -c -N 8 {path} | grep -q 'P   N   G'")
     machine.succeed(f"test $(stat -c %s {path}) -gt 1000")
 
     # Closing the session ends the stream.
-    machine.succeed(alice(f"busctl --user call {name} {session} org.freedesktop.impl.portal.Session Close"))
+    machine.succeed(alice(f"{call} close {session}"))
     machine.wait_until_fails(alice("pw-dump | grep -q sysdeck-screen"), timeout=30)
 
     # A window, through the portal: the program says it may be a screen or a window, the list
     # has the screen first and then the windows, and the second item is a window.
     other = "/org/freedesktop/portal/desktop/session/test/2"
-    machine.succeed(alice(f"{call} CreateSession 'oosa{{sv}}' {request}4 {other} test.app 0"))
-    machine.succeed(alice(f"{call} SelectSources 'oosa{{sv}}' {request}5 {other} test.app 1 types u 3"))
-    machine.execute(
-        alice(f"{call} Start 'oossa{{sv}}' {request}6 {other} test.app \"\" 0 > /tmp/started2 2>&1 &")
-    )
+    answered(f"create {request}4 {other}")
+    answered(f"select {request}5 {other} types=3")
+    machine.execute(alice(f"{call} start {request}6 {other} > /tmp/started2 2>&1 &"))
     machine.sleep(5)
     machine.screenshot("choosing-a-window")
     machine.send_key("2")
     machine.send_key("ret")
     try:
-        machine.wait_until_succeeds("grep -q streams /tmp/started2", timeout=60)
+        machine.wait_until_succeeds("grep -q stream /tmp/started2", timeout=60)
     finally:
         print(machine.execute("cat /tmp/started2")[1])
         journal()
     # `source_type` 2 is a window.
-    machine.succeed("grep -q 'source_type\" u 2' /tmp/started2")
+    machine.succeed("grep -q 'source_type 2' /tmp/started2")
     machine.succeed(alice("pw-dump | grep -q sysdeck-screen"))
-    machine.succeed(alice(f"busctl --user call {name} {other} org.freedesktop.impl.portal.Session Close"))
+    machine.succeed(alice(f"{call} close {other}"))
     machine.wait_until_fails(alice("pw-dump | grep -q sysdeck-screen"), timeout=30)
 
     # Several at once: the program says it may be many, the user marks the screen and a window
     # with Space, and Enter shares both, each with a node of PipeWire of its own.
     many = "/org/freedesktop/portal/desktop/session/test/3"
-    machine.succeed(alice(f"{call} CreateSession 'oosa{{sv}}' {request}7 {many} test.app 0"))
-    machine.succeed(
-        alice(f"{call} SelectSources 'oosa{{sv}}' {request}8 {many} test.app 2 types u 3 multiple b true")
-    )
-    machine.execute(
-        alice(f"{call} Start 'oossa{{sv}}' {request}9 {many} test.app \"\" 0 > /tmp/started3 2>&1 &")
-    )
+    answered(f"create {request}7 {many}")
+    answered(f"select {request}8 {many} types=3 multiple=true")
+    machine.execute(alice(f"{call} start {request}9 {many} > /tmp/started3 2>&1 &"))
     machine.sleep(5)
     machine.screenshot("choosing-several")
     machine.send_key("1")
@@ -349,16 +356,16 @@ pkgs.testers.runNixOSTest {
     machine.send_key("spc")
     machine.send_key("ret")
     try:
-        machine.wait_until_succeeds("grep -q streams /tmp/started3", timeout=60)
+        machine.wait_until_succeeds("grep -q stream /tmp/started3", timeout=60)
     finally:
         print(machine.execute("cat /tmp/started3")[1])
         journal()
     # Two streams, a screen and a window.
-    machine.succeed("grep -q 'a(ua{sv}) 2 ' /tmp/started3")
-    machine.succeed("grep -q 'source_type\" u 1' /tmp/started3")
-    machine.succeed("grep -q 'source_type\" u 2' /tmp/started3")
+    assert machine.succeed("grep -c stream /tmp/started3").strip() == "2"
+    machine.succeed("grep -q 'source_type 1' /tmp/started3")
+    machine.succeed("grep -q 'source_type 2' /tmp/started3")
     machine.succeed(alice("pw-dump | grep -q sysdeck-screen"))
-    machine.succeed(alice(f"busctl --user call {name} {many} org.freedesktop.impl.portal.Session Close"))
+    machine.succeed(alice(f"{call} close {many}"))
     machine.wait_until_fails(alice("pw-dump | grep -q sysdeck-screen"), timeout=30)
 
     # The list of windows goes on growing once the portal is running (the capturer holds the list
@@ -370,22 +377,20 @@ pkgs.testers.runNixOSTest {
     machine.wait_until_succeeds(f"test $(pgrep -u alice -x foot | wc -l) -eq {windows + 1}", timeout=30)
     machine.sleep(8)
     later = "/org/freedesktop/portal/desktop/session/test/4"
-    machine.succeed(alice(f"{call} CreateSession 'oosa{{sv}}' {request}10 {later} test.app 0"))
-    machine.succeed(alice(f"{call} SelectSources 'oosa{{sv}}' {request}11 {later} test.app 1 types u 3"))
-    machine.execute(
-        alice(f"{call} Start 'oossa{{sv}}' {request}12 {later} test.app \"\" 0 > /tmp/started4 2>&1 &")
-    )
+    answered(f"create {request}10 {later}")
+    answered(f"select {request}11 {later} types=3")
+    machine.execute(alice(f"{call} start {request}12 {later} > /tmp/started4 2>&1 &"))
     machine.sleep(5)
     machine.screenshot("choosing-the-new-window")
     machine.send_key(str(windows + 2))
     machine.send_key("ret")
     try:
-        machine.wait_until_succeeds("grep -q streams /tmp/started4", timeout=60)
+        machine.wait_until_succeeds("grep -q stream /tmp/started4", timeout=60)
     finally:
         print(machine.execute("cat /tmp/started4")[1])
         journal()
-    machine.succeed("grep -q 'source_type\" u 2' /tmp/started4")
-    machine.succeed(alice(f"busctl --user call {name} {later} org.freedesktop.impl.portal.Session Close"))
+    machine.succeed("grep -q 'source_type 2' /tmp/started4")
+    machine.succeed(alice(f"{call} close {later}"))
     machine.wait_until_fails(alice("pw-dump | grep -q sysdeck-screen"), timeout=30)
   '';
 }

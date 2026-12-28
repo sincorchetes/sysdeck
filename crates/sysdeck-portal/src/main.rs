@@ -7,6 +7,7 @@ mod asking;
 mod beat;
 mod chooser;
 mod cli;
+mod frontend;
 mod listing;
 mod oneshot;
 mod screenshot;

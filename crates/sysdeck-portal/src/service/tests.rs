@@ -4,22 +4,25 @@ use sysdeck_testutil::PrivateBus;
 use zbus::{ObjectPath, Proxy};
 
 use super::*;
+use crate::frontend::FRONTEND;
 use crate::sharer::{Kind, Pending, Wanted};
 
-const SESSION: &str = "/org/freedesktop/portal/desktop/session/app/s1";
-const REQUEST: &str = "/org/freedesktop/portal/desktop/request/app/r1";
-const SCREEN: Stream = Stream {
+pub(super) const SESSION: &str = "/org/freedesktop/portal/desktop/session/app/s1";
+pub(super) const REQUEST: &str = "/org/freedesktop/portal/desktop/request/app/r1";
+pub(super) const SCREEN: Stream = Stream {
     node: 42,
     kind: Kind::Screen,
     position: (0, 0),
     size: (1920, 1080),
 };
 
-struct Fake {
+pub(super) struct Fake {
     /// What the last program that started asked for.
-    wanted: std::sync::Mutex<Wanted>,
+    pub(super) wanted: std::sync::Mutex<Wanted>,
     answer: fn() -> Outcome,
-    stopped: AtomicUsize,
+    pub(super) stopped: AtomicUsize,
+    /// How many pictures were asked for.
+    pub(super) shots: AtomicUsize,
 }
 
 impl Sharer for Fake {
@@ -31,40 +34,50 @@ impl Sharer for Fake {
     fn stop(&self, _: &str) {
         self.stopped.fetch_add(1, Ordering::Relaxed);
     }
+
+    fn shoot<'a>(&'a self, _: &'a str, _: Withdrawn) -> crate::sharer::ShotPending<'a> {
+        self.shots.fetch_add(1, Ordering::Relaxed);
+        Box::pin(async { crate::sharer::Shot::Cancelled })
+    }
 }
 
-type Answer = (u32, HashMap<String, OwnedVariant>);
+pub(super) type Answer = (u32, HashMap<String, OwnedVariant>);
 
-async fn served(answer: fn() -> Outcome) -> (Proxy<'static>, Arc<Fake>, Connection, PrivateBus) {
+pub(super) async fn served(
+    answer: fn() -> Outcome,
+) -> (Proxy<'static>, Arc<Fake>, Connection, PrivateBus) {
     let bus = PrivateBus::start();
     let server = bus.connect().await;
     let fake = Arc::new(Fake {
         wanted: std::sync::Mutex::new(Wanted::default()),
         answer,
         stopped: AtomicUsize::new(0),
+        shots: AtomicUsize::new(0),
     });
     serve(&server, fake.clone()).await.unwrap();
+    // Only the frontend is answered: the caller holds its name.
     let client = bus.connect().await;
+    client.request_name(FRONTEND).await.unwrap();
     let interface = "org.freedesktop.impl.portal.ScreenCast";
     let proxy = Proxy::new(&client, NAME, PATH, interface).await.unwrap();
     (proxy, fake, server, bus)
 }
 
-fn path(text: &str) -> ObjectPath<'_> {
+pub(super) fn path(text: &str) -> ObjectPath<'_> {
     ObjectPath::try_from(text).unwrap()
 }
 
-async fn create(proxy: &Proxy<'_>, session: &str) -> Answer {
+pub(super) async fn create(proxy: &Proxy<'_>, session: &str) -> Answer {
     let options: HashMap<&str, Variant<'_>> = HashMap::new();
     let arguments = (path(REQUEST), path(session), "org.example", options);
     proxy.call("CreateSession", &arguments).await.unwrap()
 }
 
-async fn select(proxy: &Proxy<'_>, types: Option<u32>) -> u32 {
+pub(super) async fn select(proxy: &Proxy<'_>, types: Option<u32>) -> u32 {
     select_with(proxy, types, None).await
 }
 
-async fn select_with(proxy: &Proxy<'_>, types: Option<u32>, cursor: Option<u32>) -> u32 {
+pub(super) async fn select_with(proxy: &Proxy<'_>, types: Option<u32>, cursor: Option<u32>) -> u32 {
     let mut options: HashMap<&str, Variant<'_>> = HashMap::new();
     if let Some(types) = types {
         options.insert("types", Variant::from(types));
@@ -77,7 +90,7 @@ async fn select_with(proxy: &Proxy<'_>, types: Option<u32>, cursor: Option<u32>)
     answer.0
 }
 
-async fn start(proxy: &Proxy<'_>) -> Answer {
+pub(super) async fn start(proxy: &Proxy<'_>) -> Answer {
     let options: HashMap<&str, Variant<'_>> = HashMap::new();
     let arguments = (path(REQUEST), path(SESSION), "org.example", "", options);
     proxy.call("Start", &arguments).await.unwrap()
@@ -232,13 +245,12 @@ async fn a_path_outside_the_folders_is_refused() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn closing_a_session_stops_what_it_shared_and_frees_its_name() {
-    let (proxy, fake, server, bus) = served(|| Outcome::Streams(vec![SCREEN])).await;
+    let (proxy, fake, server, _bus) = served(|| Outcome::Streams(vec![SCREEN])).await;
     create(&proxy, SESSION).await;
     select(&proxy, None).await;
     start(&proxy).await;
-    let client = bus.connect().await;
     let session = Proxy::new(
-        &client,
+        proxy.connection(),
         NAME,
         SESSION,
         "org.freedesktop.impl.portal.Session",
@@ -250,31 +262,6 @@ async fn closing_a_session_stops_what_it_shared_and_frees_its_name() {
     // The name can be used again.
     assert_eq!(create(&proxy, SESSION).await.0, DONE);
     drop(server);
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn the_pointer_is_in_the_picture_only_if_the_program_asks() {
-    for (cursor, wanted) in [(None, false), (Some(1), false), (Some(2), true)] {
-        let (proxy, fake, _server, _bus) = served(|| Outcome::Streams(vec![SCREEN])).await;
-        create(&proxy, SESSION).await;
-        assert_eq!(select_with(&proxy, None, cursor).await, DONE);
-        assert_eq!(start(&proxy).await.0, DONE);
-        assert_eq!(fake.wanted.lock().unwrap().pointer, wanted, "{cursor:?}");
-    }
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_cursor_mode_that_is_not_offered_is_refused() {
-    let (proxy, _fake, _server, _bus) = served(|| Outcome::Failed).await;
-    create(&proxy, SESSION).await;
-    // The pointer as data on the side, both at once, and none of them.
-    for cursor in [4, 3, 0, 8] {
-        assert_eq!(
-            select_with(&proxy, None, Some(cursor)).await,
-            OTHER,
-            "{cursor}"
-        );
-    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
