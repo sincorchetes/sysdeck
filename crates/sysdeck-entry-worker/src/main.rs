@@ -15,8 +15,8 @@ use std::{
 
 use sysdeck_entry::catalog::{Catalog, Trust, default_dirs};
 use sysdeck_entry_worker::{
-    AfterGreeter, Audited, HandOver, HelperLauncher, KeyringLogin, SWITCH, Seat, SystemAccounts,
-    SystemPam, ThisProcess, enabled,
+    AfterGreeter, Audited, HandOver, HelperLauncher, KeyringLogin, NOBODY_LOGGED_IN, SWITCH, Seat,
+    SystemAccounts, SystemPam, ThisProcess, enabled,
     ending::{Ending, System, watch},
     harden, note, run_session, serve,
 };
@@ -41,7 +41,9 @@ fn main() -> ExitCode {
         Err(code) => return ExitCode::from(code),
     };
     match run(words) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(Ended::LoggedIn) => ExitCode::SUCCESS,
+        // Not a failure: the supervisor is told so that it can make the next ones wait.
+        Ok(Ended::Nobody) => ExitCode::from(NOBODY_LOGGED_IN),
         Err(error) => {
             log(&error.to_string());
             ExitCode::FAILURE
@@ -49,7 +51,14 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(words: Vec<String>) -> Result<(), Box<dyn Error>> {
+/// How the conversation of this worker ended.
+enum Ended {
+    /// Somebody logged in, and their session is over.
+    LoggedIn,
+    Nobody,
+}
+
+fn run(words: Vec<String>) -> Result<Ended, Box<dyn Error>> {
     let seat = Seat::from_args(words.into_iter())
         .ok_or("usage: sysdeck-entry-worker SEAT VT, with the greeter's socket as input")?;
     // Before a byte of the greeter is read.
@@ -64,7 +73,7 @@ fn run(words: Vec<String>) -> Result<(), Box<dyn Error>> {
     let mut pam = Audited::new(SystemPam::new(Service::new(PAM_SERVICE)?), io::stderr());
     let Some(ready) = serve(greeter.try_clone()?, &mut pam, &catalog, keyring.is_some())? else {
         log("the connection ended with nobody logged in");
-        return Ok(());
+        return Ok(Ended::Nobody);
     };
     core_limit.restore(&mut ThisProcess)?;
     greeter.set_read_timeout(Some(LEAVE_WITHIN))?;
@@ -74,7 +83,7 @@ fn run(words: Vec<String>) -> Result<(), Box<dyn Error>> {
     let keyring = keyring.as_mut().map(|keyring| keyring as &mut dyn HandOver);
     let status = run_session(ready, &seat, &SystemAccounts, &mut launcher, keyring)?;
     log(&format!("the session ended: {status}"));
-    Ok(())
+    Ok(Ended::LoggedIn)
 }
 
 /// Locks the file the supervisor names, for as long as this process lives: a supervisor that is

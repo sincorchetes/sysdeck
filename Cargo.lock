@@ -6927,6 +6927,7 @@ dependencies = [
  "signal-hook",
  "sysdeck-cli",
  "sysdeck-entry",
+ "sysdeck-entryd",
  "sysdeck-pam",
  "sysdeck-session-exec",
 ]

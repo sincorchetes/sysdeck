@@ -12,7 +12,7 @@ mod supervise;
 mod watch;
 
 pub use host::{SYSTEMCTL, SystemHost};
-pub use limit::Limit;
+pub use limit::{Ended, Limit};
 pub use socket::{arrives, bind, peer_uid};
-pub use supervise::{Host, handle};
+pub use supervise::{Host, NOBODY_LOGGED_IN, handle};
 pub use watch::Watch;

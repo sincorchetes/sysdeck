@@ -23,6 +23,12 @@ mod session;
 pub use account::{Account, AccountError, Accounts, SystemAccounts, account_of};
 pub use audit::{Audited, note};
 pub use dialogue::{MAX_ATTEMPTS, Ready, serve};
+
+/// What the worker ends with when its conversation ended with nobody logged in: wrong passwords,
+/// or a greeter that left. The supervisor, which never reads the conversation, learns it from
+/// this, and makes the next conversations wait when it happens again and again
+/// (`sysdeck-entryd`, `limit.rs`; a test holds the two numbers together).
+pub const NOBODY_LOGGED_IN: u8 = 3;
 pub use environment::Environment;
 pub use harden::{CoreLimit, Process, ThisProcess, harden};
 pub use keyring::{HandOver, KeyringLogin, SWITCH, enabled};
