@@ -15,7 +15,16 @@ profile sysdeck-powerd @LIBEXEC@/sysdeck-powerd {
 
   /sys/firmware/acpi/platform_profile w,
   /sys/devices/virtual/platform-profile/platform-profile-*/profile w,
+  # What a power profile sets for the processors: the governor, the energy preference and boost
+  # (`sysdeck-core/src/power_profile/sysfs.rs`). The service names them through
+  # `cpu<n>/cpufreq`, which is a link to `cpufreq/policy<n>`: the second is the real path, and
+  # the one that is matched. The first is kept for a kernel where it is not a link.
+  /sys/devices/system/cpu/cpufreq/policy*/scaling_governor w,
+  /sys/devices/system/cpu/cpufreq/policy*/energy_performance_preference w,
+  /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor w,
   /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference w,
+  /sys/devices/system/cpu/cpufreq/boost w,
+  /sys/devices/system/cpu/intel_pstate/no_turbo w,
   /sys/devices/**/power_supply/*/charge_behaviour w,
   /sys/devices/**/power_supply/*/charge_control_end_threshold w,
   /sys/devices/**/power_supply/*/charge_control_start_threshold w,

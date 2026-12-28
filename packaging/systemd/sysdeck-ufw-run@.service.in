@@ -7,6 +7,11 @@ StandardInput=socket
 StandardOutput=socket
 StandardError=journal
 RuntimeMaxSec=60
+# The class may not signal a process (the filter below), so a command that is past its deadline
+# is not ended by the class: it is ended by systemd, which signals whatever is left in the group
+# of the unit when the class is gone, which is right after it answers, and kills it after this.
+TimeoutStopSec=10
+KillMode=control-group
 
 # ufw refuses to run as anyone but root, so it is root with only what iptables needs.
 User=root

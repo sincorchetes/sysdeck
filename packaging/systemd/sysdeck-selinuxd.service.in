@@ -1,5 +1,9 @@
 [Unit]
 Description=sysdeck service that switches SELinux between enforcing and permissive
+# Only on a machine that SELinux rules. Anywhere else there is nothing for it to switch, and its
+# capability means something else: under AppArmor, CAP_MAC_ADMIN is what loads and replaces
+# profiles. A process with it is not started where it has no work.
+ConditionSecurity=selinux
 
 [Service]
 Type=dbus

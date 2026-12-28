@@ -9,9 +9,13 @@
 //! environment), needs what it said on its standard error, or gives it one short line to read: the
 //! runners of ZFS and of ufw, which answer a person with the words of the tool.
 //!
-//! **A command that is past its deadline is killed and not waited for**: a process in the
-//! uninterruptible state of a stuck file system or pool does not die, and the class that asked must
-//! not hang with it.
+//! **A command that is past its deadline is not waited for**: a process in the uninterruptible
+//! state of a stuck file system or pool does not die, and the class that asked must not hang with
+//! it. It is told to die here, and that is not what ends it everywhere: the units of the classes
+//! that run as root filter `kill` out (`SystemCallFilter=~kill`), so there the call is refused and
+//! the command goes on until the class, which answers `TimedOut` and ends, is gone. Then systemd
+//! signals what is left in the group of the unit and kills it after `TimeoutStopSec`. Those units
+//! say so (`KillMode=control-group`), and `tests/units.rs` holds them to it.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(
@@ -142,6 +146,8 @@ fn bounded(
             Ok(Some(status)) => break status,
             Ok(None) if started.elapsed() < deadline => thread::sleep(POLL),
             Ok(None) => {
+                // Refused where the unit filters `kill`: systemd ends the command then, once
+                // this process is gone. Nothing here depends on which of the two it is.
                 let _ = child.kill();
                 return Err(Error::TimedOut);
             }
