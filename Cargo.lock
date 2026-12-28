@@ -8217,6 +8217,7 @@ dependencies = [
  "glyphon",
  "pollster",
  "sysdeck-cli",
+ "sysdeck-core",
  "sysdeck-terminal",
  "vt100",
  "wgpu",
