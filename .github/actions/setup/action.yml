@@ -25,16 +25,18 @@ runs:
       with:
         nix_path: nixpkgs=channel:nixos-unstable
 
-    # Where devenv is already built. Without it Nix builds devenv, and Nix with it, from source.
-    # It is only read: no token of the cache is given.
+    # Where devenv is already built. It is only read: no token of the cache is given.
     - name: The cache of devenv
       uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
       with:
         name: devenv
 
+    # devenv 2.4.0, the version the lock file of the shell was made with, from the commit of its
+    # tag: that build is in the cache above. Not `nixpkgs#devenv`: that is whatever nixpkgs has
+    # today, which no cache had built and which did not build (seen in the first two runs).
     - name: Install devenv
       shell: bash
-      run: nix profile install nixpkgs#devenv
+      run: nix profile add github:cachix/devenv/b904dcb51fe48c30db250038241507f60752f222#devenv
 
     - name: Cache of Cargo
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
