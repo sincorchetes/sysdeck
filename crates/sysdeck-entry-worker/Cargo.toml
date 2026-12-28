@@ -8,7 +8,12 @@ description = "The worker of the login manager: one conversation with the greete
 # No `unsafe` here: what needs it is in `sysdeck-pam`.
 [dependencies]
 sysdeck-cli.workspace = true
-nix = { version = "0.31.4", default-features = false, features = ["user"] }
+nix = { version = "0.31.4", default-features = false, features = ["signal", "user"] }
+# Hearing `SIGTERM` and `SIGHUP` with no `unsafe` of ours (MIT or Apache-2.0, already in the
+# build for the terminal of the TUI): a handler, so the mask of signals is left as it is and
+# what a module of PAM starts from the worker still ends when told to (security audit M15,
+# decided 2026-12-29).
+signal-hook = { version = "0.3.18", default-features = false, features = ["iterator"] }
 rustix = { workspace = true, features = ["mm", "stdio"] }
 sysdeck-entry.workspace = true
 sysdeck-pam.workspace = true

@@ -16,7 +16,9 @@ use std::{
 use sysdeck_entry::catalog::{Catalog, Trust, default_dirs};
 use sysdeck_entry_worker::{
     AfterGreeter, Audited, HandOver, HelperLauncher, KeyringLogin, SWITCH, Seat, SystemAccounts,
-    SystemPam, ThisProcess, enabled, harden, note, run_session, serve,
+    SystemPam, ThisProcess, enabled,
+    ending::{Ending, System, watch},
+    harden, note, run_session, serve,
 };
 use sysdeck_pam::Service;
 
@@ -54,6 +56,9 @@ fn run(words: Vec<String>) -> Result<(), Box<dyn Error>> {
     let core_limit = harden(&mut ThisProcess)?;
     let _seat = hold_seat()?;
     let greeter = take_input()?;
+    // Told to end from here on, the worker ends what it has in hand and closes PAM as always.
+    let ending = Ending::new(System::new(greeter.try_clone()?));
+    watch(ending.clone())?;
     let catalog = catalog();
     let mut keyring = keyring_login()?;
     let mut pam = Audited::new(SystemPam::new(Service::new(PAM_SERVICE)?), io::stderr());
@@ -64,7 +69,8 @@ fn run(words: Vec<String>) -> Result<(), Box<dyn Error>> {
     core_limit.restore(&mut ThisProcess)?;
     greeter.set_read_timeout(Some(LEAVE_WITHIN))?;
     log(&format!("starting the session {}", ready.session.id));
-    let mut launcher = AfterGreeter::new(HelperLauncher::new(helper()?), SYSTEMCTL);
+    let session = HelperLauncher::new(helper()?).telling(ending);
+    let mut launcher = AfterGreeter::new(session, SYSTEMCTL);
     let keyring = keyring.as_mut().map(|keyring| keyring as &mut dyn HandOver);
     let status = run_session(ready, &seat, &SystemAccounts, &mut launcher, keyring)?;
     log(&format!("the session ended: {status}"));

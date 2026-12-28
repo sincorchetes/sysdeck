@@ -34,6 +34,10 @@ impl Helper {
     }
 
     fn run(&self, user: &str) -> io::Result<ExitStatus> {
+        self.run_telling(user, Unwatched)
+    }
+
+    fn run_telling(&self, user: &str, watch: impl Watch + 'static) -> io::Result<ExitStatus> {
         let user = UserName::new(user).unwrap();
         let account = Account {
             uid: 1000,
@@ -48,7 +52,9 @@ impl Helper {
         };
         let environment = Environment::new(&user, &account, &session, &[]);
         let command = ["sway".to_owned(), "--x".to_owned()];
-        HelperLauncher::new(self.0.join("helper")).run(&user, &command, &environment)
+        HelperLauncher::new(self.0.join("helper"))
+            .telling(watch)
+            .run(&user, &command, &environment)
     }
 
     fn read(&self, name: &str) -> String {
@@ -160,4 +166,47 @@ fn a_helper_that_is_not_there_is_an_error() {
     let mut launcher = HelperLauncher::new(helper.0.join("missing"));
 
     assert!(launcher.run(&user, &[], &environment).is_err());
+}
+
+/// What a launcher tells of the session it runs, in the order it tells it.
+#[derive(Clone, Default)]
+struct Seen(std::sync::Arc<std::sync::Mutex<Vec<String>>>);
+
+impl Watch for Seen {
+    fn running(&self, session: u32) {
+        self.0.lock().unwrap().push(format!("running {session}"));
+    }
+
+    fn over(&self) {
+        self.0.lock().unwrap().push("over".to_owned());
+    }
+}
+
+#[test]
+fn the_launcher_says_which_process_the_session_is_and_when_it_is_over() {
+    let helper = Helper::new("cat > /dev/null\necho $$ > pid");
+    let seen = Seen::default();
+
+    helper.run_telling("ana", seen.clone()).unwrap();
+
+    let session = helper.read("pid");
+    let told = seen.0.lock().unwrap().clone();
+    assert_eq!(
+        told,
+        [format!("running {}", session.trim()), "over".to_owned()]
+    );
+}
+
+#[test]
+fn a_session_that_ends_badly_is_over_all_the_same() {
+    let helper = Helper::new("cat > /dev/null\nexit 3");
+    let seen = Seen::default();
+
+    let status = helper.run_telling("ana", seen.clone()).unwrap();
+
+    assert_eq!(status.code(), Some(3));
+    assert_eq!(
+        seen.0.lock().unwrap().last().map(String::as_str),
+        Some("over")
+    );
 }
