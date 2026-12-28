@@ -44,7 +44,9 @@ fn the_box_is_as_tall_as_its_lines_and_framed_in_the_accent() {
     assert!(rows(25, 46), "what");
     assert!(rows(100, 117), "help");
     let first = (12..300).find(|&x| (25..height - 10).any(|y| ink(x, y)));
-    assert!(first.is_some_and(|x| (22..=26).contains(&x)), "{first:?}");
+    // Around the padding of 24: where the first column of ink is depends on the font the
+    // machine has, by a pixel or two.
+    assert!(first.is_some_and(|x| (20..=28).contains(&x)), "{first:?}");
 }
 
 #[test]

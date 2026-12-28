@@ -6,21 +6,9 @@ fail-fast = false
 # A test that does not end is a failure, not a pipeline that waits for hours.
 slow-timeout = { period = "60s", terminate-after = 5 }
 
-# Three tests fail now and then when the machine is busy, and pass alone (seen 2026-12-27 in a
-# run of the whole workspace; docs/design/security-audit.md, H6). They are tried again here, by
-# name, so that a busy runner does not turn the pipeline red: nextest says "FLAKY" for a test
-# that passed on a retry, so it is still seen. Why each one does it is NOT known yet, and this
-# list is where they wait for it: a test leaves it when its cause is fixed, and no test is added
-# to it without one being looked for first. A fourth was here for a day: it was a race of the tests
-# ("Text file busy", `sysdeck_testutil::write_executable`), and the same may be behind these.
-[[profile.ci.overrides]]
-filter = 'package(sysdeck-core) & test(zfs::secret)'
-retries = 2
-
-[[profile.ci.overrides]]
-filter = 'package(sysdeck-users) & test(a_refusal_is_told_in_the_words_of_the_service)'
-retries = 2
-
-[[profile.ci.overrides]]
-filter = 'package(sysdeck-wayland) & test(what_the_compositor_makes_beyond_the_limits_is_destroyed_and_never_told)'
-retries = 2
+# No test is tried again. Four that failed now and then were, for a few days, and each turned out
+# to have a cause that a retry would have hidden: a script that another thread's `fork` still
+# held open, a folder that two tests shared, a pipe that still had a writer, a stand-in
+# compositor that dropped a client that read slowly (docs/design/security-audit.md, H6). A test
+# that fails now and then is looked at before it is given a retry here, and if it is given one it
+# says why.
