@@ -45,6 +45,15 @@ pkgs.testers.runNixOSTest {
       };
     };
     environment.systemPackages = with pkgs; [ util-linux socat ];
+    # Only this test: a `zfs` that never answers and does not end when it is told to, for the
+    # experiment of a command past its deadline. The unit is pointed at it by a drop-in that the
+    # test writes and takes away.
+    environment.etc."stand-in/bin/zfs".source = pkgs.writeShellScript "zfs-that-sleeps" ''
+      trap "" TERM
+      ${pkgs.coreutils}/bin/sleep 600 &
+      wait
+      ${pkgs.coreutils}/bin/sleep 600
+    '';
 
     users.users.alice.isNormalUser = true;
     users.users.bob.isNormalUser = true;
@@ -76,6 +85,7 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     import shlex
+    import time
 
     failures = []
     NAME = "sysdeck-bak-20270115T080000Z-00000000000000ab"
@@ -413,6 +423,39 @@ pkgs.testers.runNixOSTest {
         assert ask("snapshot", f"zdestroy dataset=tank/data name={NAME} guid={new}").startswith("OK")
         nothing_left()
     attempt("8. a dataset made again has another guid, and the old guid names nothing of the new", made_again)
+
+    # --- a command past its deadline (L2 of docs/design/security-audit.md) ------------------------------------
+    def past_its_deadline():
+        # The class may not signal anybody (its filter of system calls), so it cannot end a command
+        # that does not answer: it says so and ends, and systemd ends what is left of the unit,
+        # with a kill ten seconds after a signal that was not heeded.
+        unit = "sysdeck-backup-run-zfs-snapshot@"
+        dropin = f"/run/systemd/system/{unit}.service.d"
+        _, start = sh(f"systemctl cat {unit}.service | grep '^ExecStart='")
+        tools = start.split("--bin-dir ")[1].split()[0]
+        sh(f"mkdir -p {dropin} && printf '[Service]\\nExecStart=\\n{start.replace(tools, '/etc/stand-in/bin')}\\n' > {dropin}/stand-in.conf && systemctl daemon-reload")
+        try:
+            began = time.monotonic()
+            _, out = sh("printf 'zinspect dataset=tank/data\\n' | runuser -u sysdeck-backup -- socat -t 90 - UNIX-CONNECT:/run/sysdeck-backup-zfs-snapshot.sock")
+            took = time.monotonic() - began
+            # The answer is written at the deadline of the command (30 s). The connection is only
+            # closed once the command is gone, since it holds the socket too: the ten seconds
+            # that systemd gives it after the signal it does not heed.
+            finding("deadline-reply", f"{out!r}, and the connection closed after {took:.0f} s")
+            assert out == "ERR timedout", out
+            assert 35 < took < 60, took
+            # The brackets keep the shell that runs this from being what is found.
+            machine.wait_until_fails("pgrep -f '[z]fs-that-sleeps'", timeout=15)
+            _, journal = sh(f"journalctl -b --no-pager -u '{unit}*' | grep -i 'timed out\\|killing\\|SIGKILL' | tail -4")
+            finding("deadline-journal", journal.replace("\n", " | "))
+            assert "illing" in journal, journal
+            assert sh("systemctl list-units --no-legend 'sysdeck-backup-run-zfs-snapshot@*' | grep -c running || true")[1].strip() == "0"
+        finally:
+            sh(f"rm -rf {dropin} && systemctl daemon-reload")
+        # The real tools are back: the class answers again.
+        assert ask("snapshot", "zinspect dataset=tank/data").startswith("OK filesystem=1 ")
+
+    attempt("9. a zfs that does not answer: the class says so, and systemd ends the command", past_its_deadline)
 
     # --- the end ----------------------------------------------------------------------------------------------
     nothing_left()
