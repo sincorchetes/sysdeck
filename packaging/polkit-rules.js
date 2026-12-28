@@ -16,16 +16,9 @@ polkit.addRule(function (action, subject) {
     }
 });
 
-// What the unit that freezes the libvirt guests of the system backups asks of libvirt, and nothing
-// else: to connect for writing and to freeze and thaw a machine (one action for both). It is judged
-// as its own user, with no group of libvirt. This rule cannot say which machines (the NixOS module
-// writes it with the uuids of the profile, which libvirt gives polkit as `domain_uuid`).
-polkit.addRule(function (action, subject) {
-    if (subject.user != "sysdeck-backup-guest") {
-        return;
-    }
-    if (action.id == "org.libvirt.unix.manage" ||
-        action.id == "org.libvirt.api.domain.fs-freeze") {
-        return polkit.Result.YES;
-    }
-});
+// There is no rule here for the unit that freezes the libvirt guests of the system backups
+// (sysdeck-backup-guest). Letting it connect to libvirt for writing is only as narrow as libvirt
+// makes it, which is a setting of the machine and not of this package: where libvirt does not ask
+// polkit about each call, that connection is the whole of libvirt. The rule is a file to fill in
+// and copy by hand, with what must be true first: polkit-backup-guest.rules.example, installed
+// with the documentation.

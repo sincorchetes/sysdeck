@@ -157,6 +157,7 @@ let
     for u in ${lib.concatStringsSep " " units}; do
       sed -e 's|@LIBEXECDIR@|${bin}|g' -e 's|@TOOLDIR@|${cfg.toolsPackage}/bin|g' \
         -e 's|@REPOSITORY@|${toString cfg.repository}|g' -e 's|@CAPTURE@|${captureFlag}|g' \
+        -e 's|@LIBVIRT@|libvirt-asks-polkit|g' \
         ${../packaging/systemd}/$u.service.in > $out/lib/systemd/system/$u.service
     done
     ${lib.optionalString copying "for t in ${lib.concatStringsSep " " timers}; do cp ${../packaging/systemd}/$t.timer $out/lib/systemd/system/$t.timer; done"}
@@ -449,6 +450,13 @@ in
         {
           assertion = !guestsOn || config.programs.sysdeck.machines.systemConnection.enable;
           message = "services.sysdeckd.backups.quiesce.domains needs programs.sysdeck.machines.systemConnection.enable (and so programs.sysdeck.machines.enable): the unit that freezes the guests talks to libvirtd, which must judge each call by polkit (access_drivers = [ \"polkit\" ]) on a socket that polkit alone guards. It is not turned on from here: opening libvirtd to polkit is a decision of its own, and the group libvirtd is not a way round it.";
+        }
+        {
+          # The unit that freezes is told that libvirt asks polkit, since the file libvirtd is
+          # started with is in the store and not where the unit could read it. So it is checked
+          # here, on the text that file is made of.
+          assertion = !guestsOn || lib.hasInfix "access_drivers = [ \"polkit\" ]" config.virtualisation.libvirtd.extraConfig;
+          message = "services.sysdeckd.backups.quiesce.domains: virtualisation.libvirtd.extraConfig must have the line access_drivers = [ \"polkit\" ] (programs.sysdeck.machines.systemConnection.enable writes it). Without it the unit that freezes the guests could do anything to any machine.";
         }
         {
           assertion = lib.all validVolume volumeNames;

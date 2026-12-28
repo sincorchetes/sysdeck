@@ -15,6 +15,7 @@
 
 mod app;
 mod args;
+mod asked;
 mod atomic;
 mod bound;
 mod clock;
@@ -39,6 +40,7 @@ mod wire;
 
 pub use app::run;
 pub use args::{Action, USAGE, parse as parse_args};
+pub use asked::{LIBVIRT_CONFIG, NotAsked, libvirt_asks_polkit};
 pub use clock::{Clock, FakeClock, SystemClock};
 pub use cmd::{DONE, FAILED, REFUSED, pin_of, serve_one, sweep_now};
 pub use fake::FakeHost;

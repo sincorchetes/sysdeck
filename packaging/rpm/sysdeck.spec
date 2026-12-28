@@ -261,6 +261,7 @@ fi
 %{_datadir}/dbus-1/system-services/org.sysdeck.*.service
 %{_datadir}/polkit-1/actions/org.sysdeck.policy
 %{_datadir}/polkit-1/rules.d/60-sysdeck.rules
+%doc %{_datadir}/doc/sysdeck/polkit-backup-guest.rules.example
 %{_datadir}/fonts/sysdeck-icons
 
 %files selinux

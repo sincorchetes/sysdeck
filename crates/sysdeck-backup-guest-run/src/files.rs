@@ -31,6 +31,9 @@ pub struct Paths {
     pub runtime: PathBuf,
     /// `StateDirectory=`: the record of the last pass.
     pub state: PathBuf,
+    /// Where libvirt keeps its configuration, which must say that polkit is asked (`asked`).
+    /// Nothing where the unit was told that it is (`Action::ServeVouched`).
+    pub libvirt: Option<PathBuf>,
 }
 
 impl Paths {
@@ -42,6 +45,7 @@ impl Paths {
             guests: "/etc/sysdeck/backup-guests".into(),
             runtime: "/run/sysdeck-backup-guest".into(),
             state: "/var/lib/sysdeck-backup-guest".into(),
+            libvirt: Some(crate::asked::LIBVIRT_CONFIG.into()),
         }
     }
 }
