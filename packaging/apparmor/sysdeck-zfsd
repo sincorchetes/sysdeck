@@ -1,0 +1,18 @@
+# sysdeck-zfsd: the service of ZFS on the bus. It asks polkit, writes to the journal and hands the
+# request to the class that serves it, over a socket that systemd listens on. It holds no capability,
+# opens no device and runs no program: `zfs` and `zpool` are run by `sysdeck-zfs-run`.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-zfsd @LIBEXEC@/sysdeck-zfsd {
+  include <abstractions/sysdeck-service>
+
+  @LIBEXEC@/sysdeck-zfsd mr,
+
+  # One socket for each class of request.
+  /run/sysdeck-zfs-{read,dataset,pool,create,destroy,key}.sock rw,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-zfsd>
+}

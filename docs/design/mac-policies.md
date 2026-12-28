@@ -63,7 +63,7 @@ Their sandbox had **never run on a real system** (`firewall.md` said so), and it
 
 **Least privilege, tried:** for each profile a copy with a shell in place of the program was entered (`aa-exec`): reading `/etc/shadow` or the sealed key, writing in `/etc/sysdeck`, writing the repository from the class that restores, listing the mounted snapshots from the round of maintenance and the class that restores, writing the state of the volumes from the calendar and the bus service, and listing `/root` from the classes that run as root. Each refusal is counted only if AppArmor says it in the log (as root a file may be refused by its rights, which says nothing of the profile), and each thing a service needs is tried as the user of its unit.
 
-**Not verified (ZFS):** there was no ZFS in the machines. `zfsd`, the six classes of `sysdeck-zfs-run` and the two classes of ZFS of the backups **have no domain and no profile**; the driver is allowed `connectto` on `unconfined_service_t` for them, the same concession as for ufw, **never run**. They stay for an environment with ZFS, and the AppArmor profile of `sysdeck-backup-run-zfs` is not shipped for the same reason. The freezer of guests (`sysdeck-backup-guest-run`) was run with no libvirt and no guests: what it will ask of libvirt is not in its profile or its domain.
+**ZFS (since 2026-12-28, M11 of `security-audit.md`):** `zfsd`, the six classes of `sysdeck-zfs-run` and the two classes of ZFS of the backups have a profile and a domain each program (`sysdeck-zfsd`, `sysdeck-zfs-run`, `sysdeck-backup-run-zfs`; `sysdeck_zfsd_t`, `sysdeck_zfs_run_t`, `sysdeck_backup_zfs_t`), written against a real ZFS on Debian 13 and AlmaLinux 10 and run in enforce there. The concession that let the driver `connectto` on `unconfined_service_t` for them is gone. What each holds and how it was measured is in that entry. The freezer of guests (`sysdeck-backup-guest-run`) was run with no libvirt and no guests: what it will ask of libvirt is not in its profile or its domain.
 
 ## The login manager (SELinux, `packaging/login/selinux`)
 
@@ -86,7 +86,7 @@ The profile `sysdeck-entryd` (`packaging/login/apparmor`) was a draft in complai
 
 ## What is not done
 
-- **The other services** (`zfsd` and its classes, the classes of ZFS of the backups, the login screen, the session services) **still run in `unconfined_service_t`**. Each needs its own look at what it does; they are next.
+- **The other services** (the login screen, the session services) **still run in `unconfined_service_t`**; `zfsd`, its classes and the classes of ZFS of the backups have domains since 2026-12-28. Each needs its own look at what it does; they are next.
 - **What a virtual machine cannot do:** `powerd`, `fand`, `gpud` and `netd` were started and their folders used, but **their writes to sysfs and to netplan were not exercised** (no fans, cards, batteries or netplan): their rules come from their units and `udev`, and may lack a permission that only hardware shows. **`powerd`, `fand` and `gpud` should be tried on the laptop with the domain permissive first** (`semanage permissive -a sysdeck_powerd_t`, then `ausearch -m avc -ts recent`), and it is how a domain is taken out of enforcing if it misbehaves.
 - **Ubuntu** (its kernel mediates the messages of D-Bus, which the one of Debian does not) and **Arch** (neither SELinux nor AppArmor by default) are not tried.
 - **SELinux on Debian** and a policy other than `targeted` are not looked at.

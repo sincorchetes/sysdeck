@@ -104,7 +104,8 @@ install-login:
 # The profiles of AppArmor of the services, for the family that uses it (Debian, Ubuntu): `make install
 # install-apparmor`. The folder of the programs goes into each, as it does for the login manager.
 APPARMOR_SERVICES = groupd sysctld logindd repod netd powerd fand gpud daemon signalsd priorityd selinuxd ufwd ufw-run \
-	backupd backup-cycle backup-schedule backup-guest-run backup-maintain backup-capture backup-restorer backup-run backup-run-btrfs
+	backupd backup-cycle backup-schedule backup-guest-run backup-maintain backup-capture backup-restorer backup-run backup-run-btrfs backup-run-zfs \
+	zfsd zfs-run
 APPARMORDIR ?= $(SYSCONFDIR)/apparmor.d
 install-apparmor:
 	install -Dm0644 apparmor/abstractions/sysdeck-service $(DESTDIR)$(APPARMORDIR)/abstractions/sysdeck-service

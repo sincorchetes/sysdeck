@@ -163,6 +163,74 @@ selinux_set_generic_booleans(sysdeck_selinuxd_t)
 
 ########################################
 #
+# sysdeck-zfsd: asks polkit, writes to the journal and hands the request to the class that serves it,
+# over the socket of that class, which systemd listens on. It holds no capability, opens no device and
+# runs no program.
+#
+
+sysdeck_daemon_template(zfsd)
+
+type sysdeck_zfs_sock_t;
+files_type(sysdeck_zfs_sock_t)
+
+allow init_t sysdeck_zfs_sock_t:sock_file { create setattr unlink rename getattr write };
+allow sysdeck_zfsd_t sysdeck_zfs_sock_t:sock_file write;
+# A connection is made to the domain of the process that serves the socket.
+allow sysdeck_zfsd_t sysdeck_zfs_run_t:unix_stream_socket connectto;
+
+########################################
+#
+# sysdeck-zfs-run: the program of the six classes of `sysdeck-zfsd`, started by systemd for each
+# connection to the socket of its class. SELinux changes domain by the program and not by its
+# arguments, so the six are one domain, which is what the widest of them needs; the unit of each
+# class tells them apart (the one that reads has no capability, and only the one that makes pools is
+# given block devices). `zfs` and `zpool` have no domain in the policy of the distribution (they are
+# `bin_t`), so they run in this one. It is not on the bus.
+#
+
+type sysdeck_zfs_run_t;
+type sysdeck_zfs_run_exec_t;
+init_daemon_domain(sysdeck_zfs_run_t, sysdeck_zfs_run_exec_t)
+allow init_t sysdeck_zfs_run_t:process2 nnp_transition;
+allow sysdeck_zfs_run_t self:fifo_file rw_fifo_file_perms;
+allow sysdeck_zfs_run_t self:unix_stream_socket create_stream_socket_perms;
+allow sysdeck_zfs_run_t self:process setpgid;
+# What ZFS asks of whoever changes a pool or a dataset. The unit of the class that reads gives none.
+allow sysdeck_zfs_run_t self:capability sys_admin;
+logging_send_syslog_msg(sysdeck_zfs_run_t)
+miscfiles_read_localization(sysdeck_zfs_run_t)
+files_read_etc_files(sysdeck_zfs_run_t)
+auth_use_nsswitch(sysdeck_zfs_run_t)
+
+corecmd_exec_bin(sysdeck_zfs_run_t)
+# /dev/zfs has no type of its own in the policy: it is `device_t`. The unit lets the class open that
+# device and no other of its kind (`DevicePolicy=closed`).
+gen_require(`
+	type device_t;
+	type fsadm_var_run_t;
+	type exports_t;
+	type var_lib_nfs_t;
+	type sysctl_rpc_t;
+	type proc_net_t;
+')
+allow sysdeck_zfs_run_t device_t:chr_file { ioctl open read write };
+dev_read_sysfs(sysdeck_zfs_run_t)
+kernel_read_system_state(sysdeck_zfs_run_t)
+# The disks of a new pool, which `zpool create` reads and labels, and what `blkid` knows of them.
+storage_raw_read_fixed_disk(sysdeck_zfs_run_t)
+storage_raw_write_fixed_disk(sysdeck_zfs_run_t)
+allow sysdeck_zfs_run_t fsadm_var_run_t:file { getattr open read write };
+# `zpool` runs `exportfs` for the datasets that are shared over NFS. Sharing is not something that
+# the service does: it is left refused, and not written to the log each time.
+dontaudit sysdeck_zfs_run_t exports_t:dir { getattr open read search };
+dontaudit sysdeck_zfs_run_t exports_t:file { getattr open read };
+dontaudit sysdeck_zfs_run_t var_lib_nfs_t:dir search;
+dontaudit sysdeck_zfs_run_t sysctl_rpc_t:dir search;
+dontaudit sysdeck_zfs_run_t sysctl_rpc_t:file { open read write };
+dontaudit sysdeck_zfs_run_t proc_net_t:lnk_file read;
+
+########################################
+#
 # sysdeck-ufwd: asks polkit, writes to the journal and sends the request to the program that runs ufw,
 # over a socket that systemd listens on. It writes no file. The program that runs ufw (`sysdeck-ufw-run`)
 # has no domain here: ufw is not in the repositories of the RHEL family (firewalld is), so there is

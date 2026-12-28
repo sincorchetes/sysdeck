@@ -36,6 +36,7 @@ sysdeck_backup_domain_template(capture)
 sysdeck_backup_domain_template(restorer)
 sysdeck_backup_domain_template(lvm)
 sysdeck_backup_domain_template(btrfs)
+sysdeck_backup_domain_template(zfs)
 
 sysdeck_backup_socket_template(cycle)
 sysdeck_backup_socket_template(class)
@@ -79,13 +80,7 @@ allow sysdeck_backup_cycle_t sysdeck_backup_capture_sock_t:sock_file write;
 allow sysdeck_backup_cycle_t sysdeck_backup_lvm_t:unix_stream_socket connectto;
 allow sysdeck_backup_cycle_t sysdeck_backup_btrfs_t:unix_stream_socket connectto;
 allow sysdeck_backup_cycle_t sysdeck_backup_capture_t:unix_stream_socket connectto;
-# The two classes of ZFS have no domain yet (there was no ZFS to write it against), so they run in
-# `unconfined_service_t`, as the program that runs ufw does, and the driver may reach them there. NOT
-# VERIFIED: nothing of ZFS was run; it is the same rule that was verified for ufw, kept until they have one.
-gen_require(`
-	type unconfined_service_t;
-')
-allow sysdeck_backup_cycle_t unconfined_service_t:unix_stream_socket connectto;
+allow sysdeck_backup_cycle_t sysdeck_backup_zfs_t:unix_stream_socket connectto;
 
 ########################################
 #
@@ -105,6 +100,38 @@ allow sysdeck_backup_lvm_t { lvm_t mount_t fsadm_t }:process2 nnp_transition;
 allow sysdeck_backup_lvm_t { lvm_t mount_t fsadm_t }:process { noatsecure rlimitinh siginh };
 # `mount` puts the snapshot on the folder that this domain made, and nowhere else of ours.
 allow mount_t sysdeck_backup_mnt_t:dir { mounton search getattr };
+
+########################################
+#
+# sysdeck-backup-run-zfs: the same for a dataset of ZFS: makes a snapshot, holds it, mounts it where
+# the copy can read it and takes it all away. `zfs` has no domain in the policy of the distribution
+# (it is `bin_t`), and `mount` hands over to `mount.zfs`, which opens the device of ZFS: so the three
+# run in this domain and not in `mount_t`, which has no business with that device.
+#
+
+allow sysdeck_backup_zfs_t sysdeck_backup_conf_t:file read_file_perms;
+allow sysdeck_backup_zfs_t sysdeck_backup_mnt_t:dir { create rmdir add_name remove_name search write getattr open read mounton };
+corecmd_exec_bin(sysdeck_backup_zfs_t)
+allow sysdeck_backup_zfs_t self:capability sys_admin;
+gen_require(`
+	type device_t;
+	type mount_exec_t;
+	type mount_var_run_t;
+	type fs_t;
+	type debugfs_t;
+')
+can_exec(sysdeck_backup_zfs_t, mount_exec_t)
+# /dev/zfs has no type of its own in the policy: it is `device_t`. The unit lets the class open that
+# device and no other (`DevicePolicy=closed`).
+allow sysdeck_backup_zfs_t device_t:chr_file { ioctl open read write };
+dev_read_sysfs(sysdeck_backup_zfs_t)
+# The snapshot is mounted on the folder that this domain made, and taken away from it.
+allow sysdeck_backup_zfs_t fs_t:filesystem { getattr mount unmount };
+allow sysdeck_backup_zfs_t unlabeled_t:dir getattr;
+# What `mount` writes down of the mounts it made (`/run/mount/utab`).
+allow sysdeck_backup_zfs_t mount_var_run_t:dir rw_dir_perms;
+allow sysdeck_backup_zfs_t mount_var_run_t:file manage_file_perms;
+dontaudit sysdeck_backup_zfs_t debugfs_t:dir search;
 
 ########################################
 #

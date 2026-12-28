@@ -18,6 +18,8 @@
 /usr/lib/sysdeck/sysdeck-backup-run	--	gen_context(system_u:object_r:sysdeck_backup_lvm_exec_t,s0)
 /usr/libexec/sysdeck/sysdeck-backup-run-btrfs	--	gen_context(system_u:object_r:sysdeck_backup_btrfs_exec_t,s0)
 /usr/lib/sysdeck/sysdeck-backup-run-btrfs	--	gen_context(system_u:object_r:sysdeck_backup_btrfs_exec_t,s0)
+/usr/libexec/sysdeck/sysdeck-backup-run-zfs	--	gen_context(system_u:object_r:sysdeck_backup_zfs_exec_t,s0)
+/usr/lib/sysdeck/sysdeck-backup-run-zfs	--	gen_context(system_u:object_r:sysdeck_backup_zfs_exec_t,s0)
 # The sockets that systemd listens on, one type for the driver, one for the classes that run as root
 # and one each for the two that give a person data.
 /run/sysdeck-backup-cycle\.sock	-s	gen_context(system_u:object_r:sysdeck_backup_cycle_sock_t,s0)
