@@ -18,9 +18,9 @@ const LINTS: [&str; 5] = [
     "clippy::arithmetic_side_effects",
 ];
 
-/// The services of the system bus, the programs of the login manager, what they share, and the
-/// tool that root runs to give a service its files.
-const HELD: [&str; 22] = [
+/// The services of the system bus, the programs of the login manager, the binding to PAM, what
+/// they share, and the tool that root runs to give a service its files.
+const HELD: [&str; 23] = [
     "sysdeck-grant",
     "sysdeck-groupd",
     "sysdeck-repod",
@@ -43,6 +43,7 @@ const HELD: [&str; 22] = [
     "sysdeck-authz",
     "sysdeck-audit",
     "sysdeck-backup-proc",
+    "sysdeck-pam",
 ];
 
 /// The files a crate is built from: its library, its program and each program of `src/bin`.

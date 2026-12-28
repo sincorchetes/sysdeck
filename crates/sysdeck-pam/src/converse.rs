@@ -115,8 +115,13 @@ impl Responses {
     /// Stores `answer` as the answer to message `index`, in a block of its own that ends in a NUL.
     #[allow(unsafe_code)]
     fn put(&mut self, index: usize, answer: &[u8]) -> Result<(), c_int> {
-        assert!(index < self.sizes.len() && self.sizes[index] == 0);
-        let size = answer.len() + 1;
+        // The slot is inside the array and has no answer yet: the callback asks for each index
+        // once. One that is not is a mistake of ours, and is a failure of the conversation, not
+        // a write outside the array.
+        if self.sizes.get(index) != Some(&0) {
+            return Err(PAM_CONV_ERR);
+        }
+        let size = answer.len().checked_add(1).ok_or(PAM_BUF_ERR)?;
         // SAFETY: `calloc` has no precondition; a null result is handled.
         let text = unsafe { libc::calloc(size, 1) }.cast::<c_char>();
         if text.is_null() {
@@ -124,12 +129,14 @@ impl Responses {
         }
         // SAFETY: `text` is a new block of `size` bytes, so it has room for `answer` and the NUL
         // that `calloc` zeroed; the two blocks cannot overlap, one is new. `index` is inside the
-        // array (asserted above), so the slot is valid for a write.
+        // array (checked above), so the slot is valid for a write.
         unsafe {
             ptr::copy_nonoverlapping(answer.as_ptr(), text.cast::<u8>(), answer.len());
             (*self.array.add(index)).resp = text;
         }
-        self.sizes[index] = size;
+        if let Some(slot) = self.sizes.get_mut(index) {
+            *slot = size;
+        }
         Ok(())
     }
 
@@ -154,7 +161,8 @@ impl Drop for Responses {
                 (self.free)(text, size);
             }
         }
-        let bytes = self.sizes.len() * size_of::<PamResponse>();
+        // The product is the one `calloc` was given in `new`, which did not overflow.
+        let bytes = self.sizes.len().saturating_mul(size_of::<PamResponse>());
         // SAFETY: the array is a block of exactly `bytes` bytes that nobody else owns.
         unsafe {
             wipe(slice::from_raw_parts_mut(self.array.cast::<u8>(), bytes));
