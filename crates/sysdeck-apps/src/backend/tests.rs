@@ -4,7 +4,6 @@
 
 use std::{
     fs,
-    os::unix::fs::PermissionsExt,
     sync::{Arc, Mutex},
 };
 
@@ -126,8 +125,7 @@ async fn transient_unit_launches_in_app_slice_with_argv_stops_and_persists_favor
     fs::create_dir_all(&desk_dir).unwrap();
 
     let exe = bin_dir.join("alacritty");
-    fs::write(&exe, b"#!/bin/sh\n").unwrap();
-    fs::set_permissions(&exe, fs::Permissions::from_mode(0o755)).unwrap();
+    sysdeck_testutil::write_executable(&exe, "#!/bin/sh\n");
     fs::write(
         desk_dir.join("Alacritty.desktop"),
         "[Desktop Entry]\nType=Application\nName=Alacritty\nExec=alacritty --working-directory /tmp\n",

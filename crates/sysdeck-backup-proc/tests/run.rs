@@ -3,8 +3,6 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -17,8 +15,7 @@ const WAIT: Duration = Duration::from_secs(5);
 
 fn script(dir: &TempDir, name: &str, body: &str) -> PathBuf {
     let path = dir.path().join(name);
-    fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    sysdeck_testutil::write_executable(&path, &format!("#!/bin/sh\n{body}\n"));
     path
 }
 
