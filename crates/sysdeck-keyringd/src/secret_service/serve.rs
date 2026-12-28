@@ -1,12 +1,17 @@
-//! Putting the Secret Service on the bus: the objects first, then the name, asked for **without**
-//! replacing and without queueing, so that another keyring that has it keeps it.
+//! Putting the Secret Service on the bus: the objects first, then listening for who leaves, then
+//! the name, asked for **without** replacing and without queueing, so that another keyring that
+//! has it keeps it.
+//!
+//! Listening comes before the name because from the moment the name is ours a program can open a
+//! session and leave. The bus says once that it is gone; a service that began to listen after
+//! that would keep the sessions of that program for as long as it runs.
 
 use std::sync::Arc;
 
 use futures_util::StreamExt;
 use zbus::{
     Connection,
-    fdo::{DBusProxy, RequestNameFlags, RequestNameReply},
+    fdo::{DBusProxy, NameOwnerChangedStream, RequestNameFlags, RequestNameReply},
 };
 
 use super::{
@@ -55,14 +60,20 @@ pub(super) async fn serve_with_context(
     server
         .at(ALIAS_PATH, Collection { ctx: ctx.clone() })
         .await?;
+    // Before the name is asked for, and an error if it cannot be: a service that does not hear
+    // who leaves is one that never forgets a session, and it would not say so.
+    let changes = DBusProxy::new(connection)
+        .await?
+        .receive_name_owner_changed()
+        .await?;
     if !claim(connection).await? {
         let _ = server.remove::<Service, _>(SERVICE_PATH).await;
         let _ = server.remove::<Collection, _>(COLLECTION_PATH).await;
         let _ = server.remove::<Collection, _>(ALIAS_PATH).await;
         return Ok((Claim::Taken, ctx));
     }
-    ctx.runtime
-        .spawn(watch_connections(connection.clone(), ctx.clone()));
+    let watching = watch_connections(connection.clone(), ctx.clone(), changes);
+    ctx.runtime.spawn(watching);
     Ok((Claim::Served, ctx))
 }
 
@@ -79,13 +90,11 @@ async fn claim(connection: &Connection) -> zbus::Result<bool> {
 }
 
 /// A program that leaves the bus takes its sessions with it.
-async fn watch_connections(connection: Connection, ctx: Arc<Context>) {
-    let Ok(bus) = DBusProxy::new(&connection).await else {
-        return;
-    };
-    let Ok(mut changes) = bus.receive_name_owner_changed().await else {
-        return;
-    };
+async fn watch_connections(
+    connection: Connection,
+    ctx: Arc<Context>,
+    mut changes: NameOwnerChangedStream,
+) {
     while let Some(change) = changes.next().await {
         let Ok(args) = change.args() else { continue };
         let name = args.name().as_str();
