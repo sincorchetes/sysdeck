@@ -55,8 +55,7 @@ impl Bench {
 
     fn tool(&self, name: &str, script: &str) {
         let path = self.path("bin").join(name);
-        fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        sysdeck_testutil::write_executable(&path, &format!("#!/bin/sh\n{script}\n"));
     }
 
     fn log(&self) -> Vec<String> {

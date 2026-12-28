@@ -141,7 +141,6 @@ fn if_the_joining_fails_the_pieces_are_kept_and_nothing_else_is_left() {
 
 #[test]
 fn a_program_that_does_not_finish_is_ended_and_the_pieces_are_kept() {
-    use std::os::unix::fs::PermissionsExt;
     let folder = Folder::new("slow");
     let file = folder.0.join("sysdeck-z.mp4");
     let parts = [part_path(&file, 0), part_path(&file, 1)];
@@ -149,8 +148,7 @@ fn a_program_that_does_not_finish_is_ended_and_the_pieces_are_kept() {
         fs::write(part, b"x").unwrap();
     }
     let slow = folder.0.join("slow-encoder");
-    fs::write(&slow, "#!/bin/sh\nsleep 20\n").unwrap();
-    fs::set_permissions(&slow, fs::Permissions::from_mode(0o755)).unwrap();
+    sysdeck_testutil::write_executable(&slow, "#!/bin/sh\nsleep 20\n");
     let started = Instant::now();
     let error = join(slow.as_os_str(), &parts, Duration::from_millis(300)).unwrap_err();
     assert!(error.to_string().contains("did not finish"), "{error}");

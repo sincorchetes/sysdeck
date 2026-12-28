@@ -1,4 +1,4 @@
-use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf};
+use std::{fs, path::PathBuf};
 
 use super::*;
 
@@ -120,8 +120,7 @@ fn folder(name: &str) -> PathBuf {
 /// An `ssh` that answers as `body` says.
 fn fake_ssh(dir: &Path, body: &str) {
     let path = dir.join("ssh");
-    fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    sysdeck_testutil::write_executable(&path, &format!("#!/bin/sh\n{body}\n"));
 }
 
 #[test]

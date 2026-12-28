@@ -1,7 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -24,8 +22,7 @@ fn tools(script: &str) -> TempDir {
     let dir = TempDir::new("btrfs-run-exec");
     for name in ["btrfs", "mount", "umount"] {
         let path = dir.path().join(name);
-        fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        sysdeck_testutil::write_executable(&path, &format!("#!/bin/sh\n{script}\n"));
     }
     dir
 }
@@ -78,8 +75,7 @@ fn each_tool_is_its_own_program_in_the_folder_and_what_it_printed_is_read() {
     let dir = TempDir::new("btrfs-run-tools");
     for name in ["btrfs", "mount", "umount"] {
         let path = dir.path().join(name);
-        fs::write(&path, format!("#!/bin/sh\necho {name} \"$@\"\n")).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        sysdeck_testutil::write_executable(&path, &format!("#!/bin/sh\necho {name} \"$@\"\n"));
     }
     let mut run = exec(dir.path(), 5000);
     for (tool, name) in [
@@ -157,8 +153,7 @@ fn a_tool_is_taken_from_the_first_folder_that_has_it_and_the_path_is_the_list() 
         (&second, "mount", "echo \"$PATH\""),
     ] {
         let path = dir.path().join(name);
-        fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        sysdeck_testutil::write_executable(&path, &format!("#!/bin/sh\n{body}\n"));
     }
     let list = format!("{}:{}", first.path().display(), second.path().display());
     let mut run = RealExec::new(

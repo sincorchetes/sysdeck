@@ -1,13 +1,13 @@
 //! Integration test: scoring services from the properties a fake `org.freedesktop.systemd1`
 //! serves on a private bus.
 
-use std::{fs, path::PathBuf};
+use std::fs;
 
 use sysdeck_core::{
     dbus::ZbusSystemd,
     security::{Verdict, mac::Mac},
 };
-use sysdeck_testutil::PrivateBus;
+use sysdeck_testutil::{PrivateBus, TempDir};
 use zbus::{OwnedObjectPath, interface};
 
 const ROOT: &str = "/org/freedesktop/systemd1";
@@ -118,7 +118,7 @@ async fn services_are_scored_and_the_most_exposed_comes_first() {
     let client = ZbusSystemd::new(bus.connect().await);
 
     let root = machine();
-    let audit = client.audit_services(&root).await.unwrap();
+    let audit = client.audit_services(root.path()).await.unwrap();
     let reports = audit.reports;
     assert_eq!(audit.mac, Mac::AppArmor);
 
@@ -151,7 +151,8 @@ async fn a_user_manager_is_not_asked_to_bound_capabilities() {
         .unwrap();
     let client = ZbusSystemd::new_user(bus.connect().await);
 
-    let audit = client.audit_services(&machine()).await.unwrap();
+    let root = machine();
+    let audit = client.audit_services(root.path()).await.unwrap();
     let open = &audit.reports[0];
     assert_eq!(open.unit, "open.service");
     // The system manager counted 18 for it: the bounding set is not one of them here.
@@ -161,15 +162,17 @@ async fn a_user_manager_is_not_asked_to_bound_capabilities() {
 
 /// A machine running AppArmor, where the main process of `open` is not confined and the one of
 /// `shut` is.
-fn machine() -> PathBuf {
-    let root = std::env::temp_dir().join(format!("sysdeck-audit-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
+///
+/// A folder of its own for each test, removed with it: the tests of this file run at once, and
+/// with one folder for all of them one took the tree away while another read it.
+fn machine() -> TempDir {
+    let root = TempDir::new("audit");
     for (path, text) in [
         ("sys/kernel/security/lsm", "capability,apparmor"),
         ("proc/100/attr/current", "unconfined"),
         ("proc/200/attr/current", "/usr/bin/shut (enforce)"),
     ] {
-        let path = root.join(path);
+        let path = root.path().join(path);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
     }

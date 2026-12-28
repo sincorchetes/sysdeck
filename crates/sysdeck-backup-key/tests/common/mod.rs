@@ -2,7 +2,6 @@
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -51,8 +50,7 @@ impl Stub {
     pub fn new() -> Self {
         let dir = TempDir::new("creds-stub");
         let program = dir.path().join("systemd-creds");
-        fs::write(&program, STUB).unwrap();
-        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+        sysdeck_testutil::write_executable(&program, STUB);
         Self { dir }
     }
 

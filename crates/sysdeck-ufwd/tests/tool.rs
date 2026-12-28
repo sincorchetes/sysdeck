@@ -2,8 +2,6 @@
 //! bounded in time and in what it may print.
 
 use std::{
-    fs,
-    os::unix::fs::PermissionsExt,
     path::PathBuf,
     time::{Duration, Instant},
 };
@@ -16,8 +14,7 @@ const WAIT: Duration = Duration::from_secs(5);
 fn tool(dir: &TempDir, body: &str) -> PathBuf {
     let path = dir.path().join("ufw");
     let system = "PATH=/run/current-system/sw/bin:/usr/bin:/bin";
-    fs::write(&path, format!("#!/bin/sh\n{system}\n{body}\n")).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    sysdeck_testutil::write_executable(&path, &format!("#!/bin/sh\n{system}\n{body}\n"));
     path
 }
 

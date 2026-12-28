@@ -29,8 +29,7 @@ async fn a_program_started_on_a_card_gets_the_environment_of_that_card_and_a_mis
     let bin_dir = dir.join("bin");
     fs::create_dir_all(&bin_dir).unwrap();
     let exe = bin_dir.join("glxgears");
-    fs::write(&exe, b"#!/bin/sh\n").unwrap();
-    fs::set_permissions(&exe, fs::Permissions::from_mode(0o755)).unwrap();
+    sysdeck_testutil::write_executable(&exe, "#!/bin/sh\n");
     two_cards(&dir.join("sys"));
 
     let bus = PrivateBus::start();
@@ -130,8 +129,7 @@ async fn a_program_for_wayland_is_told_which_egl_vendor_to_use_on_the_card_it_wa
         fs::write(egl.join(file), "{}").unwrap();
     }
     let exe = bin_dir.join("glmark2");
-    fs::write(&exe, b"#!/bin/sh\n").unwrap();
-    fs::set_permissions(&exe, fs::Permissions::from_mode(0o755)).unwrap();
+    sysdeck_testutil::write_executable(&exe, "#!/bin/sh\n");
     two_cards(&dir.join("sys"));
 
     let bus = PrivateBus::start();
