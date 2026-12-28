@@ -230,3 +230,16 @@ fn a_panic_does_not_cross_into_pam_and_becomes_a_failure_of_the_conversation() {
     assert_eq!(code, PAM_CONV_ERR);
     assert!(out.is_null());
 }
+
+#[test]
+fn an_answer_for_a_slot_that_is_not_there_or_is_taken_is_a_failure_and_writes_nothing() {
+    let mut responses = Responses::new(2, free_with_libc).unwrap();
+    assert_eq!(responses.put(0, b"one"), Ok(()));
+    // It used to be an assertion, which is a panic inside a call of `libpam`.
+    assert_eq!(responses.put(0, b"again"), Err(PAM_CONV_ERR));
+    assert_eq!(responses.put(2, b"past"), Err(PAM_CONV_ERR));
+    assert_eq!(responses.put(usize::MAX, b"far"), Err(PAM_CONV_ERR));
+    assert_eq!(responses.put(1, b"two"), Ok(()));
+    // Each answer with its NUL, and the first one as it was put.
+    assert_eq!(responses.sizes, [4, 4]);
+}

@@ -54,8 +54,8 @@ impl Service {
         &self.0
     }
 
-    /// For the call to PAM. It cannot fail: a name with a NUL was refused.
-    pub fn to_c_string(&self) -> CString {
+    /// For the call to PAM. A name with a NUL was refused, so there is always one.
+    pub fn to_c_string(&self) -> Option<CString> {
         c_string(&self.0)
     }
 }
@@ -81,8 +81,8 @@ impl UserName {
         &self.0
     }
 
-    /// For the call to PAM. It cannot fail: a name with a NUL was refused.
-    pub fn to_c_string(&self) -> CString {
+    /// For the call to PAM. A name with a NUL was refused, so there is always one.
+    pub fn to_c_string(&self) -> Option<CString> {
         c_string(&self.0)
     }
 }
@@ -152,8 +152,8 @@ impl TtyName {
         &self.0
     }
 
-    /// For the call to PAM. It cannot fail: a name with a NUL was refused.
-    pub fn to_c_string(&self) -> CString {
+    /// For the call to PAM. A name with a NUL was refused, so there is always one.
+    pub fn to_c_string(&self) -> Option<CString> {
         c_string(&self.0)
     }
 }
@@ -166,9 +166,11 @@ fn check_length(name: &str, max: usize) -> Result<(), InvalidName> {
     }
 }
 
-fn c_string(name: &str) -> CString {
-    // The constructors refuse every control character, and a NUL is one.
-    CString::new(name).expect("a checked name has no NUL")
+/// The constructors refuse every control character, and a NUL is one: so this is always a
+/// string. It says nothing instead of panicking if it ever were not, and whoever calls PAM
+/// then does not call it.
+fn c_string(name: &str) -> Option<CString> {
+    CString::new(name).ok()
 }
 
 #[cfg(test)]
