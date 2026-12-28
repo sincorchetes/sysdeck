@@ -185,7 +185,7 @@ pkgs.testers.runNixOSTest {
         finding("snapshot-class-sandbox", str(props))
         assert props["ProtectSystem"] == "strict", props
         assert props["ReadWritePaths"].split() == lvm, props
-        assert props["ReadOnlyPaths"].split() == ["/dev", "/sys", "/proc/sys", "-/proc/sysrq-trigger"], props
+        assert props["ReadOnlyPaths"].split() == ["/run", "/dev", "/sys", "/proc/sys", "-/proc/sysrq-trigger"], props
         assert props["ProtectHome"] == "yes" and props["PrivateTmp"] == "yes" and props["MountAPIVFS"] == "no", props
         _, folders = sh("stat -c '%n %U:%G %a' " + " ".join(lvm))
         finding("folders-of-lvm", folders.replace("\n", " | "))
