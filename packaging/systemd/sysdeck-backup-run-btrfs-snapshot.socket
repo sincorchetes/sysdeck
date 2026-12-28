@@ -3,9 +3,10 @@ Description=Socket of the class of the system backups that makes, lists and dele
 
 [Socket]
 ListenStream=/run/sysdeck-backup-btrfs-snapshot.sock
-# Only the service of the backups and its runs may connect.
+# Only the runs of the backups may connect: the group is the one of the classes, which the user of
+# the runs is in and the service on the bus is not.
 SocketUser=root
-SocketGroup=sysdeck-backup
+SocketGroup=sysdeck-backup-class
 SocketMode=0660
 Accept=yes
 MaxConnections=4

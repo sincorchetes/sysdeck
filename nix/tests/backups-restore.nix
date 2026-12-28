@@ -107,7 +107,7 @@ pkgs.testers.runNixOSTest {
         """A request to the class, as the service of the bus would send it: the reply, line by line."""
         line = (f"restore run={run:016x} snapshot={snapshot or state['snapshot']} id={ident or state['tree']} "
                 f"uid={uid} gid={gid} path={path}")
-        _, out = sh(f"printf '%s\\n' '{line}' | runuser -u sysdeck-backup -- socat -t 900 -,ignoreeof UNIX-CONNECT:{SOCKET}")
+        _, out = sh(f"printf '%s\\n' '{line}' | runuser -u sysdeck-backupd -- socat -t 900 -,ignoreeof UNIX-CONNECT:{SOCKET}")
         return out.splitlines()[-1] if out else out
 
     def ids(user):
@@ -148,7 +148,7 @@ pkgs.testers.runNixOSTest {
     def to_alice():
         uid, gid = ids("alice")
         machine.succeed(f"(printf 'restore run={1:016x} snapshot={state['snapshot']} id={state['tree']} uid={uid} gid={gid} path=/\\n' | "
-                        f"runuser -u sysdeck-backup -- socat -t 900 -,ignoreeof UNIX-CONNECT:{SOCKET} > /tmp/reply 2>/tmp/reply.err &)")
+                        f"runuser -u sysdeck-backupd -- socat -t 900 -,ignoreeof UNIX-CONNECT:{SOCKET} > /tmp/reply 2>/tmp/reply.err &)")
         caught = ""
         for _ in range(2000):
             _, pid = machine.execute("pgrep -f '/sysdeck-backup-restorer$' | head -n 1")
@@ -229,7 +229,7 @@ pkgs.testers.runNixOSTest {
     def killed():
         uid, gid = ids("bob")
         machine.succeed(f"(printf 'restore run={0x40:016x} snapshot={state['snapshot']} id={state['tree']} uid={uid} gid={gid} path=/\\n' | "
-                        f"runuser -u sysdeck-backup -- socat -t 900 -,ignoreeof UNIX-CONNECT:{SOCKET} > /tmp/killed 2>/tmp/killed.err &)")
+                        f"runuser -u sysdeck-backupd -- socat -t 900 -,ignoreeof UNIX-CONNECT:{SOCKET} > /tmp/killed 2>/tmp/killed.err &)")
         machine.wait_until_succeeds("systemctl list-units --plain --no-legend --state=running 'sysdeck-backup-run-restore@*' | grep -q .", timeout=120)
         unit = machine.succeed("systemctl list-units --plain --no-legend --state=running 'sysdeck-backup-run-restore@*' | awk '{print $1; exit}'").strip()
         machine.succeed(f"timeout 180 sh -c 'until find {ROOT}/.work -name \".sysdeck-restore-*\" | grep -q .; do sleep 0.01; done; systemctl kill -s KILL --kill-whom=main {unit}'")

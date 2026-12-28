@@ -118,7 +118,7 @@ fn it_gives_way_to_everything_else_and_ends_before_the_run_does() {
 #[test]
 fn the_socket_is_the_runs_and_only_one_copy_at_a_time_may_be_waiting_for_the_next() {
     assert!(has(SOCKET, "ListenStream=/run/sysdeck-backup-capture.sock"));
-    assert!(has(SOCKET, "SocketUser=root") && has(SOCKET, "SocketGroup=sysdeck-backup"));
+    assert!(has(SOCKET, "SocketUser=root") && has(SOCKET, "SocketGroup=sysdeck-backup-class"));
     assert!(has(SOCKET, "SocketMode=0660") && has(SOCKET, "Accept=yes"));
     assert_eq!(lines_with(SOCKET, "MaxConnections=").len(), 1);
 }

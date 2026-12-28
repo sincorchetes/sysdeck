@@ -1,15 +1,14 @@
 //! `Local` against a machine made of real files and real sockets: the list of volumes in a file,
-//! a stand-in for the run behind the cycle socket, journals and locks, and a fake behind the
-//! sockets of the classes.
+//! a stand-in for the driver behind the cycle socket, and journals and locks. The service reaches no
+//! class: a sweep is asked of the driver (the classes are in the tests of `sysdeck-backup-cycle`).
 
-use std::os::unix::net::UnixListener as StdListener;
 use std::path::PathBuf;
 use std::time::Duration;
 
 use sysdeck_backup_cycle::Paths;
 use sysdeck_backup_lvm::{FileJournal, RunLock};
 use sysdeck_backup_snap::*;
-use sysdeck_backup_wire::{Beginning, Class, CycleRequest, Refusal, serve};
+use sysdeck_backup_wire::{Beginning, CycleRequest, Refusal};
 use sysdeck_backupd::runs::{Local, Runs, Unreachable};
 use sysdeck_testutil::TempDir;
 use tokio::{
@@ -22,7 +21,8 @@ fn name(text: &str) -> LvmName {
 }
 
 struct Place {
-    dir: TempDir,
+    /// Kept so that the folder lives as long as the test.
+    _dir: TempDir,
     paths: Paths,
 }
 
@@ -48,7 +48,7 @@ fn place(volumes: &str) -> Place {
     std::fs::create_dir(&paths.mount_root).unwrap();
     std::fs::create_dir(&paths.history).unwrap();
     std::fs::write(&paths.volumes, volumes).unwrap();
-    Place { dir, paths }
+    Place { _dir: dir, paths }
 }
 
 fn request() -> CycleRequest {
@@ -194,44 +194,44 @@ async fn the_runs_are_the_journals_and_each_says_whether_its_lock_is_held() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_sweep_goes_through_the_classes_and_says_counts_and_without_them_it_is_unreachable() {
+async fn a_sweep_is_asked_of_the_driver_with_one_word_and_what_it_answers_is_the_counts() {
     let place = place("vg0/data\n");
     let local = Local::new(place.paths.clone());
-    assert_eq!(local.sweep().await, Err(Unreachable));
-    let origin = Inspection {
-        at: LvRef {
-            vg: name("vg0"),
-            lv: name("data"),
-            uuid: LvUuid::new(&format!("{:038}", 1)).unwrap(),
-        },
-        bytes: 1 << 30,
-        fs: FsKind::Xfs,
-        layer: Layer::Classic,
-        vg_free: 1 << 30,
-        pool: None,
-    };
-    let fake = std::sync::Arc::new(std::sync::Mutex::new(FakeRunner::new(origin)));
-    let orphan = "sysdeck-bak-20270115T080000Z-00000000000000ab";
-    fake.lock().unwrap().seed(orphan, true, None);
-    for (path, class) in [
-        (&place.paths.snapshot_socket, Class::Snapshot),
-        (&place.paths.mount_socket, Class::Mount),
+    assert_eq!(local.sweep().await, Err(Unreachable), "nobody listens");
+    let counts = "removed=1 unmounted=0 kept=0 failed=0 lookalikes=0 journals=0 zfs removed=2";
+    let server = stand_in(
+        place.paths.cycle_socket.clone(),
+        format!("SWEPT {counts}\n").into_bytes(),
+        false,
+    )
+    .await;
+    assert_eq!(local.sweep().await.unwrap(), counts);
+    assert_eq!(server.await.unwrap(), "sweep");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sweep_that_failed_or_an_answer_that_is_not_counts_is_no_sweep() {
+    for answer in [
+        &b"ERR failed\n"[..],
+        b"",
+        b"SWEPT removed=1",
+        b"SWEPT \n",
+        b"SWEPT /dev/vg0/data\n",
+        b"SWEPT removed=1 name=Data\n",
+        b"OK run=00000000000000ab\n",
+        b"ERR busy\n",
     ] {
-        let listener = StdListener::bind(path).unwrap();
-        let fake = std::sync::Arc::clone(&fake);
-        std::thread::spawn(move || {
-            for stream in listener.incoming().flatten() {
-                let mut fake = fake.lock().unwrap();
-                let _ = serve(class, &stream, &stream, &mut *fake);
-            }
-        });
+        let place = place("vg0/data\n");
+        let server = stand_in(place.paths.cycle_socket.clone(), answer.to_vec(), false).await;
+        let local = Local::new(place.paths.clone());
+        assert_eq!(
+            local.sweep().await,
+            Err(Unreachable),
+            "{:?}",
+            String::from_utf8_lossy(answer)
+        );
+        server.abort();
     }
-    assert_eq!(
-        local.sweep().await.unwrap(),
-        "removed=1 unmounted=0 kept=0 failed=0 lookalikes=0 journals=0"
-    );
-    assert!(fake.lock().unwrap().snapshots().is_empty());
-    let _ = &place.dir;
 }
 
 /// zbus calls the service on an executor that has no Tokio reactor or clock, and `backupd` ran into

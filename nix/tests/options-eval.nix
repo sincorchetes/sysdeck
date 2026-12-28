@@ -110,7 +110,7 @@ let
     "backups: the three programs are built" =
       lib.all (c: lib.elem c (crates backups)) [ "sysdeck-backupd" "sysdeck-backup-cycle" "sysdeck-backup-lvm" ];
     "backups: a user of their own and the three sockets, started with the others" =
-      backups.users.users.sysdeck-backup.isSystemUser
+      backups.users.users.sysdeck-backup.isSystemUser && backups.users.users.sysdeck-backupd.isSystemUser
       && lib.all (s: backups.systemd.sockets.${s}.wantedBy == [ "sockets.target" ])
         [ "sysdeck-backup-cycle" "sysdeck-backup-run-snapshot" "sysdeck-backup-run-mount" ];
     "backups: the list of volumes is a copy that root owns, with one volume a line" =
@@ -118,7 +118,7 @@ let
       && backups.environment.etc."sysdeck/backup-volumes".mode == "0644"
       && backups.environment.etc."sysdeck/backup-volumes".user == "root";
     "backups: the folders are the state of the user and the mounts of root" =
-      lib.elem "d /run/sysdeck-backup 0700 sysdeck-backup sysdeck-backup -" backups.systemd.tmpfiles.rules
+      lib.elem "d /run/sysdeck-backup 0750 sysdeck-backup sysdeck-backup -" backups.systemd.tmpfiles.rules
       && lib.elem "d /run/sysdeck-backup-mnt 0700 root root -" backups.systemd.tmpfiles.rules;
     "backups: polkit is on and its actions are installed, with nothing else of sysdeck on" =
       backups.security.polkit.enable

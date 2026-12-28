@@ -174,6 +174,14 @@ pkgs.testers.runNixOSTest {
         state["tree"] = [s["tree"] for s in listed if s["id"] == state["snapshot"]][0]
     attempt("0. the key is in custody and a real copy of the volume is made", a_copy)
 
+    def who_reaches():
+        reach = lambda user, sock: "ermission denied" not in sh(f"runuser -u {user} -- socat -t 5 - UNIX-CONNECT:/run/sysdeck-backup-{sock}.sock < /dev/null")[1]
+        seen = {user: [s for s in ["cycle", "restore", "snapshot", "mount", "capture"] if reach(user, s)]
+                for user in ["sysdeck-backupd", "sysdeck-backup", "alice"]}
+        finding("who-reaches-which-socket", seen)
+        assert seen == {"sysdeck-backupd": ["cycle", "restore"], "sysdeck-backup": ["cycle", "snapshot", "mount", "capture"], "alice": []}, seen
+    attempt("0b. the service has a user of its own, which reaches the runs and the restore and no class of the runs (M12)", who_reaches)
+
     # --- 1. alice reads the lists and restores ------------------------------------------------------------------
     def alice():
         status, out = bus("alice", "ListSnapshots", "b", "false")

@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sysdeck_backup_cycle::Paths;
 use sysdeck_backup_state::{MAINTAINED_FILE, PROFILE_FILE, REPOSITORY_PIN_FILE};
-use sysdeck_backup_wire::{Beginning, CycleRequest, MAX_LINE};
+use sysdeck_backup_wire::{Beginning, CycleAsk, CycleRequest, MAX_LINE, Swept};
 use sysdeck_core::backups::summary::Summary;
 
 use crate::summary::MaintenanceFiles;
@@ -22,6 +22,10 @@ use tokio::{
 /// socket takes a few at a time) says nothing until it has one.
 const BEGIN_WAIT: Duration = Duration::from_secs(20);
 
+/// The driver has this long to sweep and say what it did: it asks the classes, and each of their
+/// commands has its own time.
+const SWEEP_WAIT: Duration = Duration::from_secs(300);
+
 /// Nothing came back: the socket is not there, or what answered was not a run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Unreachable;
@@ -33,7 +37,8 @@ pub trait Runs {
         &self,
         request: &CycleRequest,
     ) -> impl Future<Output = Result<Beginning, Unreachable>> + Send;
-    /// What a sweep did, in one line of counts.
+    /// What a sweep did, in one line of counts. The driver of the runs makes it: this service has no
+    /// way to the classes.
     fn sweep(&self) -> impl Future<Output = Result<String, Unreachable>> + Send;
     /// How each volume of the list stands (`calendar vg/lv state=...`, see `calendar`).
     fn calendar(&self) -> impl Future<Output = Vec<String>> + Send;
@@ -97,6 +102,19 @@ impl Local {
         Self::new(Paths::system())
     }
 
+    /// What the driver answers first to `ask`, if it does within `wait`.
+    async fn asked(&self, ask: CycleAsk, wait: Duration) -> Result<String, Unreachable> {
+        let socket = self.paths.cycle_socket.clone();
+        // The timer is made inside the task, on the runtime: here, on the executor of zbus, there is
+        // no clock to make one with.
+        let task = self
+            .runtime
+            .spawn(async move { timeout(wait, first_line(socket, ask)).await });
+        task.await
+            .map_err(|_| Unreachable)?
+            .map_err(|_| Unreachable)?
+    }
+
     async fn blocking<T: Send + 'static>(
         &self,
         work: impl FnOnce(Paths) -> T + Send + 'static,
@@ -109,13 +127,14 @@ impl Local {
     }
 }
 
-/// The first line of the run, and no more: the connection is the run's, and it is let go.
-async fn begin(socket: PathBuf, request: CycleRequest) -> Result<Beginning, Unreachable> {
+/// The first line that the driver answers, and no more: the connection is the driver's, and it is
+/// let go.
+async fn first_line(socket: PathBuf, ask: CycleAsk) -> Result<String, Unreachable> {
     let mut stream = UnixStream::connect(&socket)
         .await
         .map_err(|_| Unreachable)?;
     stream
-        .write_all(request.encode().as_bytes())
+        .write_all(ask.encode().as_bytes())
         .await
         .map_err(|_| Unreachable)?;
     let mut line = Vec::new();
@@ -125,7 +144,7 @@ async fn begin(socket: PathBuf, request: CycleRequest) -> Result<Beginning, Unre
         .map_err(|_| Unreachable)?;
     let text = String::from_utf8(line).map_err(|_| Unreachable)?;
     let text = text.strip_suffix('\n').ok_or(Unreachable)?;
-    Beginning::decode(text).map_err(|_| Unreachable)
+    Ok(text.to_owned())
 }
 
 impl Runs for Local {
@@ -139,43 +158,18 @@ impl Runs for Local {
     }
 
     async fn start(&self, request: &CycleRequest) -> Result<Beginning, Unreachable> {
-        let socket = self.paths.cycle_socket.clone();
-        let wait = self.begin_wait;
-        let request = request.clone();
-        // The timer is made inside the task, on the runtime: here, on the executor of zbus, there is
-        // no clock to make one with.
-        let task = self
-            .runtime
-            .spawn(async move { timeout(wait, begin(socket, request)).await });
-        task.await
-            .map_err(|_| Unreachable)?
-            .map_err(|_| Unreachable)?
+        let line = self
+            .asked(CycleAsk::Run(request.clone()), self.begin_wait)
+            .await?;
+        Beginning::decode(&line).map_err(|_| Unreachable)
     }
 
     async fn sweep(&self) -> Result<String, Unreachable> {
-        self.blocking(|paths| {
-            let volumes = sysdeck_backup_cycle::sweep(&paths)
-                .map(|r| sysdeck_backup_cycle::summary(&r))
-                .map_err(|_| Unreachable)?;
-            // The datasets and the subvolumes are swept too, and a machine with none says nothing
-            // more of them.
-            let mut said = volumes;
-            if let Some(report) =
-                sysdeck_backup_cycle::sweep_zfs(&paths).map_err(|_| Unreachable)?
-            {
-                said = format!("{said} {}", sysdeck_backup_cycle::zfs_summary(&report));
-            }
-            match sysdeck_backup_cycle::sweep_btrfs(&paths, sysdeck_backup_cycle::fresh_run)
-                .map_err(|_| Unreachable)?
-            {
-                Some(report) => Ok(format!(
-                    "{said} {}",
-                    sysdeck_backup_cycle::btrfs_summary(&report)
-                )),
-                None => Ok(said),
-            }
-        })
-        .await?
+        let line = self.asked(CycleAsk::Sweep, SWEEP_WAIT).await?;
+        match Swept::decode(&line) {
+            Ok(Swept::Did(counts)) => Ok(counts.as_str().to_owned()),
+            Ok(Swept::Failed) | Err(_) => Err(Unreachable),
+        }
     }
 
     async fn calendar(&self) -> Vec<String> {

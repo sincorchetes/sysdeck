@@ -3,9 +3,10 @@ Description=Socket of the class of the system backups that copies a mounted snap
 
 [Socket]
 ListenStream=/run/sysdeck-backup-capture.sock
-# Only the runs of the backups may connect.
+# Only the runs of the backups may connect: the group is the one of the classes, which the user of
+# the runs is in and the service on the bus is not.
 SocketUser=root
-SocketGroup=sysdeck-backup
+SocketGroup=sysdeck-backup-class
 SocketMode=0660
 Accept=yes
 # A copy takes hours, and the repository has one writer at a time: a second one is refused.

@@ -144,7 +144,7 @@ fn it_has_no_network_a_key_that_only_it_sees_and_a_time_to_end_in() {
 #[test]
 fn the_socket_is_where_the_code_connects_and_only_the_group_of_the_service_may() {
     assert!(has(SOCKET, &format!("ListenStream={RESTORE_SOCKET}")));
-    assert!(has(SOCKET, "SocketGroup=sysdeck-backup") && has(SOCKET, "SocketMode=0660"));
+    assert!(has(SOCKET, "SocketGroup=sysdeck-backupd") && has(SOCKET, "SocketMode=0660"));
     assert!(has(SOCKET, "SocketUser=root") && has(SOCKET, "Accept=yes"));
     assert!(
         has(SOCKET, "MaxConnections=4"),

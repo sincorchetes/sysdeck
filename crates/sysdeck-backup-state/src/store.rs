@@ -1,12 +1,12 @@
 //! The state of each volume, in a folder of the user of the backups: one small file for each, whose
 //! name is `<vg>~<lv>` for a logical volume (a `~` is never part of a name of LVM) and `zfs=<pool>~<a>~<b>` for a
 //! dataset (`Source::file_name`: the `=` and the `~` are in no name, so two sources never share one), made
-//! `0600`, written beside and renamed over, and synced, so that a run that is killed leaves the file
+//! `0640`, written beside and renamed over, and synced, so that a run that is killed leaves the file
 //! as it was or as it will be and never half of it. A link in the place of the file is not followed.
 
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File, OpenOptions, Permissions};
 use std::io::{Read, Write};
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 use rustix::fs::OFlags;
@@ -16,6 +16,11 @@ use crate::{error::StateError, outcome::Outcome, state::VolumeState};
 
 /// A record is one short line.
 const MAX_FILE: u64 = 512;
+
+/// The owner writes and the group reads, whatever the umask of the program is: the driver of the runs
+/// and the calendar write the records, and the service on the bus, which is in their group and not
+/// their user, reads them.
+const MODE: u32 = 0o640;
 
 fn file_of(dir: &Path, source: &Source) -> PathBuf {
     dir.join(source.file_name())
@@ -72,9 +77,11 @@ pub fn write_of(dir: &Path, source: &Source, state: &VolumeState) -> Result<(), 
         .write(true)
         .create(true)
         .truncate(true)
-        .mode(0o600)
+        .mode(MODE)
         .custom_flags(OFlags::NOFOLLOW.bits().cast_signed())
         .open(&staged)
+        .map_err(|_| StateError::Io)?;
+    file.set_permissions(Permissions::from_mode(MODE))
         .map_err(|_| StateError::Io)?;
     file.write_all(state.encode().as_bytes())
         .and_then(|()| file.sync_all())

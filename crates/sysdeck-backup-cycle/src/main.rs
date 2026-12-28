@@ -1,6 +1,7 @@
-//! `sysdeck-backup-cycle [options]` serves one run on the connection that systemd gives it as its
-//! standard input and output (`Accept=yes`); `sysdeck-backup-cycle sweep [options]` sweeps and
-//! ends, which is what `ExecStopPost=` of the unit does. The command line is read in `cli`.
+//! `sysdeck-backup-cycle [options]` serves one request on the connection that systemd gives it as
+//! its standard input and output (`Accept=yes`): a run, or the sweep that the front service asks
+//! for, which it answers with counts. `sysdeck-backup-cycle sweep [options]` sweeps and ends, which
+//! is what `ExecStopPost=` of the unit does. The command line is read in `cli`.
 
 use std::ffi::OsString;
 use std::os::fd::AsFd;
@@ -11,10 +12,10 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sysdeck_backup_cycle::{
     Paths, Trial, btrfs_summary, cli, fresh_run, run_cycle, succeeded, summary, sweep, sweep_btrfs,
-    sweep_zfs, zfs_summary,
+    sweep_zfs, swept, zfs_summary,
 };
 use sysdeck_backup_wire::{
-    Beginning, CaptureRequest, CycleRequest, Refusal, SocketCapture, UnixDial, read_line,
+    Beginning, CaptureRequest, Counts, CycleAsk, Refusal, SocketCapture, Swept, UnixDial, read_line,
 };
 
 /// The other end has this long to say what it wants.
@@ -30,6 +31,26 @@ fn now() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
+fn say(mut stream: &UnixStream, line: &str) {
+    let _ = std::io::Write::write_all(&mut stream, line.as_bytes());
+}
+
+/// The sweep that was asked for on the connection: the counts go to who asked, and to the journal.
+fn asked_sweep(paths: &Paths, stream: &UnixStream) -> ExitCode {
+    let counts = swept(paths).and_then(|line| Counts::new(&line));
+    match &counts {
+        Some(counts) => eprintln!("sweep asked: {}", counts.as_str()),
+        None => eprintln!("sweep asked: it could not be made"),
+    }
+    let done = counts.is_some();
+    say(stream, &counts.map_or(Swept::Failed, Swept::Did).encode());
+    if done {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    }
+}
+
 fn serve(paths: &Paths, capture: Option<&Path>) -> ExitCode {
     let Ok(owned) = std::io::stdin().as_fd().try_clone_to_owned() else {
         return ExitCode::from(2);
@@ -38,24 +59,18 @@ fn serve(paths: &Paths, capture: Option<&Path>) -> ExitCode {
     if stream.set_read_timeout(Some(REQUEST_WAIT)).is_err() {
         return ExitCode::from(2);
     }
-    let request = read_line(&stream).and_then(|line| CycleRequest::decode(&line));
-    let (request, run) = match (request, fresh_run()) {
-        (Ok(request), Some(run)) => (request, run),
-        (Err(_), _) => {
-            let _ = std::io::Write::write_all(
-                &mut &stream,
-                Beginning::Not(Refusal::Refused).encode().as_bytes(),
-            );
+    let request = match read_line(&stream).and_then(|line| CycleAsk::decode(&line)) {
+        Ok(CycleAsk::Run(request)) => request,
+        Ok(CycleAsk::Sweep) => return asked_sweep(paths, &stream),
+        Err(_) => {
+            say(&stream, &Beginning::Not(Refusal::Refused).encode());
             eprintln!("refused: not a request of the run");
             return ExitCode::from(1);
         }
-        (_, None) => {
-            let _ = std::io::Write::write_all(
-                &mut &stream,
-                Beginning::Not(Refusal::Failed).encode().as_bytes(),
-            );
-            return ExitCode::from(1);
-        }
+    };
+    let Some(run) = fresh_run() else {
+        say(&stream, &Beginning::Not(Refusal::Failed).encode());
+        return ExitCode::from(1);
     };
     // The run is long and the other end may be gone: it has no deadline to answer.
     let _ = stream.set_read_timeout(None);

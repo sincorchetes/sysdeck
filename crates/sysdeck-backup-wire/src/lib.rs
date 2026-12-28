@@ -37,6 +37,7 @@ mod restore_server;
 pub mod run_line;
 mod server;
 mod source;
+mod sweep;
 mod zfs;
 
 pub use btrfs::{
@@ -67,4 +68,5 @@ pub use restore::{
 };
 pub use restore_server::{PROGRESS_EVERY, Restorer, serve_restore, serve_restore_telling};
 pub use server::{Class, Served, serve};
+pub use sweep::{Counts, CycleAsk, Swept};
 pub use zfs::{MAX_OURS, MAX_ZFS_REPLY, SocketZfs, ZfsRequest, serve_zfs};
