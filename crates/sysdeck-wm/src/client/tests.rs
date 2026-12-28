@@ -23,10 +23,7 @@ fn the_box_that_confirms_a_recording_has_a_window_to_ask_in_and_nothing_more() {
     // Its box is over the windows and has the keyboard, like the password one.
     assert!(confirm.may_draw_over());
     assert!(confirm.may_take_the_keyboard());
-    assert_eq!(
-        confirm.claim_for("sysdeck-confirm"),
-        super::Claim::Password
-    );
+    assert_eq!(confirm.claim_for("sysdeck-confirm"), super::Claim::Password);
     // It asks about a recording and makes none: it does not see the screen.
     assert!(!confirm.may_see_the_screen());
     assert!(!confirm.may_type_for_the_user());

@@ -198,10 +198,7 @@ fn the_word_of_a_request_is_its_kind_and_never_the_name_in_it() {
     assert_eq!(word_of(&screen), Some("record-screen"));
     assert_eq!(word_of(&SCREEN), Some("record-screen"));
     assert_eq!(word_of(&window), Some("record-window"));
-    assert_eq!(
-        word_of(&Request::Area { sound: true }),
-        Some("record-area")
-    );
+    assert_eq!(word_of(&Request::Area { sound: true }), Some("record-area"));
 }
 
 #[test]

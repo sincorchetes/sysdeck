@@ -165,7 +165,17 @@ fn a_yes_to_a_screen_by_name_records_it() {
 
 #[test]
 fn anything_but_one_y_is_no_and_the_question_is_over() {
-    for said in [&b"n"[..], b"Y", b"1", b"\0", b"yy", b"yn", b"ny", b"yes", b""] {
+    for said in [
+        &b"n"[..],
+        b"Y",
+        b"1",
+        b"\0",
+        b"yy",
+        b"yn",
+        b"ny",
+        b"yes",
+        b"",
+    ] {
         let (mut state, _display, home, mut stand) = ready();
         stand.asks(&mut state, &home, &SCREEN);
         stand.says(&mut state, &home, said);

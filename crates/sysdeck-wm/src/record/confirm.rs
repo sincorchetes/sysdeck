@@ -16,8 +16,8 @@ use sysdeck_compositor::reexports::calloop::timer::{TimeoutAction, Timer};
 use sysdeck_compositor::reexports::calloop::{
     Interest, LoopHandle, Mode, PostAction, RegistrationToken,
 };
-use sysdeck_compositor::reexports::wayland_server::{Client, DisplayHandle};
 use sysdeck_compositor::reexports::wayland_server::backend::protocol::ProtocolError;
+use sysdeck_compositor::reexports::wayland_server::{Client, DisplayHandle};
 use sysdeck_monitors::Folders;
 use sysdeck_monitors::record::Request;
 
