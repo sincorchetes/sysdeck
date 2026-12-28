@@ -73,10 +73,12 @@ impl HandOver for KeyringLogin {
             .env_clear()
             .stdin(Stdio::piped())
             .spawn()?;
-        let mut input = child
-            .stdin
-            .take()
-            .expect("the input was asked to be a pipe");
+        let Some(mut input) = child.stdin.take() else {
+            // It was asked to be a pipe: a helper with none is not given anything, and is not left.
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(io::Error::other("the helper has no input"));
+        };
         let environment = environment.input();
         thread::spawn(move || {
             // The terminator is one more NUL: an empty entry. A helper that is gone makes the write

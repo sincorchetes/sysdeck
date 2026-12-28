@@ -104,7 +104,7 @@ pub(super) fn put_text(out: &mut Vec<u8>, text: &str, max: usize) -> Result<(), 
 /// The header and the payload, in one write.
 pub(super) fn send(writer: &mut impl Write, payload: &[u8]) -> Result<(), ProtocolError> {
     let len = frame_header(payload.len())?;
-    let mut message = Vec::with_capacity(4 + payload.len());
+    let mut message = Vec::with_capacity(payload.len().saturating_add(4));
     message.extend_from_slice(&len);
     message.extend_from_slice(payload);
     writer.write_all(&message)?;

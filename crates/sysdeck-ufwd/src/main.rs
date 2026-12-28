@@ -1,3 +1,16 @@
+// What can panic or wrap is refused when the program is built, not found when it runs (L11 of
+// `docs/design/security-audit.md`). The tests may.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects
+    )
+)]
+
 use sysdeck_audit::WriterJournal;
 use sysdeck_authz::PolkitAuthorizer;
 use sysdeck_core::wire::{UFW_NAME, UFW_PATH};

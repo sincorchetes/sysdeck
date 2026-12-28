@@ -154,7 +154,7 @@ fn apply_comparison(rule: &mut Rule, pending: Pending, negated: bool, bytes: &[u
 /// Interface names are NUL-padded.
 fn interface_name(bytes: &[u8]) -> String {
     let end = bytes.iter().position(|b| *b == 0).unwrap_or(bytes.len());
-    String::from_utf8_lossy(&bytes[..end]).into_owned()
+    String::from_utf8_lossy(bytes.get(..end).unwrap_or(bytes)).into_owned()
 }
 
 fn protocol_name(number: u8) -> String {

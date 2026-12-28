@@ -37,12 +37,13 @@ pub fn parse(id: &str, text: &str, locale: &str, runs: &dyn Fn(&str) -> bool) ->
             "DesktopNames" => desktops = desktop_names(value),
             "Hidden" | "NoDisplay" if value == "true" => return None,
             _ => {
-                if let Some(at) = key
+                if let Some(slot) = key
                     .strip_prefix("Name[")
                     .and_then(|k| k.strip_suffix(']'))
                     .and_then(|l| wanted.iter().position(|w| w == l))
+                    .and_then(|at| translated.get_mut(at))
                 {
-                    translated[at] = Some(value.to_owned());
+                    *slot = Some(value.to_owned());
                 }
             }
         }

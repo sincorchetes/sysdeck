@@ -60,19 +60,19 @@ impl Limit {
         while self
             .served
             .front()
-            .is_some_and(|&then| now >= then + self.within)
+            .is_some_and(|&then| is_past(then, self.within, now))
         {
             self.served.pop_front();
         }
         let crowded = match self.served.front() {
             Some(&oldest) if self.served.len() >= self.most => {
                 self.served.pop_front();
-                (oldest + self.within).saturating_duration_since(now)
+                left_of(oldest, self.within, now)
             }
             _ => Duration::ZERO,
         };
         let wait = crowded.max(self.slowed(now));
-        self.served.push_back(now + wait);
+        self.served.push_back(now.checked_add(wait).unwrap_or(now));
         wait
     }
 
@@ -93,7 +93,7 @@ impl Limit {
     /// How many ended with nobody logged in, of the ones that still count at `now`.
     fn remembered(&self, now: Instant) -> u32 {
         match self.last_nobody {
-            Some(then) if now < then + FORGOTTEN_AFTER => self.nobody,
+            Some(then) if !is_past(then, FORGOTTEN_AFTER, now) => self.nobody,
             _ => 0,
         }
     }
@@ -109,10 +109,22 @@ impl Limit {
         }
         // Past a few doublings it is the longest wait anyway.
         let wait = FIRST_WAIT
-            .saturating_mul(1 << (over - 1).min(8))
+            .saturating_mul(2_u32.saturating_pow(over.saturating_sub(1).min(8)))
             .min(LONGEST_WAIT);
-        (then + wait).saturating_duration_since(now)
+        left_of(then, wait, now)
     }
+}
+
+/// Whether `long` after `then` is `now` or before it. A time that cannot be told (it would be
+/// past what the clock counts) has not come.
+fn is_past(then: Instant, long: Duration, now: Instant) -> bool {
+    then.checked_add(long).is_some_and(|end| now >= end)
+}
+
+/// What is left at `now` of a wait of `long` that began at `then`.
+fn left_of(then: Instant, long: Duration, now: Instant) -> Duration {
+    then.checked_add(long)
+        .map_or(long, |end| end.saturating_duration_since(now))
 }
 
 #[cfg(test)]
