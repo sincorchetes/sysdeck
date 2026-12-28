@@ -6,8 +6,13 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use zbus::fdo::RequestNameFlags;
+use zbus::message::Header;
 use zbus::{Connection, ObjectPath, ObjectServer, OwnedVariant, Variant, interface};
 
+pub(crate) use objects::Request;
+use objects::Session;
+
+use crate::frontend::is_frontend;
 use crate::screenshot::Screenshot;
 use crate::sessions::{Refused, Sessions, Step, check_request};
 use crate::sharer::{Kind, Outcome, Sharer, Stream, Wanted, Withdrawn};
@@ -46,46 +51,6 @@ impl ScreenCast {
     }
 }
 
-/// What lets the program that asked take it back.
-pub(crate) struct Request {
-    pub(crate) withdrawn: Withdrawn,
-}
-
-#[interface(name = "org.freedesktop.impl.portal.Request")]
-impl Request {
-    fn close(&self) {
-        self.withdrawn.withdraw();
-    }
-}
-
-/// A session of a program: closing it stops what it shared.
-struct Session {
-    path: String,
-    sessions: Arc<Mutex<Sessions>>,
-    sharer: Arc<dyn Sharer>,
-}
-
-#[interface(name = "org.freedesktop.impl.portal.Session")]
-impl Session {
-    async fn close(&self, #[zbus(object_server)] server: &ObjectServer) {
-        let was_open = self
-            .sessions
-            .lock()
-            .unwrap_or_else(|gone| gone.into_inner())
-            .close(&self.path);
-        if was_open {
-            self.sharer.stop(&self.path);
-        }
-        // Only fails if it is gone already.
-        let _ = server.remove::<Session, _>(self.path.as_str()).await;
-    }
-
-    #[zbus(property, name = "version")]
-    fn version(&self) -> u32 {
-        1
-    }
-}
-
 #[interface(name = "org.freedesktop.impl.portal.ScreenCast")]
 impl ScreenCast {
     #[zbus(property)]
@@ -103,15 +68,19 @@ impl ScreenCast {
         5
     }
 
+    // The signature is the frontend's, and the bus adds who calls.
+    #[allow(clippy::too_many_arguments)]
     async fn create_session(
         &self,
         handle: ObjectPath<'_>,
         session_handle: ObjectPath<'_>,
         app_id: &str,
         _options: HashMap<String, OwnedVariant>,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
         #[zbus(object_server)] server: &ObjectServer,
     ) -> (u32, Results) {
-        if check_request(handle.as_str()).is_err() {
+        if !is_frontend(connection, &header).await || check_request(handle.as_str()).is_err() {
             return (OTHER, Results::new());
         }
         let created = self.sessions().create(session_handle.as_str(), app_id);
@@ -133,14 +102,16 @@ impl ScreenCast {
     }
 
     /// What the program wants is only checked: the user decides in the window when it starts.
-    fn select_sources(
+    async fn select_sources(
         &self,
         handle: ObjectPath<'_>,
         session_handle: ObjectPath<'_>,
         _app_id: &str,
         options: HashMap<String, OwnedVariant>,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
     ) -> (u32, Results) {
-        if check_request(handle.as_str()).is_err() {
+        if !is_frontend(connection, &header).await || check_request(handle.as_str()).is_err() {
             return (OTHER, Results::new());
         }
         // A program that does not say asks for screens, which is what there is.
@@ -176,6 +147,7 @@ impl ScreenCast {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn start(
         &self,
         handle: ObjectPath<'_>,
@@ -183,9 +155,11 @@ impl ScreenCast {
         app_id: &str,
         _parent_window: &str,
         _options: HashMap<String, OwnedVariant>,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
         #[zbus(object_server)] server: &ObjectServer,
     ) -> (u32, Results) {
-        if check_request(handle.as_str()).is_err() {
+        if !is_frontend(connection, &header).await || check_request(handle.as_str()).is_err() {
             return (OTHER, Results::new());
         }
         if self.sessions().step_of(session_handle.as_str()) != Some(Step::Selected) {
@@ -274,5 +248,13 @@ pub async fn serve(connection: &Connection, sharer: Arc<dyn Sharer>) -> zbus::Re
     Ok(())
 }
 
+mod objects;
+
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod frontend_tests;
+
+#[cfg(test)]
+mod pointer_tests;

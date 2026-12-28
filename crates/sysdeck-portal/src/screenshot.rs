@@ -5,7 +5,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use zbus::{ObjectPath, ObjectServer, OwnedVariant, interface};
+use zbus::{Connection, ObjectPath, ObjectServer, OwnedVariant, interface, message::Header};
+
+use crate::frontend::is_frontend;
 
 use crate::service::{CANCELLED, DONE, OTHER, Request, Results, owned};
 use crate::sessions::check_request;
@@ -24,15 +26,18 @@ impl Screenshot {
     }
 
     /// The options (`modal`, `interactive`) change nothing: the user is asked in every case.
+    #[allow(clippy::too_many_arguments)]
     async fn screenshot(
         &self,
         handle: ObjectPath<'_>,
         app_id: &str,
         _parent_window: &str,
         _options: HashMap<String, OwnedVariant>,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
         #[zbus(object_server)] server: &ObjectServer,
     ) -> (u32, Results) {
-        if check_request(handle.as_str()).is_err() {
+        if !is_frontend(connection, &header).await || check_request(handle.as_str()).is_err() {
             return (OTHER, Results::new());
         }
         let withdrawn = Withdrawn::default();

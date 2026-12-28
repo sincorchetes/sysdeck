@@ -2,6 +2,12 @@ use std::{fs, os::unix::fs::symlink, path::PathBuf};
 
 use super::*;
 
+#[test]
+fn the_budget_of_a_file_is_eight_seconds_as_installed_and_a_minute_where_nothing_is_optimized() {
+    let wanted = if cfg!(debug_assertions) { 60 } else { 8 };
+    assert_eq!(BUDGET, Duration::from_secs(wanted));
+}
+
 /// A folder of ours that is removed when the test is over.
 struct Scratch(PathBuf);
 
