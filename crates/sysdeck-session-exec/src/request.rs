@@ -101,11 +101,11 @@ fn split(entry: &[u8]) -> Result<(String, Vec<u8>), Error> {
     if entry.len() > MAX_ENV_ENTRY {
         return Err(Error::Environment("an entry is too long"));
     }
-    let at = entry
-        .iter()
-        .position(|&byte| byte == b'=')
-        .ok_or(Error::Environment("an entry has no ="))?;
-    let name = &entry[..at];
+    // The name is what is before the first `=`, and the value all that is after it.
+    let mut parts = entry.splitn(2, |&byte| byte == b'=');
+    let (Some(name), Some(value)) = (parts.next(), parts.next()) else {
+        return Err(Error::Environment("an entry has no ="));
+    };
     let starts_well = name
         .first()
         .is_some_and(|&c| c.is_ascii_alphabetic() || c == b'_');
@@ -113,8 +113,9 @@ fn split(entry: &[u8]) -> Result<(String, Vec<u8>), Error> {
     if !starts_well || !plain || name.len() > MAX_ENV_NAME {
         return Err(Error::Environment("a name is not a plain identifier"));
     }
-    let name = String::from_utf8(name.to_vec()).expect("an ASCII name is UTF-8");
-    Ok((name, entry[at + 1..].to_vec()))
+    let name = String::from_utf8(name.to_vec())
+        .map_err(|_| Error::Environment("a name is not a plain identifier"))?;
+    Ok((name, value.to_vec()))
 }
 
 #[cfg(test)]

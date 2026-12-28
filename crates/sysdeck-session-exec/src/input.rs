@@ -15,7 +15,7 @@ use crate::{Error, MAX_ENV_BYTES};
 pub fn read_to_end(reader: impl Read) -> Result<Vec<u8>, Error> {
     let mut environment = Vec::new();
     reader
-        .take(MAX_ENV_BYTES as u64 + 1)
+        .take((MAX_ENV_BYTES as u64).saturating_add(1))
         .read_to_end(&mut environment)
         .map_err(Error::step("reading the environment"))?;
     if environment.len() > MAX_ENV_BYTES {

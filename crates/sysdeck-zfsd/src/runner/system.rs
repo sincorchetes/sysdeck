@@ -51,7 +51,7 @@ pub(super) fn run_tool(
     // The passphrase goes in one line and the pipe is closed: it is in no argument and in no
     // file, and the copy made for the line is wiped.
     let line = command.stdin.as_ref().map(|secret| {
-        let mut line = Zeroizing::new(Vec::with_capacity(secret.expose().len() + 1));
+        let mut line = Zeroizing::new(Vec::with_capacity(secret.expose().len().saturating_add(1)));
         line.extend_from_slice(secret.expose().as_bytes());
         line.push(b'\n');
         line

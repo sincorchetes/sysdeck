@@ -63,7 +63,7 @@ where
             // Nothing is in progress: a cancel that crossed the end of an attempt.
             Request::Cancel => {}
             Request::Begin { user } => {
-                attempts += 1;
+                attempts = attempts.saturating_add(1);
                 match attempt(&greeter, pam, &user)? {
                     Outcome::In(login, password) => {
                         if let Some(session) = choose(&greeter, catalog)? {

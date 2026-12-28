@@ -64,11 +64,11 @@ impl Launcher for HelperLauncher {
             .stdin(Stdio::piped())
             .spawn()?;
         self.watch.running(child.id());
-        let written = child
-            .stdin
-            .take()
-            .expect("the input was asked to be a pipe")
-            .write_all(&environment.input());
+        // It was asked to be a pipe. The input is closed as soon as it is written, or not at all.
+        let written = match child.stdin.take() {
+            Some(mut input) => input.write_all(&environment.input()),
+            None => Err(io::Error::other("the helper has no input")),
+        };
         // Waited for whatever happened to the write, so that no process is left behind.
         let status = child.wait();
         // Its process is gone, whatever the wait said: nothing is told to end from here on.

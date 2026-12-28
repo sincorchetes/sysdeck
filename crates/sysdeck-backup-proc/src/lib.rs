@@ -20,7 +20,13 @@
 #![forbid(unsafe_code)]
 #![cfg_attr(
     not(test),
-    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects
+    )
 )]
 
 mod dirs;
@@ -107,7 +113,9 @@ pub fn run_said(
 fn reader(mut pipe: impl Read + Send + 'static, most: usize) -> thread::JoinHandle<Vec<u8>> {
     thread::spawn(move || {
         let mut bytes = Vec::new();
-        let _ = (&mut pipe).take(most as u64 + 1).read_to_end(&mut bytes);
+        let _ = (&mut pipe)
+            .take((most as u64).saturating_add(1))
+            .read_to_end(&mut bytes);
         bytes
     })
 }
