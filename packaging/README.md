@@ -129,6 +129,11 @@ repositories (see `AGENTS.md`). **Not tried on Arch yet.**
 
 ## Seeing that the services work
 
+To try the packages in a real distribution, under its policy (the profiles of AppArmor in enforce on
+Debian, SELinux enforcing on AlmaLinux), in machines that are thrown away: `packaging/vmtest/run.sh
+debian` and `packaging/vmtest/run.sh almalinux` (see `packaging/vmtest/README.md`; it needs docker
+and KVM, and is run by hand). On a machine where sysdeck is installed:
+
 ```sh
 busctl --system list | grep org.sysdeck          # the names, once a service has been called
 systemctl status sysdeckd                        # started by D-Bus on the first call
