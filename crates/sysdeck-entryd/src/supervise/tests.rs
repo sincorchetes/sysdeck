@@ -89,7 +89,76 @@ fn past_the_limit_the_worker_waits() {
     let journal = handle_one(&mut host, &mut limit, me());
 
     assert!(host.log[1].starts_with("pause "), "{:?}", host.log);
-    assert!(journal.starts_with("too many conversations: waiting "));
+    assert!(journal.starts_with(
+        "too many conversations, or too many that ended with nobody logged in: waiting "
+    ));
+}
+
+#[test]
+fn conversations_that_end_with_nobody_logged_in_make_the_next_one_wait_and_a_login_does_not() {
+    // 0x300 is an exit with code 3, which is what the worker says then.
+    let mut host = Fake {
+        worker: Some(0x300),
+        ..Fake::default()
+    };
+    let mut limit = limit();
+    let said: Vec<String> = (0..4)
+        .map(|_| handle_one(&mut host, &mut limit, me()))
+        .collect();
+    // Not a failure of the worker: nothing is written for it. The fourth one waited.
+    assert_eq!(said[..3], ["", "", ""]);
+    // The wait is counted from when the third ended, a moment ago: what is left of five seconds
+    // is said rounded up.
+    assert!(said[3].ends_with("waiting 5 s\n"), "{said:?}");
+    assert_eq!(
+        host.log
+            .iter()
+            .filter(|line| line.starts_with("pause"))
+            .count(),
+        1
+    );
+
+    // A login that worked, and the next conversation is served at once.
+    host.worker = Some(0);
+    handle_one(&mut host, &mut limit, me());
+    host.log.clear();
+    assert_eq!(handle_one(&mut host, &mut limit, me()), "");
+    assert_eq!(host.log, ["worker"]);
+}
+
+#[test]
+fn a_worker_that_fails_or_cannot_be_run_counts_as_nobody_logged_in() {
+    for worker in [Some(0x100), None] {
+        let mut host = Fake {
+            worker,
+            ..Fake::default()
+        };
+        let mut limit = limit();
+        for _ in 0..3 {
+            handle_one(&mut host, &mut limit, me());
+        }
+        host.log.clear();
+        handle_one(&mut host, &mut limit, me());
+        assert!(
+            host.log[0].starts_with("pause "),
+            "{worker:?}: {:?}",
+            host.log
+        );
+    }
+}
+
+#[test]
+fn a_connection_that_is_hung_up_on_does_not_count() {
+    let mut host = Fake {
+        worker: Some(0),
+        ..Fake::default()
+    };
+    let mut limit = Limit::new(1, Duration::from_secs(60));
+    for _ in 0..5 {
+        handle_one(&mut host, &mut limit, me() + 1);
+    }
+    assert_eq!(handle_one(&mut host, &mut limit, me()), "");
+    assert_eq!(host.log, ["worker"]);
 }
 
 #[test]
@@ -101,6 +170,9 @@ fn a_worker_that_fails_is_written_down() {
     };
     let journal = handle_one(&mut host, &mut limit(), me());
     assert!(journal.contains("the worker ended with exit status: 1"));
+    // What the worker says for nobody logged in is not written down as a failure of it.
+    host.worker = Some(0x300);
+    assert_eq!(handle_one(&mut host, &mut limit(), me()), "");
 
     let mut host = Fake::default();
     let journal = handle_one(&mut host, &mut limit(), me());

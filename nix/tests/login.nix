@@ -155,6 +155,26 @@ pkgs.testers.runNixOSTest {
         assert 1.4 < seconds < 4.0, (wrong, right, other)
     machine.fail("loginctl list-sessions --no-legend | grep -w root")
 
+    # Guessing is slowed down, and nobody is locked out (L9). Those three were one conversation,
+    # which ended with nobody logged in: the worker says so with a number of its own, which the
+    # supervisor does not take for a failure of the worker. After two such conversations the next
+    # ones wait before they are served, longer each time; nine more wrong passwords are three
+    # more conversations.
+    WAITING = "ended with nobody logged in: waiting"
+    machine.succeed("journalctl -b --no-pager | grep -q 'the connection ended with nobody logged in'")
+    machine.fail("journalctl -b --no-pager | grep 'the worker ended with'")
+    assert lines(WAITING) == 0
+    for _ in range(9):
+        seconds, line = refused("alice", "wrong-of-alice")
+        assert line == 'login of "alice": refused at authentication (PAM code 7)', line
+    assert lines(WAITING) >= 1, "no conversation was made to wait"
+    machine.fail("journalctl -b --no-pager | grep 'the worker ended with'")
+    print(machine.succeed(f"journalctl -b --no-pager | grep '{WAITING}'"))
+    # The longest of those waits is over, and the right password still lets alice in: no account
+    # was locked. A login that works forgets the ones that did not.
+    machine.sleep(12)
+    waited = lines(WAITING)
+
     log_in()
 
     # What the session says goes to the journal as the user's, in a stream of its own, and not
@@ -202,6 +222,8 @@ pkgs.testers.runNixOSTest {
     machine.wait_until_succeeds(f"test $(journalctl -b --no-pager | grep -c '{CLOSED}') -gt {closed}", timeout=30)
     machine.wait_until_fails(f"loginctl list-sessions --no-legend | grep -w alice | grep -qw {session}", timeout=30)
     machine.wait_until_fails("pgrep -x sysdeck-entry-w", timeout=30)
+    # Three logins that worked since: none of them was made to wait.
+    assert lines(WAITING) == waited, machine.succeed(f"journalctl -b --no-pager | grep '{WAITING}'")
     no_x_server()
   '';
 }

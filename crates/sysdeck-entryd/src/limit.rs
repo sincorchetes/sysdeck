@@ -1,16 +1,47 @@
-//! How many conversations are served in a stretch of time. A conversation takes three attempts,
-//! so without this a greeter that was taken over could connect again and again to guess.
+//! How soon the next conversation is served. Two things hold it back, and neither locks anybody
+//! out.
+//!
+//! **How many in a stretch of time.** A conversation takes three attempts, so without this a
+//! greeter that was taken over could connect again and again to guess.
+//!
+//! **How the last ones ended.** Conversations that end with nobody logged in, one after the
+//! other, make the next one wait: nothing for the first two (six wrong passwords are what a
+//! person does), then five seconds, and twice as long each time up to a minute, counted from when
+//! the last one ended. A login that works forgets them, and so does a quarter of an hour with
+//! none. Guessing at the screen goes from some thirty attempts a minute to fewer than three; the
+//! person who comes after waits a minute at most, once, and is never refused. There is no lock of
+//! an account here: that is a policy of the system (`pam_faillock`, where the distribution has
+//! it), with the costs that `docs/design/login-audit.md` writes down (M-3).
 
 use std::{
     collections::VecDeque,
     time::{Duration, Instant},
 };
 
+/// Conversations that may end with nobody logged in before the next one waits.
+const FREE: u32 = 2;
+const FIRST_WAIT: Duration = Duration::from_secs(5);
+const LONGEST_WAIT: Duration = Duration::from_secs(60);
+/// How long after the last of them the ones that ended with nobody are forgotten.
+const FORGOTTEN_AFTER: Duration = Duration::from_secs(15 * 60);
+
+/// How a conversation ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ended {
+    /// Somebody logged in (and their session is over by now).
+    LoggedIn,
+    /// Nobody did: wrong passwords, a greeter that left, a worker that failed.
+    Nobody,
+}
+
 pub struct Limit {
     most: usize,
     within: Duration,
     /// When each of the last conversations was, or will be, served.
     served: VecDeque<Instant>,
+    /// How many ended with nobody logged in since the last login, and when the last of them did.
+    nobody: u32,
+    last_nobody: Option<Instant>,
 }
 
 impl Limit {
@@ -19,6 +50,8 @@ impl Limit {
             most,
             within,
             served: VecDeque::with_capacity(most),
+            nobody: 0,
+            last_nobody: None,
         }
     }
 
@@ -31,15 +64,54 @@ impl Limit {
         {
             self.served.pop_front();
         }
-        let wait = match self.served.front() {
+        let crowded = match self.served.front() {
             Some(&oldest) if self.served.len() >= self.most => {
                 self.served.pop_front();
                 (oldest + self.within).saturating_duration_since(now)
             }
             _ => Duration::ZERO,
         };
+        let wait = crowded.max(self.slowed(now));
         self.served.push_back(now + wait);
         wait
+    }
+
+    /// Writes down how the conversation that was served ended, at `now`.
+    pub fn ended(&mut self, now: Instant, how: Ended) {
+        match how {
+            Ended::LoggedIn => {
+                self.nobody = 0;
+                self.last_nobody = None;
+            }
+            Ended::Nobody => {
+                self.nobody = self.remembered(now).saturating_add(1);
+                self.last_nobody = Some(now);
+            }
+        }
+    }
+
+    /// How many ended with nobody logged in, of the ones that still count at `now`.
+    fn remembered(&self, now: Instant) -> u32 {
+        match self.last_nobody {
+            Some(then) if now < then + FORGOTTEN_AFTER => self.nobody,
+            _ => 0,
+        }
+    }
+
+    /// What is left at `now` of the wait that the last conversations earned.
+    fn slowed(&self, now: Instant) -> Duration {
+        let (Some(then), over) = (self.last_nobody, self.remembered(now).saturating_sub(FREE))
+        else {
+            return Duration::ZERO;
+        };
+        if over == 0 {
+            return Duration::ZERO;
+        }
+        // Past a few doublings it is the longest wait anyway.
+        let wait = FIRST_WAIT
+            .saturating_mul(1 << (over - 1).min(8))
+            .min(LONGEST_WAIT);
+        (then + wait).saturating_duration_since(now)
     }
 }
 

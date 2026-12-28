@@ -7,7 +7,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{Limit, peer_uid};
+use crate::{Ended, Limit, peer_uid};
+
+/// What a worker ends with when its conversation ended with nobody logged in. It is not a
+/// failure of the worker, and is not written down as one: the worker said it itself. The worker
+/// has the same number (`sysdeck-entry-worker`, whose tests compare the two).
+pub const NOBODY_LOGGED_IN: i32 = 3;
 
 /// What the supervisor does to the machine.
 pub trait Host {
@@ -22,7 +27,8 @@ pub trait Host {
     fn pause(&mut self, wait: Duration);
 }
 
-/// Serves a connection of the user `greeter`. Any other user is hung up on. Nothing here stops the supervisor: failures are written down.
+/// Serves a connection of the user `greeter`. Any other user is hung up on, and does not count
+/// for the limit. Nothing here stops the supervisor: failures are written down.
 pub fn handle(
     host: &mut impl Host,
     limit: &mut Limit,
@@ -42,16 +48,27 @@ pub fn handle(
     let wait = limit.admit(Instant::now());
     if !wait.is_zero() {
         note(format!(
-            "too many conversations: waiting {} s",
-            wait.as_secs()
+            "too many conversations, or too many that ended with nobody logged in: waiting {} s",
+            // Rounded up: a wait of less than a second is not "0 s".
+            wait.as_millis().div_ceil(1000)
         ));
         host.pause(wait);
     }
-    match host.serve(connection) {
-        Ok(status) if status.success() => {}
-        Ok(status) => note(format!("the worker ended with {status}")),
-        Err(error) => note(format!("the worker could not be run: {error}")),
-    }
+    // Whatever is not a login that worked makes the next ones wait: a worker that fails must not
+    // be a way to try again for nothing.
+    let how = match host.serve(connection) {
+        Ok(status) if status.success() => Ended::LoggedIn,
+        Ok(status) if status.code() == Some(NOBODY_LOGGED_IN) => Ended::Nobody,
+        Ok(status) => {
+            note(format!("the worker ended with {status}"));
+            Ended::Nobody
+        }
+        Err(error) => {
+            note(format!("the worker could not be run: {error}"));
+            Ended::Nobody
+        }
+    };
+    limit.ended(Instant::now(), how);
 }
 
 #[cfg(test)]
