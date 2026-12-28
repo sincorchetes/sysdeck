@@ -78,13 +78,18 @@ fn a_user_name_has_its_length_limits_in_bytes() {
 #[test]
 fn the_c_string_is_the_whole_name_and_nothing_else() {
     assert_eq!(
-        Service::new("login").unwrap().to_c_string().as_bytes(),
+        Service::new("login")
+            .unwrap()
+            .to_c_string()
+            .unwrap()
+            .as_bytes(),
         b"login"
     );
     assert_eq!(
         UserName::new("ana")
             .unwrap()
             .to_c_string()
+            .unwrap()
             .as_bytes_with_nul(),
         b"ana\0"
     );

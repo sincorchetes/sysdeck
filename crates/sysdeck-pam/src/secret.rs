@@ -57,13 +57,18 @@ impl Secret {
             ));
         }
         let mut secret = Self::new();
-        reader.read_exact(&mut secret.block[..len])?;
+        // `len` is no more than the block, checked above.
+        let room = secret.block.get_mut(..len).ok_or_else(|| {
+            io::Error::new(io::ErrorKind::InvalidInput, "longer than a secret may be")
+        })?;
+        reader.read_exact(room)?;
         secret.len = len;
         Ok(secret)
     }
 
     pub fn as_bytes(&self) -> &[u8] {
-        &self.block[..self.len]
+        // `len` never passes the block: a secret that could not be told would be none.
+        self.block.get(..self.len).unwrap_or_default()
     }
 
     pub fn len(&self) -> usize {
@@ -84,7 +89,10 @@ impl Secret {
         if end > MAX_SECRET {
             return Err(TooLong);
         }
-        self.block[self.len..end].copy_from_slice(bytes);
+        self.block
+            .get_mut(self.len..end)
+            .ok_or(TooLong)?
+            .copy_from_slice(bytes);
         self.len = end;
         Ok(())
     }
@@ -93,7 +101,9 @@ impl Secret {
     /// past the end changes nothing.
     pub fn truncate(&mut self, len: usize) {
         let len = len.min(self.len);
-        wipe(&mut self.block[len..self.len]);
+        if let Some(rest) = self.block.get_mut(len..self.len) {
+            wipe(rest);
+        }
         self.len = len;
     }
 
