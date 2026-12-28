@@ -23,7 +23,8 @@ if [ "$1" = configure ]; then
     # its profile when it starts. Not where AppArmor is not running (a container, another LSM).
     if [ -d /sys/kernel/security/apparmor ] && command -v apparmor_parser >/dev/null; then
         for profile in groupd sysctld logindd repod netd powerd fand gpud daemon signalsd priorityd selinuxd ufwd ufw-run \
-            backupd backup-cycle backup-schedule backup-guest-run backup-maintain backup-capture backup-restorer backup-run backup-run-btrfs; do
+            backupd backup-cycle backup-schedule backup-guest-run backup-maintain backup-capture backup-restorer backup-run backup-run-btrfs backup-run-zfs \
+            zfsd zfs-run; do
             apparmor_parser -r "/etc/apparmor.d/sysdeck-$profile" || :
         done
     fi

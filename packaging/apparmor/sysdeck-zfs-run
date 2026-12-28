@@ -1,0 +1,42 @@
+# sysdeck-zfs-run: the program of the six classes of `sysdeck-zfsd`, one process for each request on
+# the socket of its class. It runs `zfs` and `zpool`, which stay inside this profile (`ix`), so it
+# holds what they need and nothing else: the device of ZFS, what ZFS tells of itself in /sys, the
+# identifier of the host, and the disks that a new pool is made of. It does not reach the network or
+# the bus.
+#
+# AppArmor attaches a profile by the program and not by its arguments, so the six classes share this
+# one, which is what the widest of them needs; the unit of each class is what tells them apart (the
+# one that reads has no capability, and only the one that makes pools is given block devices).
+#
+# `attach_disconnected`: the class is started for a connection, in a mount namespace of its own.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-zfs-run @LIBEXEC@/sysdeck-zfs-run flags=(attach_disconnected) {
+  include <abstractions/base>
+
+  @LIBEXEC@/sysdeck-zfs-run mr,
+
+  capability sys_admin,
+
+  /{usr/,}sbin/{zfs,zpool} rix,
+
+  /dev/zfs rw,
+  /sys/module/zfs/** r,
+  /etc/hostid r,
+  @{PROC}/sys/kernel/spl/hostid r,
+  @{PROC}/@{pid}/mounts r,
+  @{PROC}/swaps r,
+
+  # The disks of a new pool: `zpool create` reads what is on them and labels them. The unit of the
+  # class that makes pools is the only one that is given block devices at all.
+  /dev/{sd,vd,xvd,nvme,md,mmcblk}* rw,
+  /dev/disk/ r,
+  /dev/disk/**/ r,
+  /sys/devices/**/block/** r,
+  /run/blkid/blkid.tab r,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-zfs-run>
+}

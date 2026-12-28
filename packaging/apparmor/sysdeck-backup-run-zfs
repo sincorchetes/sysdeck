@@ -1,0 +1,43 @@
+# sysdeck-backup-run-zfs: the two classes of the system backups for ZFS (the one that makes snapshots
+# and the one that mounts them), as root with CAP_SYS_ADMIN only, one process for each request on its
+# socket. It runs `zfs`, `mount` and `umount`, and `mount` hands over to `mount.zfs`; they stay inside
+# this profile (`ix`). It works only on the datasets that root listed and mounts only in the folder of
+# the mounts. It does not reach the network, the bus, the repository or the key.
+#
+# `attach_disconnected`: `mount` works on the new mount through a file descriptor and the kernel has no
+# path for it yet, which AppArmor would refuse ("disconnected path"); the profile says it is fine.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-backup-run-zfs @LIBEXEC@/sysdeck-backup-run-zfs flags=(attach_disconnected) {
+  include <abstractions/base>
+
+  @LIBEXEC@/sysdeck-backup-run-zfs mr,
+
+  capability sys_admin,
+
+  /{usr/,}sbin/{zfs,mount.zfs} rix,
+  /usr/bin/{mount,umount} rix,
+
+  /etc/sysdeck/backup-volumes r,
+
+  /dev/zfs rw,
+  /sys/module/zfs/** r,
+  /etc/hostid r,
+  @{PROC}/sys/kernel/spl/hostid r,
+
+  # A snapshot is mounted here, read only, one folder for each run. `mount.zfs` asks with mount(2),
+  # so AppArmor sees the kind of file system and the options: these are the only mounts allowed.
+  /run/sysdeck-backup-mnt/ r,
+  /run/sysdeck-backup-mnt/*/ rw,
+  mount fstype=zfs options=(ro, nosuid, nodev, noexec, relatime) -> /run/sysdeck-backup-mnt/*/,
+  mount fstype=zfs options=(ro, nosuid, nodev, noexec) -> /run/sysdeck-backup-mnt/*/,
+  umount /run/sysdeck-backup-mnt/*/,
+  /run/mount/utab r,
+  /run/mount/utab.* rwk,
+  @{PROC}/@{pid}/{mountinfo,mounts} r,
+
+  # What the administrator of the machine changes, without touching this file.
+  include if exists <local/sysdeck-backup-run-zfs>
+}
