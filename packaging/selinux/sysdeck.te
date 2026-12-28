@@ -156,11 +156,10 @@ domain_getsched_all_domains(sysdeck_priorityd_t)
 domain_setpriority_all_domains(sysdeck_priorityd_t)
 allow sysdeck_priorityd_t self:capability sys_nice;
 
-# sysdeck-selinuxd: the mode and the booleans of SELinux, through selinuxfs (CAP_MAC_ADMIN).
+# sysdeck-selinuxd: the mode and the booleans of SELinux, through selinuxfs. No capability.
 selinux_get_enforce_mode(sysdeck_selinuxd_t)
 selinux_set_enforce_mode(sysdeck_selinuxd_t)
 selinux_set_generic_booleans(sysdeck_selinuxd_t)
-allow sysdeck_selinuxd_t self:capability2 mac_admin;
 
 ########################################
 #
