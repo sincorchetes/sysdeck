@@ -149,7 +149,7 @@ fn decide(wanted: &Wanted, seen: Option<&Seen>) -> Action {
         .iter()
         .filter(|disk| disk.placement == Placement::OutsideRun)
         .count();
-    let unplaced = written.len().saturating_sub(on_run + outside);
+    let unplaced = written.len().saturating_sub(on_run.saturating_add(outside));
     match (on_run, outside, unplaced) {
         (0, _, 0) => Action::Skip(Skipped::NothingOnTheRun),
         (0, _, _) => degrade(Cause::Unplaced, wanted.on_agent_failure),

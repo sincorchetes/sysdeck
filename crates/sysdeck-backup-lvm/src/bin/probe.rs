@@ -11,6 +11,19 @@
 //! snapshot mounted and watched for N ms, saying `STALLED`), `--floor-mib N` (the smallest
 //! classic snapshot), `--verbose` (what the commands say on their error output).
 
+// What can panic or wrap is refused when the program is built, not found when it runs (L11 of
+// `docs/design/security-audit.md`). The tests may.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects
+    )
+)]
+
 use std::fs::DirBuilder;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
@@ -95,8 +108,8 @@ impl Capture for ProbeCapture {
             }
         }
         println!("STALLED");
-        let until = Instant::now() + self.stall;
-        while Instant::now() < until {
+        let started = Instant::now();
+        while started.elapsed() < self.stall {
             if !go_on() {
                 return Err(CopyFailure::Stopped);
             }

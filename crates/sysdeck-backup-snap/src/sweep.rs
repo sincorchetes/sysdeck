@@ -169,12 +169,12 @@ impl<R: SnapshotRunner + Inventory, J: Journal, L: Liveness> Sweeper<'_, R, J, L
         };
         for (index, (run, _)) in entries.into_iter().enumerate() {
             if index >= MAX_JOURNALS {
-                report.journals_ignored += 1;
+                report.journals_ignored = report.journals_ignored.saturating_add(1);
             } else if !unresolved.contains(&run)
                 && self.live.holds(run) == Ok(false)
                 && self.journal.clear(run).is_ok()
             {
-                report.journals_cleared += 1;
+                report.journals_cleared = report.journals_cleared.saturating_add(1);
             }
         }
     }

@@ -62,7 +62,8 @@ fn inside(dir: &Dir, owner: Owner, depth: usize, left: &mut usize) -> Result<(),
             if depth >= MAX_DEPTH {
                 return Err(RestoreError::TooDeep);
             }
-            inside(&dir.child(name)?, owner, depth + 1, left)?;
+            let deeper = depth.checked_add(1).ok_or(RestoreError::TooDeep)?;
+            inside(&dir.child(name)?, owner, deeper, left)?;
         }
         dir.give(name, owner.uid, owner.gid)?;
     }

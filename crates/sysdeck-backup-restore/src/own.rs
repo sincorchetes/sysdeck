@@ -95,7 +95,8 @@ fn inside(dir: &Dir, uid: u32, gid: u32, depth: usize) -> Result<(), RestoreErro
     for (name, kind) in dir.names()? {
         let name = std::str::from_utf8(&name).map_err(|_| RestoreError::Io)?;
         if kind == rustix::fs::FileType::Directory {
-            inside(&dir.child(name)?, uid, gid, depth + 1)?;
+            let deeper = depth.checked_add(1).ok_or(RestoreError::TooDeep)?;
+            inside(&dir.child(name)?, uid, gid, deeper)?;
         }
         dir.give(name, uid, gid)?;
     }

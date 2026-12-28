@@ -109,17 +109,18 @@ impl<R: Repository> Walk<'_, R> {
         if listing.truncated {
             return Err(RestoreError::TooMany);
         }
-        self.refused += u64::from(listing.hidden_names);
+        let deeper = depth.checked_add(1).ok_or(RestoreError::TooDeep)?;
+        self.refused = self.refused.saturating_add(u64::from(listing.hidden_names));
         let mut seen = HashSet::new();
         for (name, info) in listing.entries {
             if !plain_name(&name, self.limits.name) {
-                self.refused += 1;
+                self.refused = self.refused.saturating_add(1);
                 continue;
             }
             if !seen.insert(name.clone()) {
                 return Err(RestoreError::Duplicate);
             }
-            self.entries += 1;
+            self.entries = self.entries.checked_add(1).ok_or(RestoreError::TooMany)?;
             if self.entries > self.limits.entries {
                 return Err(RestoreError::TooMany);
             }
@@ -131,7 +132,7 @@ impl<R: Repository> Walk<'_, R> {
                 info,
                 children: Vec::new(),
             };
-            self.fill(&mut child, depth + 1)?;
+            self.fill(&mut child, deeper)?;
             folder.children.push(child);
         }
         Ok(())

@@ -71,7 +71,8 @@ fn reply_line(
     while !bytes.ends_with(b"\n") {
         match stream.read(&mut chunk) {
             Ok(0) => return Err(CopyFailure::Failed),
-            Ok(read) => bytes.extend_from_slice(&chunk[..read]),
+            // A read that says more than it was given room for is not a reply.
+            Ok(read) => bytes.extend_from_slice(chunk.get(..read).ok_or(CopyFailure::Failed)?),
             Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {
                 if !go_on() {
                     return Err(CopyFailure::Stopped);

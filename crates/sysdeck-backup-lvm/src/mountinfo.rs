@@ -43,24 +43,25 @@ fn parse_line(line: &str) -> Option<Mount> {
 
 /// `\ooo` is a byte in octal; any other backslash is not what the kernel writes.
 fn unescape(text: &str) -> Option<String> {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut at = 0;
-    while at < bytes.len() {
-        if bytes[at] == b'\\' {
-            let digits = bytes.get(at + 1..at + 4)?;
-            if !digits.iter().all(|d| (b'0'..=b'7').contains(d)) {
-                return None;
-            }
-            let value = digits
-                .iter()
-                .fold(0u32, |sum, d| sum * 8 + u32::from(d - b'0'));
-            out.push(u8::try_from(value).ok()?);
-            at += 4;
+    let mut out = Vec::with_capacity(text.len());
+    let mut rest = text.as_bytes();
+    while let Some((first, after)) = rest.split_first() {
+        if *first == b'\\' {
+            let (digits, tail) = after.split_first_chunk::<3>()?;
+            out.push(octal(digits)?);
+            rest = tail;
         } else {
-            out.push(bytes[at]);
-            at += 1;
+            out.push(*first);
+            rest = after;
         }
     }
     String::from_utf8(out).ok()
+}
+
+/// The byte that three octal digits write: none if one is not a digit or the number is not a byte.
+fn octal(digits: &[u8; 3]) -> Option<u8> {
+    digits.iter().try_fold(0u8, |sum, digit| {
+        let digit = u8::try_from(char::from(*digit).to_digit(8)?).ok()?;
+        sum.checked_mul(8)?.checked_add(digit)
+    })
 }

@@ -127,6 +127,9 @@ impl Local {
     }
 }
 
+/// A line, its end, and one byte more.
+const MOST_READ: u64 = MAX_LINE as u64 + 2;
+
 /// The first line that the driver answers, and no more: the connection is the driver's, and it is
 /// let go.
 async fn first_line(socket: PathBuf, ask: CycleAsk) -> Result<String, Unreachable> {
@@ -138,7 +141,7 @@ async fn first_line(socket: PathBuf, ask: CycleAsk) -> Result<String, Unreachabl
         .await
         .map_err(|_| Unreachable)?;
     let mut line = Vec::new();
-    BufReader::new((&mut stream).take(MAX_LINE as u64 + 2))
+    BufReader::new((&mut stream).take(MOST_READ))
         .read_until(b'\n', &mut line)
         .await
         .map_err(|_| Unreachable)?;
@@ -241,3 +244,6 @@ fn unix_now() -> u64 {
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs())
 }
+
+#[cfg(test)]
+mod tests;

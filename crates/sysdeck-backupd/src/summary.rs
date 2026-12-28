@@ -110,20 +110,22 @@ pub fn summarize(
     };
     for source in volumes.sources() {
         let Ok(state) = read_of(history, source) else {
-            summary.failing += 1;
+            summary.failing = summary.failing.saturating_add(1);
             continue;
         };
         let state = state.unwrap_or_default();
         match standing(&state) {
-            Standing::Failing | Standing::PinError => summary.failing += 1,
-            Standing::Offline => summary.offline += 1,
+            Standing::Failing | Standing::PinError => {
+                summary.failing = summary.failing.saturating_add(1)
+            }
+            Standing::Offline => summary.offline = summary.offline.saturating_add(1),
             Standing::New | Standing::Current | Standing::Busy => {}
         }
         if matches!(late(now, &state, &profile), Late::Yes { .. }) {
-            summary.late += 1;
+            summary.late = summary.late.saturating_add(1);
         }
         match state.ok {
-            None => summary.never += 1,
+            None => summary.never = summary.never.saturating_add(1),
             Some(at) => {
                 let age = now.saturating_sub(at);
                 summary.oldest_good_seconds = summary.oldest_good_seconds.max(Some(age));

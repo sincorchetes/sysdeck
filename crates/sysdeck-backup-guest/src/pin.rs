@@ -46,7 +46,7 @@ impl DiskPin {
         let mut bytes = [0u8; 32];
         for (byte, pair) in bytes.iter_mut().zip(text.as_bytes().chunks(2)) {
             let [high, low] = <[u8; 2]>::try_from(pair).ok()?;
-            *byte = 16 * digit(high)? + digit(low)?;
+            *byte = digit(high)?.checked_mul(16)?.checked_add(digit(low)?)?;
         }
         Some(Self(bytes))
     }
@@ -54,8 +54,7 @@ impl DiskPin {
 
 fn digit(byte: u8) -> Option<u8> {
     match byte {
-        b'0'..=b'9' => Some(byte - b'0'),
-        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'0'..=b'9' | b'a'..=b'f' => u8::try_from(char::from(byte).to_digit(16)?).ok(),
         _ => None,
     }
 }

@@ -56,10 +56,10 @@ enum Fault {
 /// One line of the unit, whole, in `wait` at the most: a unit that sends a byte at a time does not
 /// get more time with each byte, and one that never ends a line is cut at the bound.
 fn read_reply(stream: &mut UnixStream, wait: Duration) -> Result<Reply, Fault> {
-    let until = Instant::now() + wait;
+    let started = Instant::now();
     let mut line = Vec::new();
     loop {
-        let left = until.saturating_duration_since(Instant::now());
+        let left = wait.saturating_sub(started.elapsed());
         if left.is_zero() {
             return Err(Fault::Gone);
         }

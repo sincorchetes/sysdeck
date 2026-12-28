@@ -22,8 +22,7 @@ pub const MAX_PROFILE_BYTES: usize = 16 * 1024;
 pub fn parse_profile(text: &str) -> Result<Vec<Wanted>, CodecError> {
     plain(text, MAX_PROFILE_BYTES)?;
     let mut machines: Vec<Wanted> = Vec::new();
-    for (index, line) in text.lines().enumerate() {
-        let number = index + 1;
+    for (number, line) in (1..).zip(text.lines()) {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }

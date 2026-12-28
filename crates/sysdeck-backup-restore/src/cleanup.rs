@@ -29,7 +29,7 @@ fn remove_inside(dir: &Dir, depth: usize) -> Result<(), RestoreError> {
         let name = text(&name)?;
         if kind == FileType::Directory {
             let child = dir.child(name)?;
-            remove_inside(&child, depth + 1)?;
+            remove_inside(&child, deeper(depth)?)?;
             dir.remove_dir(name)?;
         } else {
             dir.unlink(name)?;
@@ -48,19 +48,27 @@ fn sweep_inside(dir: &Dir, depth: usize) -> Result<u64, RestoreError> {
     if depth > DEEPEST {
         return Err(RestoreError::TooDeep);
     }
-    let mut taken = 0;
+    let mut taken = 0u64;
     for (name, kind) in dir.names()? {
         let Ok(name) = std::str::from_utf8(&name) else {
             continue;
         };
         match kind {
-            FileType::Directory => taken += sweep_inside(&dir.child(name)?, depth + 1)?,
+            FileType::Directory => {
+                let below = sweep_inside(&dir.child(name)?, deeper(depth)?)?;
+                taken = taken.saturating_add(below);
+            }
             FileType::RegularFile if name.starts_with(STAGING) => {
                 dir.unlink(name)?;
-                taken += 1;
+                taken = taken.saturating_add(1);
             }
             _ => {}
         }
     }
     Ok(taken)
+}
+
+/// One level further down.
+fn deeper(depth: usize) -> Result<usize, RestoreError> {
+    depth.checked_add(1).ok_or(RestoreError::TooDeep)
 }

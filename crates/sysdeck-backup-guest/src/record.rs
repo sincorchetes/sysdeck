@@ -158,8 +158,7 @@ impl Record {
     pub fn parse(text: &str) -> Result<Self, CodecError> {
         plain(text, MAX_RECORD_BYTES)?;
         let mut machines: Vec<(DomainUuid, Outcome, u64)> = Vec::new();
-        for (index, line) in text.lines().enumerate() {
-            let number = index + 1;
+        for (number, line) in (1..).zip(text.lines()) {
             let words: Vec<&str> = line.split(' ').collect();
             let [word, outcome, at] = words.as_slice() else {
                 return Err(wrong(number, "a uuid, what became of it and a time"));

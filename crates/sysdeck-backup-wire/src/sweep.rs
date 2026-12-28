@@ -11,6 +11,8 @@ use crate::{CycleRequest, error::WireError, fields::MAX_LINE};
 const REQUEST: &str = "sweep";
 const DONE: &str = "SWEPT ";
 const FAILED: &str = "ERR failed";
+/// The counts that fit in a line after `SWEPT `.
+const MOST_COUNTS: usize = MAX_LINE - DONE.len();
 
 /// What is asked on the socket of the runs: a run, or a sweep.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,8 +52,7 @@ impl Counts {
                     .bytes()
                     .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'=')
         };
-        (text.len() <= MAX_LINE - DONE.len() && text.split(' ').all(token))
-            .then(|| Self(text.to_owned()))
+        (text.len() <= MOST_COUNTS && text.split(' ').all(token)).then(|| Self(text.to_owned()))
     }
 
     pub fn as_str(&self) -> &str {

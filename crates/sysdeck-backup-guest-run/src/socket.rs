@@ -44,6 +44,13 @@ impl SocketWire {
     }
 }
 
+/// The moment `within_ms` from now. One that the clock cannot count is now: the wait is over.
+fn deadline(within_ms: u64) -> Instant {
+    let now = Instant::now();
+    now.checked_add(Duration::from_millis(within_ms))
+        .unwrap_or(now)
+}
+
 impl Wire for SocketWire {
     fn peer_uid(&self) -> Option<u32> {
         socket_peercred(&self.stream)
@@ -52,7 +59,7 @@ impl Wire for SocketWire {
     }
 
     fn read_line(&mut self, within_ms: u64) -> Result<Line, WireError> {
-        let until = Instant::now() + Duration::from_millis(within_ms);
+        let until = deadline(within_ms);
         let mut text = Vec::with_capacity(MAX_LINE);
         loop {
             if !self.wait(PollFlags::IN, until)? {
@@ -83,7 +90,7 @@ impl Wire for SocketWire {
     }
 
     fn write_line(&mut self, text: &str, within_ms: u64) -> Result<(), WireError> {
-        let until = Instant::now() + Duration::from_millis(within_ms);
+        let until = deadline(within_ms);
         let bytes = format!("{text}\n").into_bytes();
         let mut rest: &[u8] = &bytes;
         while !rest.is_empty() {

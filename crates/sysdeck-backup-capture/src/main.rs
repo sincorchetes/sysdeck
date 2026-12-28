@@ -4,6 +4,19 @@
 //! The key is the credential `repokey` of the unit. The options are for a trial on a machine of
 //! its own; the unit gives none. They are read with `sysdeck-cli`.
 
+// What can panic or wrap is refused when the program is built, not found when it runs (L11 of
+// `docs/design/security-audit.md`). The tests may.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects
+    )
+)]
+
 use std::ffi::OsString;
 use std::io::Write;
 use std::os::fd::AsFd;

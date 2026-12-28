@@ -33,8 +33,15 @@ pub fn system_key(random: &mut impl RandomSource) -> Result<Secret, KeyError> {
     random.fill(&mut bytes[..])?;
     let mut text = Vec::with_capacity(KEY_BYTES * 2);
     for byte in bytes.iter() {
-        text.push(HEX[usize::from(byte >> 4)]);
-        text.push(HEX[usize::from(byte & 0x0f)]);
+        text.push(hex(byte >> 4)?);
+        text.push(hex(byte & 0x0f)?);
     }
     Secret::new(text)
+}
+
+/// The digit of half a byte.
+fn hex(half: u8) -> Result<u8, KeyError> {
+    HEX.get(usize::from(half))
+        .copied()
+        .ok_or(KeyError::Invalid("a hex digit is 0 to 15"))
 }

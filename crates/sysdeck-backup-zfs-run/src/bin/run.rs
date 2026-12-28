@@ -5,6 +5,19 @@
 //! capability of its own: the unit gives `CAP_SYS_ADMIN` and the device `/dev/zfs`. The line is read
 //! with `sysdeck-cli` (`run_line` of `sysdeck-backup-wire`).
 
+// What can panic or wrap is refused when the program is built, not found when it runs (L11 of
+// `docs/design/security-audit.md`). The tests may.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects
+    )
+)]
+
 use std::ffi::OsString;
 use std::io::{stderr, stdout};
 use std::os::fd::AsFd;

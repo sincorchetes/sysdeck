@@ -73,7 +73,7 @@ impl<R: BtrfsRunner, L: Liveness> Sweeper<'_, R, L> {
                 Life::Going(why) => report.kept.push((mount.run, why)),
                 Life::Dead if mount.top => dead_tops.push(mount),
                 Life::Dead => match self.runner.unmount(&mount.at) {
-                    Ok(()) => report.unmounted += 1,
+                    Ok(()) => report.unmounted = report.unmounted.saturating_add(1),
                     Err(RunnerError::Gone) => {}
                     Err(why) => report.kept.push((mount.run, Kept::Left(why))),
                 },
@@ -84,7 +84,7 @@ impl<R: BtrfsRunner, L: Liveness> Sweeper<'_, R, L> {
         }
         for mount in dead_tops {
             match self.runner.unmount(&mount.at) {
-                Ok(()) => report.unmounted += 1,
+                Ok(()) => report.unmounted = report.unmounted.saturating_add(1),
                 Err(RunnerError::Gone) => {}
                 Err(why) => report.kept.push((mount.run, Kept::Left(why))),
             }
@@ -95,11 +95,11 @@ impl<R: BtrfsRunner, L: Liveness> Sweeper<'_, R, L> {
     fn snapshots_of(&mut self, fs: &FsUuid, report: &mut SweepReport) {
         let top = self.run_dir.join(format!("{}-top", self.guard));
         if self.runner.mount_top(fs, &top).is_err() {
-            report.unread += 1;
+            report.unread = report.unread.saturating_add(1);
             return;
         }
         match self.runner.ours(&top, fs) {
-            Err(_) => report.unread += 1,
+            Err(_) => report.unread = report.unread.saturating_add(1),
             Ok(found) => {
                 for snap in found {
                     self.take(&top, &snap, report);
@@ -116,7 +116,7 @@ impl<R: BtrfsRunner, L: Liveness> Sweeper<'_, R, L> {
             return;
         }
         match self.runner.destroy(top, snap) {
-            Ok(()) | Err(RunnerError::Gone) => report.removed += 1,
+            Ok(()) | Err(RunnerError::Gone) => report.removed = report.removed.saturating_add(1),
             Err(why) => report.kept.push((run, Kept::Left(why))),
         }
     }

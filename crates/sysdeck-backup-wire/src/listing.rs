@@ -238,29 +238,33 @@ pub fn encode_tree(reply: &Result<Tree, crate::restore::RestoreFailure>) -> Stri
     }
 }
 
-/// The lines of a reply, which is the whole of it: each ends in a line break, and nothing follows.
-fn lines(text: &str) -> Result<Vec<&str>, WireError> {
+/// The first line of a reply and the ones after it. They are the whole of it: each ends in a line
+/// break, and nothing follows.
+fn lines(text: &str) -> Result<(&str, Vec<&str>), WireError> {
     let body = text.strip_suffix('\n').ok_or(WireError::Trailing)?;
-    Ok(body.split('\n').collect())
+    let mut all = body.split('\n');
+    // A text always has a first line, the whole of it when it has no line break.
+    let first = all.next().unwrap_or(body);
+    Ok((first, all.collect()))
 }
 
 /// A whole reply to the request for the snapshots.
 pub fn decode_snapshots(
     text: &str,
 ) -> Result<Result<Snapshots, crate::restore::RestoreFailure>, WireError> {
-    let all = lines(text)?;
-    if let Some(failure) = crate::restore::decode_failure(all[0]) {
-        return if all.len() == 1 {
+    let (first, after) = lines(text)?;
+    if let Some(failure) = crate::restore::decode_failure(first) {
+        return if after.is_empty() {
             failure.map(Err)
         } else {
             Err(WireError::Trailing)
         };
     }
-    let head = decode_head(all[0], false, MAX_SNAPSHOTS)?;
-    if all.len() != head.count + 1 {
+    let head = decode_head(first, false, MAX_SNAPSHOTS)?;
+    if after.len() != head.count {
         return Err(WireError::Malformed("as many rows as were said"));
     }
-    let rows = all[1..]
+    let rows = after
         .iter()
         .map(|row| decode_snapshot(row))
         .collect::<Result<Vec<_>, _>>()?;
@@ -272,19 +276,19 @@ pub fn decode_snapshots(
 
 /// A whole reply to the request for the entries of a folder.
 pub fn decode_tree(text: &str) -> Result<Result<Tree, crate::restore::RestoreFailure>, WireError> {
-    let all = lines(text)?;
-    if let Some(failure) = crate::restore::decode_failure(all[0]) {
-        return if all.len() == 1 {
+    let (first, after) = lines(text)?;
+    if let Some(failure) = crate::restore::decode_failure(first) {
+        return if after.is_empty() {
             failure.map(Err)
         } else {
             Err(WireError::Trailing)
         };
     }
-    let head = decode_head(all[0], true, MAX_ENTRIES)?;
-    if all.len() != head.count + 1 {
+    let head = decode_head(first, true, MAX_ENTRIES)?;
+    if after.len() != head.count {
         return Err(WireError::Malformed("as many rows as were said"));
     }
-    let rows = all[1..]
+    let rows = after
         .iter()
         .map(|row| decode_entry(row))
         .collect::<Result<Vec<_>, _>>()?;

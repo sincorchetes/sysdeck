@@ -27,8 +27,7 @@ pub fn render_frozen(machines: &[DomainUuid]) -> String {
 pub fn parse_frozen(text: &str) -> Result<Vec<DomainUuid>, CodecError> {
     plain(text, MAX_FROZEN_BYTES)?;
     let mut machines: Vec<DomainUuid> = Vec::new();
-    for (index, line) in text.lines().enumerate() {
-        let number = index + 1;
+    for (number, line) in (1..).zip(text.lines()) {
         let word = line
             .strip_prefix("frozen=")
             .ok_or_else(|| wrong(number, "frozen=<uuid>"))?;

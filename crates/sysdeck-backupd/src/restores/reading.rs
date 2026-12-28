@@ -12,6 +12,12 @@ use tokio::{
 
 use super::{Answer, Call, Cancel, Cause, LocalRestores, MOST_LINES, REPLY_LINE, Told};
 
+/// The moment `wait` from now. One that the clock cannot count is now: the wait is over.
+fn after(wait: std::time::Duration) -> Instant {
+    let now = Instant::now();
+    now.checked_add(wait).unwrap_or(now)
+}
+
 enum Step {
     Cancel,
     Read(Result<std::io::Result<usize>, tokio::time::error::Elapsed>),
@@ -30,7 +36,7 @@ impl Call {
         let stream = self.connect(&request.encode()).await?;
         let (read, mut write) = stream.into_split();
         let mut reader = BufReader::new(read);
-        let mut deadline = Instant::now() + self.restore_wait;
+        let mut deadline = after(self.restore_wait);
         let mut cancelled = false;
         let mut line = Vec::new();
         for _ in 0..MOST_LINES {
@@ -47,7 +53,7 @@ impl Call {
                     Step::Cancel => {
                         cancelled = true;
                         let _ = write.shutdown().await;
-                        deadline = deadline.min(Instant::now() + self.cancel_wait);
+                        deadline = deadline.min(after(self.cancel_wait));
                     }
                     Step::Read(read) => break read,
                 }

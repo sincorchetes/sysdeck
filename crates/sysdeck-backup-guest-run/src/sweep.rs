@@ -148,12 +148,14 @@ impl<H: Hypervisor + ?Sized> Run<'_, H> {
     fn sweep(&self, present: &Present, report: &mut Report) -> bool {
         match self.dir.is_locked(&file(self.run, LOCK)) {
             Ok(true) => {
-                report.kept_alive += usize::from(present.frozen);
+                report.kept_alive = report
+                    .kept_alive
+                    .saturating_add(usize::from(present.frozen));
                 return false;
             }
             Ok(false) => {}
             Err(_) => {
-                report.failed += 1;
+                report.failed = report.failed.saturating_add(1);
                 return false;
             }
         }
@@ -163,10 +165,14 @@ impl<H: Hypervisor + ?Sized> Run<'_, H> {
             (false, false)
         };
         if present.temporary {
-            report.removed += usize::from(self.dir.remove(&file(self.run, TEMPORARY)).is_ok());
+            report.removed = report.removed.saturating_add(usize::from(
+                self.dir.remove(&file(self.run, TEMPORARY)).is_ok(),
+            ));
         }
         if present.lock && !still_frozen {
-            report.removed += usize::from(self.dir.remove(&file(self.run, LOCK)).is_ok());
+            report.removed = report
+                .removed
+                .saturating_add(usize::from(self.dir.remove(&file(self.run, LOCK)).is_ok()));
         }
         moved
     }
@@ -184,8 +190,10 @@ impl<H: Hypervisor + ?Sized> Run<'_, H> {
     /// The machines that the journal names. What could not be thawed stays, and only that.
     fn listed(&self, journal: &Journal<'_>, machines: &[DomainUuid], report: &mut Report) -> bool {
         let left = thaw_all(self.hv, machines);
-        report.thawed += machines.len() - left.len();
-        report.failed += left.len();
+        report.thawed = report
+            .thawed
+            .saturating_add(machines.len().saturating_sub(left.len()));
+        report.failed = report.failed.saturating_add(left.len());
         // An empty list removes the file; a list that is shorter is written whole again.
         journal.record(&left).is_err() || !left.is_empty()
     }
@@ -194,21 +202,23 @@ impl<H: Hypervisor + ?Sized> Run<'_, H> {
     /// profile** are thawed (thawing what is not frozen is no error), and then it is kept apart.
     fn unreadable(&self, report: &mut Report) -> (bool, bool) {
         let Some(profile) = self.profile else {
-            report.unreadable_kept += 1;
+            report.unreadable_kept = report.unreadable_kept.saturating_add(1);
             return (true, false);
         };
         let left = thaw_all(self.hv, profile);
-        report.thawed += profile.len() - left.len();
-        report.failed += left.len();
+        report.thawed = report
+            .thawed
+            .saturating_add(profile.len().saturating_sub(left.len()));
+        report.failed = report.failed.saturating_add(left.len());
         let moved = left.is_empty()
             && self
                 .dir
                 .rename(&file(self.run, FROZEN), &file(self.run, UNREADABLE))
                 .is_ok();
         if moved {
-            report.unreadable_moved += 1;
+            report.unreadable_moved = report.unreadable_moved.saturating_add(1);
         } else {
-            report.unreadable_kept += 1;
+            report.unreadable_kept = report.unreadable_kept.saturating_add(1);
         }
         (!moved, moved)
     }
@@ -220,7 +230,9 @@ fn drop_the_oldest(dir: &StateDir, mut kept: Vec<RunId>, report: &mut Report) {
     kept.dedup();
     let extra = kept.len().saturating_sub(MAX_UNREADABLE);
     for run in kept.into_iter().take(extra) {
-        report.unreadable_dropped += usize::from(dir.remove(&file(run, UNREADABLE)).is_ok());
+        report.unreadable_dropped = report
+            .unreadable_dropped
+            .saturating_add(usize::from(dir.remove(&file(run, UNREADABLE)).is_ok()));
     }
 }
 

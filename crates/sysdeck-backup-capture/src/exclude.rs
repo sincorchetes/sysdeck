@@ -152,7 +152,7 @@ impl Exclusions {
                 .map(|(_, p)| p.clone()),
         );
         Applied {
-            listed: patterns.len() - built_in,
+            listed: patterns.len().saturating_sub(built_in),
             patterns,
             built_in,
         }

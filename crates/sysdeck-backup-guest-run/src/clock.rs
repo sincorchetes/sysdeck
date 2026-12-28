@@ -74,7 +74,7 @@ impl Clock for FakeClock {
     }
 
     fn unix(&self) -> u64 {
-        self.unix_at_start + self.now_ms() / 1000
+        self.unix_at_start.saturating_add(self.now_ms() / 1000)
     }
 
     fn sleep_ms(&self, ms: u64) {
