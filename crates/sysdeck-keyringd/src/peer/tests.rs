@@ -9,7 +9,7 @@ use super::*;
 fn probe() -> Arc<Probe> {
     let (ours, theirs) = channel::pair().unwrap();
     // Long: the probe hashes the file of this test, which is large and not optimized.
-    channel::bound_the_wait(&ours, Duration::from_secs(60)).unwrap();
+    channel::bound_the_wait(&ours, Duration::from_secs(180)).unwrap();
     thread::spawn(move || serve(&theirs, Path::new("/proc"), 0, &[]));
     Arc::new(Probe::over(ours, None))
 }

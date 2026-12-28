@@ -22,8 +22,11 @@ use sha2::{Digest, Sha256};
 pub const MOST_EXECUTABLE: u64 = 256 * 1024 * 1024;
 /// Longest path that is kept. A longer one cannot be a grant: it would not fit the vault.
 pub const MOST_PATH: usize = 512;
-/// How long the probe may spend on one file before it gives up on it.
-pub const BUDGET: Duration = Duration::from_secs(8);
+/// How long the probe may spend on one file before it gives up on it: 8 s as the programs are
+/// installed. A build that is not optimized hashes many times slower and its files are many
+/// times bigger (the tests hash their own binary, well over 100 MiB), so there, and only there,
+/// it is a minute: on a machine that was busy, 8 s were not enough and the tests failed.
+pub const BUDGET: Duration = Duration::from_secs(if cfg!(debug_assertions) { 60 } else { 8 });
 
 /// A program: where its file is, and the SHA-256 of what the file holds.
 #[derive(Debug, Clone, PartialEq, Eq)]

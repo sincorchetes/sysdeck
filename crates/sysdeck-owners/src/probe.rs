@@ -20,7 +20,7 @@ use crate::{
     Denied, ROOT, channel,
     channel::Received,
     program_wire,
-    programs::{Program, Unidentified},
+    programs::{self, Program, Unidentified},
     wire,
 };
 
@@ -29,7 +29,7 @@ use crate::{
 const WAIT: Duration = Duration::from_secs(2);
 /// What the probe that reads and hashes a whole file is given: the time it gives itself for a file
 /// (`programs::BUDGET`) and a margin. A longer wait than this is a probe that is stuck.
-const PROGRAM_WAIT: Duration = Duration::from_secs(12);
+const PROGRAM_WAIT: Duration = Duration::from_secs(programs::BUDGET.as_secs() + 4);
 
 /// The file name of the probe, which is next to the service's own.
 pub const PROGRAM: &str = "sysdeck-owners-probe";

@@ -135,7 +135,8 @@ fn program_of_myself(probe: &Probe) -> bool {
     probe.program(pid, pidfd.as_fd()).is_ok()
 }
 
-/// Longer than the wait of the owners' probe (2 s) and shorter than the one for programs (12 s).
+/// Longer than the wait of the owners' probe (2 s) and shorter than the one for programs (12 s
+/// as installed, more in a build that is not optimized).
 const SLOW: std::time::Duration = std::time::Duration::from_secs(3);
 
 #[test]
