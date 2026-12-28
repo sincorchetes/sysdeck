@@ -7,6 +7,7 @@ use rust_i18n::t;
 use sysdeck_core::{
     daemon::write_sysctl,
     dbus::{UnitAction, ZbusSystemd},
+    grant,
     sysctl::{Settings, builtin, profiles::BUILTIN},
 };
 use sysdeck_panel::Job;
@@ -105,10 +106,19 @@ fn stored(store: Option<&Store>, request: &Request) -> Option<String> {
     Some(result.map_or_else(failed, |()| t!("done").into_owned()))
 }
 
+/// What the service answered: that it was not given its file, with the command that gives it, or
+/// its own words.
+fn not_written(error: &zbus::Error) -> String {
+    if grant::SYSCTL.is_refusal(error) {
+        return t!("not_granted", command = grant::SYSCTL.command()).into_owned();
+    }
+    failed(error)
+}
+
 /// Writes the file and has systemd apply it.
 pub async fn apply(conn: &Connection, name: &str, settings: &Settings) -> String {
     if let Err(e) = write_sysctl(conn, name, settings, true).await {
-        return failed(e);
+        return not_written(&e);
     }
     let restart = ZbusSystemd::new(conn.clone())
         .control("systemd-sysctl.service", UnitAction::Restart, true)
@@ -147,4 +157,36 @@ pub fn job(request: Request) -> Job {
     Job::new(ID, |out| async move {
         out.send(run(request).await).await;
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use zbus::fdo;
+
+    use super::*;
+
+    #[test]
+    fn a_service_that_was_not_given_its_file_is_said_with_the_command_in_both_languages() {
+        let refused = zbus::Error::from(grant::SYSCTL.refused());
+        assert_eq!(
+            not_written(&refused),
+            "sysdeck-sysctld has not been given its file of kernel settings. As root, run: \
+             sysdeck-grant enable sysctld"
+        );
+        let spanish = t!("not_granted", locale = "es-ES", command = "sysdeck-grant x");
+        assert_eq!(
+            spanish,
+            "A sysdeck-sysctld no se le ha dado su archivo de ajustes del kernel. Como root, \
+             ejecuta: sysdeck-grant x"
+        );
+    }
+
+    #[test]
+    fn any_other_answer_of_the_service_keeps_its_words() {
+        let of_another = zbus::Error::from(grant::LOGIND.refused());
+        assert!(!not_written(&of_another).contains("sysdeck-sysctld has not been given"));
+        let denied = zbus::Error::FDO(Box::new(fdo::Error::AccessDenied("not allowed".into())));
+        assert_eq!(not_written(&denied), failed(&denied));
+        assert!(not_written(&denied).contains("not allowed"));
+    }
 }

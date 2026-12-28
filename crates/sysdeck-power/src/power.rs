@@ -14,6 +14,7 @@ use rust_i18n::t;
 use sysdeck_core::{
     daemon::{apply_power_profile, set_charge_mode, set_power_saving, write_logind},
     dbus::{UnitAction, ZbusSystemd},
+    grant,
     logind_dropin::Dropin,
 };
 use zbus::{Connection, MatchRule, MessageStream, Proxy, message::Type};
@@ -40,6 +41,18 @@ async fn blocking(job: impl FnOnce() -> Result<(), String> + Send + 'static) -> 
     tokio::task::spawn_blocking(job)
         .await
         .map_err(|e| e.to_string())?
+}
+
+/// What `sysdeck-logindd` answered, as a sentence: that it was not given its file, with the
+/// command that gives it, that it is not there, or its own words.
+pub(crate) fn logind_not_written(error: &zbus::Error) -> String {
+    if grant::LOGIND.is_refusal(error) {
+        return t!("not_granted", command = grant::LOGIND.command()).into_owned();
+    }
+    match failure(error) {
+        Failure::Unavailable => "sysdeck-logindd is not installed".to_owned(),
+        Failure::Other(reason) => reason,
+    }
 }
 
 pub type Changes = Select<MessageStream, MessageStream>;
@@ -187,10 +200,7 @@ impl Power {
     async fn write_logind(&self, dropin: &Dropin) -> Result<(), String> {
         write_logind(&self.connection, dropin, true)
             .await
-            .map_err(|e| match failure(&e) {
-                Failure::Unavailable => "sysdeck-logindd is not installed".to_owned(),
-                Failure::Other(reason) => reason,
-            })?;
+            .map_err(|e| logind_not_written(&e))?;
         self.control_unit("systemd-logind.service", UnitAction::Reload)
             .await
             .map_err(|e| t!("l_not_reloaded", error = e).into_owned())

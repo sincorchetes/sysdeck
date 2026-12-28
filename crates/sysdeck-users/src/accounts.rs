@@ -48,6 +48,8 @@ pub enum Trouble {
     NoService,
     /// `sysdeck-groupd` is not there to answer.
     NoGroupService,
+    /// `sysdeck-groupd` answered that it was not given the group files.
+    NotGranted,
     Other(String),
 }
 

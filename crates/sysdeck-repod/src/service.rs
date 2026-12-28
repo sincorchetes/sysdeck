@@ -5,6 +5,7 @@ use std::io;
 use sysdeck_audit::{Journal, note_request};
 use sysdeck_authz::{Authorizer, Details, require_for};
 use sysdeck_core::{
+    grant,
     repository::{
         Family, Key, Name, Repository, apt,
         edit::{Changes, MAX_CHANGES},
@@ -262,11 +263,7 @@ fn failed(error: io::Error) -> fdo::Error {
         io::ErrorKind::NotFound => {
             fdo::Error::FileNotFound("there is no such repository that can be changed".into())
         }
-        io::ErrorKind::PermissionDenied => fdo::Error::AccessDenied(
-            "the repository files have lost the group of sysdeck: run \
-             systemd-tmpfiles --create sysdeck.conf"
-                .into(),
-        ),
+        io::ErrorKind::PermissionDenied => grant::REPOSITORIES.refused(),
         _ => fdo::Error::Failed(error.to_string()),
     }
 }

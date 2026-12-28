@@ -78,6 +78,9 @@ pub(super) fn trouble(error: zbus::Error) -> Trouble {
 }
 
 pub(super) fn group_trouble(error: zbus::Error) -> Trouble {
+    if sysdeck_core::grant::GROUPS.is_refusal(&error) {
+        return Trouble::NotGranted;
+    }
     map_trouble(error, Trouble::NoGroupService)
 }
 

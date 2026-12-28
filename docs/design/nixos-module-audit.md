@@ -42,6 +42,7 @@ Nothing here was run on a real machine. The module was **evaluated** (`nixos` ev
 | D-Bus policy and activation file of the services | `packaging/dbus/*.in` | yes for those above | sysctld, logindd |
 | System users (`sysusers.conf`) | `packaging/sysusers.conf` | yes (`users.users`) for those above | sysctld, logindd |
 | tmpfiles | `packaging/tmpfiles.conf` | no (`sysctl.d` and `logind.conf.d` files) | services PR |
+| The grants of the six services that write files of the system and the tool that gives them (`sysdeck-grant`, since 2026-12-28) | `packaging/grants/*.conf`, `crates/sysdeck-grant` | no, on purpose: on NixOS each service is an option, and the module writes the tmpfiles rules of a service when its option is on (`small-services-module.nix`), so nothing is given that was not asked for and there is nothing for a tool to give. `nix/tests/grants.nix` tries the packaged path in a machine | none |
 | udev rules and the five `*-permissions` scripts | `packaging/udev.rules.in`, `packaging/libexec` | yes, written again in Nix | none |
 | Polkit actions | `data/polkit/org.sysdeck.policy` | yes | none |
 | Polkit rules | `packaging/polkit-rules.js` | no (it is for `sysdeck-net`, not on NixOS) | none |

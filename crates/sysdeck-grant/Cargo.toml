@@ -1,0 +1,26 @@
+[package]
+name = "sysdeck-grant"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The tool that root runs to give a service of sysdeck the files of the system that it writes, and to take them away again: the grants are tmpfiles rules that the package installs where systemd-tmpfiles does not read, one file for each service, and nothing is given at install. enable records how each path was, copies the rules to /etc/tmpfiles.d and has systemd-tmpfiles apply them; disable removes them and puts back what was recorded"
+
+[[bin]]
+name = "sysdeck-grant"
+path = "src/main.rs"
+
+[dependencies]
+sysdeck-cli.workspace = true
+# One command, bounded in time and output, with a clean environment: systemd-tmpfiles.
+sysdeck-backup-proc.workspace = true
+# The lock between two runs of the tool.
+sysdeck-turn.workspace = true
+# MIT or Apache-2.0, already used by the whole workspace: descriptors, `openat2` with no symbolic
+# link followed, `fchown` and `fchmod`. No `unsafe` of ours.
+rustix = { workspace = true, features = ["fs"] }
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
+
+[lints]
+workspace = true

@@ -47,3 +47,4 @@ netplan:
   trial_keys: "y: conservarlo · n: deshacerlo ya"
   kept: Conservado.
   undone: Deshecho; la red está como estaba.
+not_granted: "A sysdeck-netd no se le han dado los archivos de netplan. Como root, ejecuta: %{command}"

@@ -14,6 +14,7 @@ use sysdeck_authz::{
 };
 use sysdeck_core::{
     daemon::write_logind,
+    grant,
     logind_dropin::{Dropin, FILE_PATH},
     session_power::Action,
     wire::{ACTION_LOGIND, LOGIND_NAME, LOGIND_PATH, LOGIND_USER},
@@ -128,6 +129,28 @@ async fn without_authorization_nothing_is_written() {
     assert!(fs::read_to_string(&rig.file).unwrap().starts_with("old"));
 }
 
+/// The file as it is before `sysdeck-grant enable logindd`, root's alone, or not there at all: the
+/// answer has a name of its own, which the panel knows.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_that_was_not_given_to_the_service_is_said_by_the_name_of_the_error() {
+    use std::os::unix::fs::PermissionsExt;
+    let rig = rig("ungranted", Ok(())).await;
+    fs::set_permissions(&rig.file, fs::Permissions::from_mode(0o444)).unwrap();
+    let refused = write_logind(&rig.client, &suspend_on_lid(), true)
+        .await
+        .unwrap_err();
+    assert!(grant::LOGIND.is_refusal(&refused), "{refused:?}");
+    assert!(refused.to_string().contains("sysdeck-grant enable logindd"));
+    assert!(fs::read_to_string(&rig.file).unwrap().starts_with("old"));
+
+    fs::remove_file(&rig.file).unwrap();
+    let missing = write_logind(&rig.client, &suspend_on_lid(), true)
+        .await
+        .unwrap_err();
+    assert!(grant::LOGIND.is_refusal(&missing), "{missing:?}");
+    assert!(!rig.file.exists(), "the service makes no file");
+}
+
 #[test]
 fn the_unit_the_file_and_the_action_match_the_code() {
     let unit = include_str!("../../../packaging/systemd/sysdeck-logindd.service.in");
@@ -138,8 +161,18 @@ fn the_unit_the_file_and_the_action_match_the_code() {
     ] {
         assert!(unit.lines().any(|l| l == line), "{line}");
     }
-    let files = include_str!("../../../packaging/tmpfiles.conf");
-    assert!(files.contains(&format!("f {FILE_PATH} 0664 root {LOGIND_USER}")));
+    // The file is made at install for root alone, so that the unit starts, and it is the grant
+    // that gives it to the service.
+    let made = include_str!("../../../packaging/tmpfiles.conf");
+    assert!(made.lines().any(|l| l == format!("f {FILE_PATH} - - - -")));
+    let rules = || made.lines().filter(|l| !l.starts_with('#'));
+    assert!(
+        rules().all(|l| !l.contains(LOGIND_USER)),
+        "given at install"
+    );
+    let given = include_str!("../../../packaging/grants/logindd.conf");
+    let rule = format!("z {FILE_PATH} 0664 root {LOGIND_USER} -");
+    assert!(given.lines().any(|l| l == rule), "{rule}");
     let policy = include_str!("../../../data/polkit/org.sysdeck.policy");
     let declared = policy
         .split(&format!("<action id=\"{ACTION_LOGIND}\">"))

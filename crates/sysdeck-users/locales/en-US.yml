@@ -80,3 +80,4 @@ members_unchanged: "Change at least one member, or press Esc to close."
 members_limit: A group can have at most 256 members.
 members_question: "Save the members of %{name}? (y: yes, any other key: no)"
 members_question_nixos: "Show the lines to declare these members of %{name} in configuration.nix? Nothing is changed here. (y: yes, any other key: no)"
+not_granted: "sysdeck-groupd has not been given the group files. As root, run: %{command}"

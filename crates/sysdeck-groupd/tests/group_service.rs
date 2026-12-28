@@ -14,6 +14,7 @@ use sysdeck_authz::{
 };
 use sysdeck_core::{
     daemon::{add_member, create_group, delete_group, remove_member},
+    grant,
     wire::{ACTION_GROUPS, GROUPS_NAME, GROUPS_PATH},
 };
 use sysdeck_groupd::{files::Disk, service::GroupService};
@@ -167,6 +168,24 @@ async fn the_group_of_administrators_cannot_be_changed_even_with_a_yes() {
             .is_err()
     );
     assert!(rig.group().contains("wheel:x:1:ana\n"));
+}
+
+/// The group file as it is before `sysdeck-grant enable groupd`: not the service's to write. The
+/// answer has a name of its own, which the panel knows.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_that_was_not_given_to_the_service_is_said_by_the_name_of_the_error() {
+    use std::os::unix::fs::PermissionsExt;
+    let rig = Rig::start("ungranted", Scripted::new(Ok(()))).await;
+    let file = rig.root.join("etc/group");
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o444)).unwrap();
+    let refused = create_group(&rig.client, "team", true).await.unwrap_err();
+    assert!(grant::GROUPS.is_refusal(&refused), "{refused:?}");
+    assert!(refused.to_string().contains("sysdeck-grant enable groupd"));
+    assert_eq!(rig.group(), GROUP);
+    fs::remove_file(&file).unwrap();
+    let missing = create_group(&rig.client, "team", true).await.unwrap_err();
+    assert!(!grant::GROUPS.is_refusal(&missing), "{missing:?}");
+    assert!(missing.to_string().contains("are not there"), "{missing}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

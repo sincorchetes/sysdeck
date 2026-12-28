@@ -4,7 +4,7 @@ use std::{io, path::PathBuf};
 
 use sysdeck_audit::{Journal, note_request};
 use sysdeck_authz::{Authorizer, Details, require_for};
-use sysdeck_core::{logind_dropin::Dropin, own_file, wire::ACTION_LOGIND};
+use sysdeck_core::{grant, logind_dropin::Dropin, own_file, wire::ACTION_LOGIND};
 use zbus::{Connection, fdo, interface, message::Header};
 
 pub struct LogindService<A, J> {
@@ -73,11 +73,8 @@ impl<A: Authorizer, J: Journal> LogindService<A, J> {
         let about = about(&dropin);
         require_for(&self.authorizer, header, ACTION_LOGIND, &about, interactive).await?;
         own_file::replace(&self.path, &dropin.render()).map_err(|e| match e.kind() {
-            io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied => fdo::Error::AccessDenied(
-                "the file of sysdeck is missing or not its own: run \
-                 systemd-tmpfiles --create sysdeck.conf"
-                    .into(),
-            ),
+            // The file is made by the grant, and is the service's to write only with it.
+            io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied => grant::LOGIND.refused(),
             _ => fdo::Error::Failed(e.to_string()),
         })
     }

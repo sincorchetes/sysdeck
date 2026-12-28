@@ -5,6 +5,7 @@ use std::io;
 use sysdeck_audit::{Journal, note_request};
 use sysdeck_authz::{Authorizer, Details, require_for};
 use sysdeck_core::{
+    grant,
     group_file::{Edit, Refusal},
     wire::ACTION_GROUPS,
 };
@@ -154,11 +155,7 @@ fn failed(failure: Failure) -> fdo::Error {
     match failure {
         Failure::Refused(refusal) => refused(refusal),
         Failure::Io(error) => match error.kind() {
-            io::ErrorKind::PermissionDenied => fdo::Error::AccessDenied(
-                "the group files have lost the group of sysdeck: run \
-                 systemd-tmpfiles --create sysdeck.conf"
-                    .into(),
-            ),
+            io::ErrorKind::PermissionDenied => grant::GROUPS.refused(),
             io::ErrorKind::NotFound => {
                 fdo::Error::FileNotFound("the group files are not there".into())
             }

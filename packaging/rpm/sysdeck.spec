@@ -127,7 +127,8 @@ cargo build --release --offline --locked -j%{_smp_build_ncpus} \
     -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-window \
     -p sysdeck-entryd -p sysdeck-entry-worker -p sysdeck-session-exec -p sysdeck-greeter \
     -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-zfs-run -p sysdeck-backup-btrfs-run \
-    -p sysdeck-backup-guest-run -p sysdeck-backup-capture -p sysdeck-backup-custody -p sysdeck-backup-schedule
+    -p sysdeck-backup-guest-run -p sysdeck-backup-capture -p sysdeck-backup-custody -p sysdeck-backup-schedule \
+    -p sysdeck-grant
 
 # The policy of SELinux of the services, from its three files.
 make -C packaging/selinux -f %{_datadir}/selinux/devel/Makefile %{selinuxmodule}.pp %{selinuxmodule_backups}.pp
@@ -151,7 +152,8 @@ install -D -m 0644 packaging/login/selinux/%{selinuxmodule_login}.pp.bz2 \
 %post
 # The users, which nothing in the package owns files of, so now is soon enough.
 systemd-sysusers %{_sysusersdir}/%{name}.conf >/dev/null 2>&1 || :
-# The folders where repositories are added.
+# The runtime folders and the lock files. No service is given a file of the system here: root
+# gives the files of one service with `sysdeck-grant enable NAME` (%{_datadir}/sysdeck/grants).
 systemd-tmpfiles --create %{_tmpfilesdir}/%{name}.conf >/dev/null 2>&1 || :
 # The udev rules, also for the devices that are already there.
 %udev_rules_update
@@ -161,9 +163,23 @@ udevadm trigger --subsystem-match=cpu --subsystem-match=platform-profile \
 # The bus reads the new policy and activation files.
 systemctl reload dbus.service >/dev/null 2>&1 || :
 
-# A package that brings or replaces a repository file or /etc/group gives it the group again.
+# A package that brings or replaces a repository file or /etc/group gives it the group again, if
+# root gave that grant: its rules are in /etc/tmpfiles.d then, and nowhere before.
 %transfiletriggerin -- /etc/yum.repos.d /etc/group
-systemd-tmpfiles --create %{_tmpfilesdir}/%{name}.conf >/dev/null 2>&1 || :
+for g in repod groupd; do
+    [ -f %{_sysconfdir}/tmpfiles.d/%{name}-$g.conf ] && \
+        systemd-tmpfiles --create %{_sysconfdir}/tmpfiles.d/%{name}-$g.conf >/dev/null 2>&1 || :
+done
+
+%preun
+# Removed for good: the grants that root gave are taken away while the tool is still there. Each
+# file goes back as it was written down; what a package before this one gave at install, which has
+# no record, goes back to root's group and loses the group's right to write.
+if [ $1 -eq 0 ]; then
+    for g in groupd repod netd selinuxd sysctld logindd; do
+        %{_bindir}/sysdeck-grant disable $g >/dev/null 2>&1 || :
+    done
+fi
 
 %pre selinux
 %selinux_relabel_pre -s %{selinuxtype}
@@ -199,19 +215,14 @@ if [ $1 -eq 0 ]; then
 fi
 
 %postun
-# Removed for good: the folders of repositories and the group files go back to what they were.
+# Removed for good: what sysdeck set does not outlive it. The files of the system were put back by
+# `sysdeck-grant disable` before the tool went (%%preun); a record that could not be put back is
+# left where it is.
 if [ $1 -eq 0 ]; then
-    for d in /etc/yum.repos.d /etc/pki/rpm-gpg; do
-        [ -d $d ] && chgrp root $d && chmod 0755 $d || :
-    done
-    for f in /etc/yum.repos.d/*.repo; do
-        [ -f $f ] && chgrp root $f && chmod 0644 $f || :
-    done
     rm -f /etc/sysctl.d/90-sysdeck.conf
     rm -f /etc/systemd/logind.conf.d/90-sysdeck.conf
-    [ -d /etc/netplan ] && chgrp root /etc/netplan /etc/netplan/*.yaml && chmod 0755 /etc/netplan && chmod 0600 /etc/netplan/*.yaml || :
-    [ -f /etc/group ] && chgrp root /etc/group && chmod 0644 /etc/group || :
-    [ -f /etc/gshadow ] && chgrp root /etc/gshadow && chmod 0000 /etc/gshadow || :
+    rm -f %{_sharedstatedir}/sysdeck/grants/lock
+    rmdir %{_sharedstatedir}/sysdeck/grants %{_sharedstatedir}/sysdeck >/dev/null 2>&1 || :
 fi
 %udev_rules_update
 # A service that is running is started again, with the new program. None is enabled: D-Bus starts
@@ -243,6 +254,10 @@ fi
 %files
 %license LICENSE THIRD-PARTY
 %{_bindir}/sysdeck
+# The tool that gives a service the files of the system it writes, and the rules of each grant,
+# in a folder that systemd-tmpfiles does not read.
+%{_bindir}/sysdeck-grant
+%{_datadir}/sysdeck/
 %{_libexecdir}/%{name}/
 %{_unitdir}/sysdeck*.service
 # Those of the login manager, which the glob above takes too.

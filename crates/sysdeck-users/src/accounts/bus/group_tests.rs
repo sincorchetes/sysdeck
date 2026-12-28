@@ -33,6 +33,10 @@ impl FakeGroups {
             .lock()
             .unwrap()
             .push((format!("delete {name}"), interactive));
+        if self.fail {
+            // What the service answers when its write is refused.
+            return Err(sysdeck_core::grant::GROUPS.refused());
+        }
         Ok(())
     }
 
@@ -99,6 +103,41 @@ async fn group_actions_go_to_groupd_with_polkit_allowed_to_ask() {
             ("remove music bob".to_owned(), true),
             ("delete music".to_owned(), true),
         ]
+    );
+}
+
+#[tokio::test]
+async fn a_service_that_was_not_given_its_files_is_told_with_the_command_in_both_languages() {
+    let bus = PrivateBus::start();
+    let service = FakeGroups {
+        calls: GroupCalls::default(),
+        fail: true,
+    };
+    let _service = bus
+        .builder()
+        .name(GROUPS_NAME)
+        .serve_at(GROUPS_PATH, service)
+        .build()
+        .await
+        .unwrap();
+    let client = Bus::over(bus.connect().await, std::env::temp_dir());
+    let name = "music".to_owned();
+    let ungranted = client.act(Action::DeleteGroup { name: name.clone() }).await;
+    assert_eq!(ungranted, Err(Trouble::NotGranted));
+    // Any other refusal keeps the words of the service.
+    let denied = client.act(Action::CreateGroup { name }).await;
+    assert_eq!(denied, Err(Trouble::Other("Not authorized".into())));
+
+    assert_eq!(
+        crate::draw::trouble_text(&Trouble::NotGranted),
+        "sysdeck-groupd has not been given the group files. As root, run: sysdeck-grant enable \
+         groupd"
+    );
+    let spanish = rust_i18n::t!("not_granted", locale = "es-ES", command = "sysdeck-grant x");
+    assert_eq!(
+        spanish,
+        "A sysdeck-groupd no se le han dado los archivos de grupos. Como root, ejecuta: \
+         sysdeck-grant x"
     );
 }
 
