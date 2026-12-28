@@ -20,8 +20,14 @@ const LINTS: [&str; 5] = [
 
 /// The services of the system bus, the programs of the login manager, the binding to PAM, what
 /// they share, and the tool that root runs to give a service its files.
-const HELD: [&str; 17] = [
+const HELD: [&str; 23] = [
     "sysdeck-grant",
+    "sysdeck-groupd",
+    "sysdeck-repod",
+    "sysdeck-netd",
+    "sysdeck-selinuxd",
+    "sysdeck-sysctld",
+    "sysdeck-logindd",
     "sysdeckd",
     "sysdeck-signalsd",
     "sysdeck-priorityd",

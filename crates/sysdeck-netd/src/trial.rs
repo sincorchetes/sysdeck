@@ -107,7 +107,7 @@ impl<A: Apply + Send + Sync + 'static> Trial<A> {
             let _ = self.put_back(change.name()).await;
             return Err(Failure::NotApplied(reason));
         }
-        state.number += 1;
+        state.number = state.number.saturating_add(1);
         let number = state.number;
         state.waiting = Some(Waiting {
             uid,

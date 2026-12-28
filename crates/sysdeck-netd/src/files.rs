@@ -174,7 +174,7 @@ impl Disk {
         for (written, (name, text)) in changed.iter().enumerate() {
             let done = put_planned(&self.folder.join(name), base(name), text);
             if let Err(error) = done {
-                let _ = self.undo(&changed[..written]);
+                let _ = self.undo(changed.get(..written).unwrap_or(changed));
                 self.forget_copies(changed);
                 return Err(error);
             }
