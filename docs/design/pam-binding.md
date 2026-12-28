@@ -146,7 +146,9 @@ The session has to be started by a process that drops from root to the user (gro
 
 ### D4 Nobody logs in as uid 0
 
-Refused twice, so that one mistake is not enough: in the PAM stack of the manager (`pam_succeed_if`) and in the helper. Not a setting.
+Refused more than once, so that one mistake is not enough: in the PAM stack of the manager (`pam_succeed_if`), in the worker and in the helper. Not a setting.
+
+In the PAM stack it is refused **in `auth`, before any password is looked at**, and again in `account` (security audit M16). With the rule in `account` only, PAM had already said whether the password of root was right: a right one and a wrong one got different answers at the login screen, which is a way to try passwords of root. The rule in `auth` is `required` and not `requisite`: the stack goes on, the password is asked for and the delay of a failure is kept, so that root is told no as anybody with a wrong password is. It comes right after `pam_faildelay` and before anything else; in NixOS its order is below every rule of the system, because some of those are `sufficient` and one that said yes first would end the stack before this rule is read. `crates/sysdeck-entry-worker/tests/pam_stack.rs` holds the four files to it.
 
 ### Left for later
 

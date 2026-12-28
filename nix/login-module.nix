@@ -95,7 +95,18 @@ in
         delay = 2000000;
       };
       enableGnomeKeyring = lib.mkDefault config.services.gnome.gnome-keyring.enable;
-      # Nobody logs in as root; the worker and the session helper refuse it too.
+      # Nobody logs in as root, and it is said before any password is looked at: a right password
+      # of root and a wrong one get the same answer. `required` and not `requisite`, so that the
+      # password is still asked for and root is told no as anybody with a wrong one is. Its order
+      # is below every rule of NixOS (they begin at 10100): some of those are `sufficient` (a
+      # fingerprint, a key), and one that said yes first would end the stack before this is read.
+      rules.auth.sysdeck-no-root = {
+        order = 100;
+        control = "required";
+        modulePath = pamModule "pam_succeed_if";
+        args = [ "uid" "ne" "0" "quiet" ];
+      };
+      # Refused here as well; the worker and the session helper refuse it too.
       rules.account.sysdeck-no-root = {
         order = config.security.pam.services.sysdeck-entry.rules.account.unix.order - 10;
         control = "required";
