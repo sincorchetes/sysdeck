@@ -66,7 +66,9 @@ async fn serve(
     programs: Arc<Probe>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let shared = Arc::new(Shared::new(state, limit));
-    let session = Connection::session().await?;
+    // Its object server listens before a message is read: the call that starts this service
+    // through the bus is here as soon as the name is ours.
+    let session = sysdeck_serving::session().await?;
     if !peer::can_tell(&peer::own_map(), probe.is_through_socket()) {
         eprintln!(
             "sysdeck-keyringd: this sandbox cannot tell the programs of the user apart: every \
@@ -92,7 +94,7 @@ async fn serve(
     ) {
         serve_secret_service(&shared, &session, programs).await;
     }
-    match Connection::system().await {
+    match sysdeck_serving::system().await {
         Ok(system) => {
             serve_networkmanager(&shared, &session, &system).await;
             if let Err(error) =

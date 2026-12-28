@@ -9,6 +9,7 @@ publish = false
 serde = { version = "1.0.229", features = ["derive"] }
 tokio = { workspace = true, features = ["time", "macros", "rt-multi-thread"] }
 
+sysdeck-serving.workspace = true
 zbus.workspace = true
 
 [lints]
