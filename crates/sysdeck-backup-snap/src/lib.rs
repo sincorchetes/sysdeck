@@ -8,14 +8,24 @@
 //! outside is checked before it is kept and a failure is a closed error, never a panic.
 
 #![forbid(unsafe_code)]
+// What can panic or wrap is refused when the program is built, not found when it runs (L11 of
+// `docs/design/security-audit.md`). The tests may.
 #![cfg_attr(
     not(test),
-    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects
+    )
 )]
 
 mod btrfs_name;
 mod cycle;
 mod error;
+// Stand-ins for the tests, held in memory: they may count as a test does.
+#[allow(clippy::arithmetic_side_effects)]
 mod fake;
 mod inventory;
 mod limits;

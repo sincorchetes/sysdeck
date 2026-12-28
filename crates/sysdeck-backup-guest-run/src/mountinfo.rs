@@ -26,10 +26,14 @@ fn parse(line: &str) -> Option<(String, Mount)> {
     let words: Vec<&str> = line.split(' ').collect();
     let dev = Dev::parse(words.get(2)?)?;
     let place = unescape(words.get(4)?)?;
-    let after = words.iter().skip(6).position(|word| *word == "-")? + 7;
+    let mut after = words
+        .iter()
+        .skip(6)
+        .skip_while(|word| **word != "-")
+        .skip(1);
     // The type and the source come after the dash: a line that ends before them is cut.
-    words.get(after + 1)?;
-    let fstype = (*words.get(after)?).to_owned();
+    let fstype = (*after.next()?).to_owned();
+    after.next()?;
     Some((place, Mount { dev, fstype }))
 }
 
@@ -43,8 +47,8 @@ fn unescape(text: &str) -> Option<String> {
             continue;
         }
         let value = (0..3).try_fold(0u32, |sum, _| {
-            let digit = bytes.next()?;
-            matches!(digit, b'0'..=b'7').then(|| sum * 8 + u32::from(digit - b'0'))
+            let digit = char::from(bytes.next()?).to_digit(8)?;
+            sum.checked_mul(8)?.checked_add(digit)
         })?;
         raw.push(u8::try_from(value).ok()?);
     }

@@ -16,7 +16,11 @@ pub(crate) fn stays_inside(target: &str, depth: usize) -> bool {
                 Some(up) => level = up,
                 None => return false,
             },
-            _ => level += 1,
+            // A level that cannot be counted is not one that is known to stay inside.
+            _ => match level.checked_add(1) {
+                Some(down) => level = down,
+                None => return false,
+            },
         }
     }
     true

@@ -9,14 +9,24 @@
 //! with our exact name, our marker and the guid that was seen, or a mount that is not read-only.
 
 #![forbid(unsafe_code)]
+// What can panic or wrap is refused when the program is built, not found when it runs (L11 of
+// `docs/design/security-audit.md`). The tests may.
 #![cfg_attr(
     not(test),
-    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects
+    )
 )]
 
 mod argv;
 mod cycle;
 mod exec;
+// A stand-in for the tests, held in memory: it may count and index as a test does.
+#[allow(clippy::indexing_slicing, clippy::arithmetic_side_effects)]
 mod fake;
 mod parse;
 mod report;

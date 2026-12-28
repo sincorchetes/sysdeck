@@ -114,7 +114,7 @@ impl VolumeList {
     /// The path a source is recorded under, if its line has one.
     pub fn recorded_of(&self, source: &Source) -> Option<&str> {
         let at = self.sources.iter().position(|s| s == source)?;
-        self.recorded[at].as_deref()
+        self.recorded.get(at)?.as_deref()
     }
 
     /// The logical volumes, which are what the layer of LVM makes snapshots of.

@@ -109,7 +109,8 @@ impl Limits {
     /// refuses a size that is not a multiple of 512 (found in the VM test, where 10% of a 320 MiB
     /// origin was 33554430 bytes).
     pub fn classic_size(&self, origin_bytes: u64) -> u64 {
-        let share = origin_bytes / 100 * self.classic_percent;
+        // A share that does not fit is more than the origin, which is the most that is given.
+        let share = (origin_bytes / 100).saturating_mul(self.classic_percent);
         let sectors = share.max(self.classic_floor).div_ceil(SECTOR);
         sectors.saturating_mul(SECTOR).min(origin_bytes)
     }

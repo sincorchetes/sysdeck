@@ -26,27 +26,29 @@ impl RecoveryKey {
     pub fn generate(random: &mut impl RandomSource) -> Result<Self, KeyError> {
         let mut bytes = Zeroizing::new([0u8; BYTES]);
         random.fill(&mut bytes[..])?;
-        Ok(Self::from_bytes(&bytes))
+        Self::from_bytes(&bytes)
     }
 
-    fn from_bytes(bytes: &[u8; BYTES]) -> Self {
+    fn from_bytes(bytes: &[u8; BYTES]) -> Result<Self, KeyError> {
         let mut text = Zeroizing::new(String::with_capacity(GROUPS * (GROUP_LEN + 1)));
+        // `have` is how many bits wait in `bits`: never more than 12, so no count here can be
+        // more than it holds.
         let (mut bits, mut have) = (0u32, 0u32);
-        let mut written = 0;
+        let mut written = 0usize;
         for byte in bytes {
             bits = (bits << 8) | u32::from(*byte);
-            have += 8;
-            while have >= 5 {
-                have -= 5;
-                if written > 0 && written % GROUP_LEN == 0 {
+            have = have.saturating_add(8);
+            while let Some(left) = have.checked_sub(5) {
+                have = left;
+                if written > 0 && written.is_multiple_of(GROUP_LEN) {
                     text.push('-');
                 }
-                text.push(char::from(ALPHABET[((bits >> have) & 0x1f) as usize]));
-                written += 1;
+                text.push(character(bits >> have)?);
+                written = written.saturating_add(1);
             }
-            bits &= (1 << have) - 1;
+            bits &= !(u32::MAX << have);
         }
-        Self(text)
+        Ok(Self(text))
     }
 
     /// A key as a person wrote it: forgiven as above, and exactly 40 characters.
@@ -76,10 +78,19 @@ impl RecoveryKey {
         Secret::new(self.0.as_bytes().to_vec())
     }
 
-    fn group(&self, position: usize) -> &str {
-        let start = (position - 1) * (GROUP_LEN + 1);
-        &self.0[start..start + GROUP_LEN]
+    /// The group at a position counted from 1, if the key has one there.
+    fn group(&self, position: usize) -> Option<&str> {
+        self.0.split('-').nth(position.checked_sub(1)?)
     }
+}
+
+/// The character of the alphabet for the last five bits of `bits`.
+fn character(bits: u32) -> Result<char, KeyError> {
+    usize::try_from(bits & 0x1f)
+        .ok()
+        .and_then(|at| ALPHABET.get(at))
+        .map(|byte| char::from(*byte))
+        .ok_or(KeyError::Invalid("a base32 digit is 0 to 31"))
 }
 
 impl fmt::Debug for RecoveryKey {
@@ -121,7 +132,9 @@ impl Challenge {
         let mut pick = || -> Result<usize, KeyError> {
             let mut byte = [0u8; 1];
             random.fill(&mut byte)?;
-            Ok(usize::from(byte[0]) % GROUPS + 1)
+            let [byte] = byte;
+            // One more than a number under 8.
+            Ok((usize::from(byte) % GROUPS).saturating_add(1))
         };
         let first = pick()?;
         let mut second = pick()?;
@@ -141,8 +154,12 @@ impl Challenge {
 
     /// Whether what was typed for each position is that group of this key.
     pub fn verify(&self, key: &RecoveryKey, first: &str, second: &str) -> bool {
-        let one = same(key.group(self.first), first);
-        let two = same(key.group(self.second), second);
+        let one = key
+            .group(self.first)
+            .is_some_and(|group| same(group, first));
+        let two = key
+            .group(self.second)
+            .is_some_and(|group| same(group, second));
         one & two
     }
 }
@@ -170,11 +187,11 @@ mod tests {
         let mut bytes = [0u8; BYTES];
         bytes[..5].copy_from_slice(&[0x00, 0x44, 0x32, 0x14, 0xC7]);
         assert_eq!(
-            RecoveryKey::from_bytes(&bytes).shown(),
+            RecoveryKey::from_bytes(&bytes).unwrap().shown(),
             "01234-56700-00000-00000-00000-00000-00000-00000"
         );
         assert_eq!(
-            RecoveryKey::from_bytes(&[0xFF; BYTES]).shown(),
+            RecoveryKey::from_bytes(&[0xFF; BYTES]).unwrap().shown(),
             "ZZZZZ-ZZZZZ-ZZZZZ-ZZZZZ-ZZZZZ-ZZZZZ-ZZZZZ-ZZZZZ"
         );
     }

@@ -124,24 +124,43 @@ impl fmt::Display for SnapshotName {
     }
 }
 
-/// `YYYYMMDDTHHMMSSZ`. Days to a calendar date by the civil-from-days algorithm.
-fn stamp(unix_seconds: u64) -> Result<String, SnapError> {
-    let z = unix_seconds / 86_400 + 719_468;
+/// The year, the month and the day of a count of days since 1970, by the civil-from-days
+/// algorithm. Each step is checked: `None` is a date that does not fit in the numbers.
+fn civil(days: u64) -> Option<(u64, u64, u64)> {
+    let z = days.checked_add(719_468)?;
     let era = z / 146_097;
     let day_of_era = z % 146_097;
-    let year_of_era =
-        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let month_index = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * month_index + 2) / 5 + 1;
+    let year_of_era = day_of_era
+        .checked_sub(day_of_era / 1460)?
+        .checked_add(day_of_era / 36_524)?
+        .checked_sub(day_of_era / 146_096)?
+        / 365;
+    let days_before = year_of_era
+        .checked_mul(365)?
+        .checked_add(year_of_era / 4)?
+        .checked_sub(year_of_era / 100)?;
+    let day_of_year = day_of_era.checked_sub(days_before)?;
+    let month_index = day_of_year.checked_mul(5)?.checked_add(2)? / 153;
+    let days_of_months = month_index.checked_mul(153)?.checked_add(2)? / 5;
+    let day = day_of_year.checked_sub(days_of_months)?.checked_add(1)?;
     let month = if month_index < 10 {
-        month_index + 3
+        month_index.checked_add(3)?
     } else {
-        month_index - 9
+        month_index.checked_sub(9)?
     };
-    let year = year_of_era + era * 400 + u64::from(month <= 2);
+    let year = era
+        .checked_mul(400)?
+        .checked_add(year_of_era)?
+        .checked_add(u64::from(month <= 2))?;
+    Some((year, month, day))
+}
+
+/// `YYYYMMDDTHHMMSSZ`.
+fn stamp(unix_seconds: u64) -> Result<String, SnapError> {
+    let past = SnapError::Invalid("the time is past the year 9999");
+    let (year, month, day) = civil(unix_seconds / 86_400).ok_or(past)?;
     if year > LAST_YEAR {
-        return Err(SnapError::Invalid("the time is past the year 9999"));
+        return Err(past);
     }
     let seconds = unix_seconds % 86_400;
     let (hour, minute, second) = (seconds / 3600, seconds % 3600 / 60, seconds % 60);

@@ -58,7 +58,10 @@ struct Candidate {
 /// the system, and a sample that could be predicted is one that a damaged file could hide from.
 pub fn unpredictable(bound: u64) -> u64 {
     use std::hash::BuildHasher;
-    std::collections::hash_map::RandomState::new().hash_one(bound) % bound.max(1)
+    std::collections::hash_map::RandomState::new()
+        .hash_one(bound)
+        .checked_rem(bound)
+        .unwrap_or(0)
 }
 
 /// Walks the snapshot and keeps `wanted` of the files at random, each as likely as any other
@@ -73,21 +76,24 @@ fn pick<R: Repository>(
     let mut chosen: Vec<Candidate> = Vec::with_capacity(wanted);
     let (mut eligible, mut entries, mut folders) = (0_u64, 0_usize, 0_usize);
     let mut stack = vec![(TreePath::root(), 0_usize)];
+    // The counts stop at the most a number holds, which is over every bound but that one.
     while let Some((dir, depth)) = stack.pop() {
-        folders += 1;
+        folders = folders.saturating_add(1);
         if folders > bounds.folders {
             break;
         }
         for (name, node) in repo.list_nodes(snapshot, &dir)?.entries {
-            entries += 1;
+            entries = entries.saturating_add(1);
             if entries > bounds.entries {
                 return Ok(chosen);
             }
             let Ok(path) = dir.join(&name) else { continue };
             match (node.kind, node.id) {
-                (EntryKind::Folder, _) if depth < bounds.depth => stack.push((path, depth + 1)),
+                (EntryKind::Folder, _) if depth < bounds.depth => {
+                    stack.push((path, depth.saturating_add(1)));
+                }
                 (EntryKind::File, Some(content)) if (1..=MAX_FILE_BYTES).contains(&node.size) => {
-                    eligible += 1;
+                    eligible = eligible.saturating_add(1);
                     let one = Candidate {
                         path,
                         content,
@@ -95,11 +101,11 @@ fn pick<R: Repository>(
                     };
                     if chosen.len() < wanted {
                         chosen.push(one);
-                    } else if let Some(slot) = usize::try_from(random(eligible))
+                    } else if let Some(kept) = usize::try_from(random(eligible))
                         .ok()
-                        .filter(|slot| *slot < wanted)
+                        .and_then(|slot| chosen.get_mut(slot))
                     {
-                        chosen[slot] = one;
+                        *kept = one;
                     }
                 }
                 _ => {}
@@ -137,11 +143,15 @@ pub fn restore_test_within<R: Repository>(
     };
     let mut done = Tested::default();
     for one in pick(repo, &latest.id, wanted, bounds, random)? {
-        if done.bytes + one.size > MAX_TOTAL_BYTES {
+        let within = done
+            .bytes
+            .checked_add(one.size)
+            .filter(|bytes| *bytes <= MAX_TOTAL_BYTES);
+        let Some(bytes) = within else {
             continue;
-        }
-        done.files += 1;
-        done.bytes += one.size;
+        };
+        done.files = done.files.saturating_add(1);
+        done.bytes = bytes;
         let read = repo.copy_file(
             &latest.id,
             &one.path,
@@ -150,7 +160,7 @@ pub fn restore_test_within<R: Repository>(
             &mut std::io::sink(),
         );
         if !read_back(read, one.size)? {
-            done.failed += 1;
+            done.failed = done.failed.saturating_add(1);
         }
     }
     Ok(done)

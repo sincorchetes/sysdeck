@@ -4,9 +4,9 @@
 //! hex digits, one way to write each text: what decodes and encodes again must give the same text, so
 //! that a line has one reading.
 
-use crate::error::WireError;
+use std::fmt::Write;
 
-const HEX: &[u8; 16] = b"0123456789ABCDEF";
+use crate::error::WireError;
 
 fn plain(byte: u8, slash: bool) -> bool {
     byte.is_ascii_alphanumeric() || b"._-+~".contains(&byte) || (slash && byte == b'/')
@@ -19,9 +19,8 @@ pub fn encode(text: &str, slash: bool) -> String {
         if plain(byte, slash) {
             out.push(char::from(byte));
         } else {
-            out.push('%');
-            out.push(char::from(HEX[usize::from(byte >> 4)]));
-            out.push(char::from(HEX[usize::from(byte & 15)]));
+            // Writing to a `String` does not fail.
+            let _ = write!(out, "%{byte:02X}");
         }
     }
     out
@@ -29,10 +28,14 @@ pub fn encode(text: &str, slash: bool) -> String {
 
 fn digit(byte: u8) -> Option<u8> {
     match byte {
-        b'0'..=b'9' => Some(byte - b'0'),
-        b'A'..=b'F' => Some(byte - b'A' + 10),
+        b'0'..=b'9' | b'A'..=b'F' => u8::try_from(char::from(byte).to_digit(16)?).ok(),
         _ => None,
     }
+}
+
+/// The byte that two capital hex digits write.
+fn escaped(high: u8, low: u8) -> Option<u8> {
+    digit(high)?.checked_mul(16)?.checked_add(digit(low)?)
 }
 
 /// The text of a field, **only** if it is the canonical writing of it: capital digits, nothing
@@ -40,20 +43,16 @@ fn digit(byte: u8) -> Option<u8> {
 /// is UTF-8. At most `most` bytes once decoded.
 pub fn decode(field: &str, slash: bool, most: usize) -> Result<String, WireError> {
     let bad = WireError::Malformed("an escaped text");
-    let bytes = field.as_bytes();
     let mut out = Vec::new();
-    let mut at = 0;
-    while at < bytes.len() {
-        let byte = bytes[at];
-        if byte == b'%' {
-            let (high, low) = (bytes.get(at + 1).copied(), bytes.get(at + 2).copied());
-            let value =
-                (digit(high.ok_or(bad)?).ok_or(bad)? << 4) + digit(low.ok_or(bad)?).ok_or(bad)?;
-            out.push(value);
-            at += 3;
+    let mut rest = field.as_bytes();
+    while let Some((byte, after)) = rest.split_first() {
+        if *byte == b'%' {
+            let ([high, low], tail) = after.split_first_chunk::<2>().ok_or(bad)?;
+            out.push(escaped(*high, *low).ok_or(bad)?);
+            rest = tail;
         } else {
-            out.push(byte);
-            at += 1;
+            out.push(*byte);
+            rest = after;
         }
         if out.len() > most {
             return Err(WireError::TooLong);

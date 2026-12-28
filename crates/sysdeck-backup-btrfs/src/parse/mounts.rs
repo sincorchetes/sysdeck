@@ -18,23 +18,30 @@ pub(crate) struct Mount<'a> {
 
 /// `\040` and the like: how the table writes a space, a tab, a new line and a backslash.
 fn unescape(text: &str) -> String {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut at = 0;
-    while at < bytes.len() {
-        let octal = bytes.get(at + 1..at + 4).filter(|digits| {
-            bytes[at] == b'\\' && digits.iter().all(|d| (b'0'..=b'7').contains(d))
-        });
-        if let Some(digits) = octal {
-            let value = digits.iter().fold(0u16, |n, d| n * 8 + u16::from(d - b'0'));
+    let mut out = Vec::with_capacity(text.len());
+    let mut rest = text.as_bytes();
+    while let Some((first, after)) = rest.split_first() {
+        let escape = after
+            .split_first_chunk::<3>()
+            .filter(|_| *first == b'\\')
+            .and_then(|(digits, tail)| Some((octal(digits)?, tail)));
+        if let Some((value, tail)) = escape {
             out.push(u8::try_from(value).unwrap_or(b'?'));
-            at += 4;
+            rest = tail;
         } else {
-            out.push(bytes[at]);
-            at += 1;
+            out.push(*first);
+            rest = after;
         }
     }
     String::from_utf8_lossy(&out).into_owned()
+}
+
+/// The number that three octal digits write, if that is what they are. It may be more than a byte.
+fn octal(digits: &[u8; 3]) -> Option<u16> {
+    digits.iter().try_fold(0u16, |sum, digit| {
+        let digit = u16::try_from(char::from(*digit).to_digit(8)?).ok()?;
+        sum.checked_mul(8)?.checked_add(digit)
+    })
 }
 
 pub(crate) fn mounts(table: &str) -> Result<Vec<Mount<'_>>, ParseError> {

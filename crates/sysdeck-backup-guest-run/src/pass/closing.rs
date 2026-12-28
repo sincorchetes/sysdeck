@@ -58,7 +58,7 @@ impl<H: Hypervisor + ?Sized, C: Clock> Pass<'_, H, C> {
             if thawed(self.libvirt, uuid) {
                 return true;
             }
-            if attempt + 1 < THAW_TRIES {
+            if attempt.saturating_add(1) < THAW_TRIES {
                 self.clock.sleep_ms(THAW_PAUSE_MS);
             }
         }

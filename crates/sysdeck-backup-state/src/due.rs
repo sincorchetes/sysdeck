@@ -26,18 +26,23 @@ pub fn due(now: u64, state: &VolumeState, profile: &Profile) -> Due {
         .failed
         .filter(after_ok)
         .and_then(|failed| ago(now, failed))
-        .filter(|waited| *waited < profile.retry());
-    if let Some(waited) = held {
-        return Due::NotYet {
-            in_seconds: profile.retry() - waited,
-        };
+        .and_then(|waited| left(profile.retry(), waited));
+    if let Some(in_seconds) = held {
+        return Due::NotYet { in_seconds };
     }
-    match state.ok.and_then(|ok| ago(now, ok)) {
-        Some(age) if age < profile.interval() => Due::NotYet {
-            in_seconds: profile.interval() - age,
-        },
-        _ => Due::Yes,
+    let fresh = state
+        .ok
+        .and_then(|ok| ago(now, ok))
+        .and_then(|age| left(profile.interval(), age));
+    match fresh {
+        Some(in_seconds) => Due::NotYet { in_seconds },
+        None => Due::Yes,
     }
+}
+
+/// What is left of a wait, or `None` once it is over.
+fn left(wait: u64, passed: u64) -> Option<u64> {
+    wait.checked_sub(passed).filter(|left| *left > 0)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -48,36 +48,36 @@ pub fn pass(
     for source in volumes.sources() {
         let state = read_of(history, source).ok().flatten().unwrap_or_default();
         if matches!(due(now(), &state, profile), Due::NotYet { .. }) {
-            summary.not_due += 1;
+            summary.not_due = summary.not_due.saturating_add(1);
             continue;
         }
         match destination.reach() {
             Ok(Reach::Reachable) => {}
             Ok(Reach::Offline) => {
-                summary.offline += 1;
+                summary.offline = summary.offline.saturating_add(1);
                 note(history, source, now(), Outcome::Offline);
                 continue;
             }
             Ok(Reach::Wrong) => {
-                summary.failed += 1;
+                summary.failed = summary.failed.saturating_add(1);
                 note(history, source, now(), Outcome::Wrong);
                 continue;
             }
             Err(_) => {
-                summary.failed += 1;
+                summary.failed = summary.failed.saturating_add(1);
                 note(history, source, now(), Outcome::Failed);
                 continue;
             }
         }
         match cycles.run(source) {
-            Ran::Done => summary.done += 1,
-            Ran::Failed => summary.failed += 1,
+            Ran::Done => summary.done = summary.done.saturating_add(1),
+            Ran::Failed => summary.failed = summary.failed.saturating_add(1),
             Ran::Lost | Ran::NotBegun => {
-                summary.failed += 1;
+                summary.failed = summary.failed.saturating_add(1);
                 note(history, source, now(), Outcome::Failed);
             }
             Ran::Busy => {
-                summary.busy += 1;
+                summary.busy = summary.busy.saturating_add(1);
                 note(history, source, now(), Outcome::Busy);
             }
         }

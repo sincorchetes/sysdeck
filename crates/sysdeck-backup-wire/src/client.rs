@@ -47,7 +47,8 @@ pub(crate) fn read_reply(
         }
         match stream.read(&mut chunk) {
             Ok(0) => break,
-            Ok(read) => bytes.extend_from_slice(&chunk[..read]),
+            // A read that says more than it was given room for is not a reply.
+            Ok(read) => bytes.extend_from_slice(chunk.get(..read).ok_or(RunnerError::Failed)?),
             Err(error) if error.kind() == ErrorKind::Interrupted => {}
             Err(error) => return Err(io_error(&error)),
         }

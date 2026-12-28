@@ -132,7 +132,7 @@ pub fn listing(text: &str) -> Result<Listing, ParseError> {
             Ok(snapshot) if RunId::parse(marker).ok() == Some(snapshot.run()) => {
                 listing.ours.push(SnapRef { snapshot, guid });
             }
-            _ => listing.lookalikes += 1,
+            _ => listing.lookalikes = listing.lookalikes.saturating_add(1),
         }
     }
     Ok(listing)

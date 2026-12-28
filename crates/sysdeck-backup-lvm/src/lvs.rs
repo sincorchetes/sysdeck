@@ -47,21 +47,31 @@ pub fn parse_rows(text: &str, limit: usize) -> Vec<Row> {
 
 fn parse_row(line: &str) -> Option<Row> {
     let fields: Vec<&str> = line.trim().split(SEPARATOR).map(str::trim).collect();
-    if fields.len() != FIELDS {
-        return None;
-    }
+    let [
+        vg,
+        lv,
+        uuid,
+        bytes,
+        attr,
+        origin,
+        pool,
+        snap,
+        data,
+        meta,
+        tags,
+    ] = <[&str; FIELDS]>::try_from(fields).ok()?;
     Some(Row {
-        vg: LvmName::new(fields[0]).ok()?,
-        lv: LvmName::new(fields[1]).ok()?,
-        uuid: LvUuid::new(fields[2]).ok()?,
-        bytes: fields[3].parse().ok()?,
-        attr: fields[4].to_owned(),
-        origin: optional_name(fields[5])?,
-        pool: optional_name(fields[6])?,
-        snap_percent: percent(fields[7])?,
-        data_percent: percent(fields[8])?,
-        meta_percent: percent(fields[9])?,
-        tags: fields[10]
+        vg: LvmName::new(vg).ok()?,
+        lv: LvmName::new(lv).ok()?,
+        uuid: LvUuid::new(uuid).ok()?,
+        bytes: bytes.parse().ok()?,
+        attr: attr.to_owned(),
+        origin: optional_name(origin)?,
+        pool: optional_name(pool)?,
+        snap_percent: percent(snap)?,
+        data_percent: percent(data)?,
+        meta_percent: percent(meta)?,
+        tags: tags
             .split(',')
             .filter(|t| !t.is_empty())
             .map(str::to_owned)

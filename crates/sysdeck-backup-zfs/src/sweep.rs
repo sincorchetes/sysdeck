@@ -40,7 +40,7 @@ impl<R: ZfsRunner, L: Liveness> Sweeper<'_, R, L> {
         let mut report = SweepReport::default();
         for dataset in datasets {
             let Ok(found) = self.runner.ours(dataset) else {
-                report.unread += 1;
+                report.unread = report.unread.saturating_add(1);
                 continue;
             };
             for snap in found {
@@ -61,7 +61,9 @@ impl<R: ZfsRunner, L: Liveness> Sweeper<'_, R, L> {
                 let _ = self.runner.unmount(&self.run_dir.join(run.to_string()));
                 let _ = self.runner.release(&snap);
                 match self.runner.destroy(&snap) {
-                    Ok(()) | Err(RunnerError::Gone) => report.removed += 1,
+                    Ok(()) | Err(RunnerError::Gone) => {
+                        report.removed = report.removed.saturating_add(1)
+                    }
                     Err(why) => report.kept.push((snap.snapshot, Kept::Left(why))),
                 }
             }

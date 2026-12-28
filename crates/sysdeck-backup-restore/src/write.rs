@@ -94,23 +94,26 @@ struct Writer<'a, R> {
 /// special bits are never in it. `cleared` counts what was not given.
 fn given(info: &NodeInfo, report: &mut Report) -> u32 {
     if info.mode & 0o7000 != 0 {
-        report.special_bits_cleared += 1;
+        report.special_bits_cleared = report.special_bits_cleared.saturating_add(1);
     }
     if info.mode & 0o002 != 0 {
-        report.world_write_cleared += 1;
+        report.world_write_cleared = report.world_write_cleared.saturating_add(1);
     }
     info.mode & 0o775
 }
 
 impl<R: Repository> Writer<'_, R> {
     fn node(&mut self, parent: &Dir, node: &Node, depth: usize) -> Result<(), RestoreError> {
-        self.report.xattrs_dropped += u64::from(node.info.xattrs);
+        self.report.xattrs_dropped = self
+            .report
+            .xattrs_dropped
+            .saturating_add(u64::from(node.info.xattrs));
         match node.info.kind {
             EntryKind::Folder => self.folder(parent, node, depth),
             EntryKind::File => self.file(parent, node),
             EntryKind::Symlink => self.link(parent, node, depth),
             EntryKind::Special => {
-                self.report.specials_skipped += 1;
+                self.report.specials_skipped = self.report.specials_skipped.saturating_add(1);
                 Ok(())
             }
         }
@@ -119,21 +122,23 @@ impl<R: Repository> Writer<'_, R> {
     fn folder(&mut self, parent: &Dir, node: &Node, depth: usize) -> Result<(), RestoreError> {
         let dir = parent.make_dir(&node.name)?;
         self.observer.at(Step::DirMade);
+        let deeper = depth.checked_add(1).ok_or(RestoreError::TooDeep)?;
         for child in &node.children {
-            self.node(&dir, child, depth + 1)?;
+            self.node(&dir, child, deeper)?;
         }
         // Its own mode and time last, from the leaves up: it was `0700` while it was filled, and the
         // person who gets it can always enter it.
         dir.set_mode(given(&node.info, &mut self.report) | 0o700)?;
         dir.set_time(node.info.mtime)?;
-        self.report.folders += 1;
+        self.report.folders = self.report.folders.saturating_add(1);
         self.observer.at(Step::DirFinalized);
         Ok(())
     }
 
     fn file(&mut self, parent: &Dir, node: &Node) -> Result<(), RestoreError> {
         let id = node.info.id.as_ref().ok_or(RestoreError::Changed)?;
-        self.counter += 1;
+        // The number names the temporary file: one that cannot be counted is one file too many.
+        self.counter = self.counter.checked_add(1).ok_or(RestoreError::TooMany)?;
         let staging = format!("{STAGING}{:016x}-{}", self.run, self.counter);
         let mut file = parent.create_file(&staging)?;
         self.observer.at(Step::StagingCreated);
@@ -152,8 +157,8 @@ impl<R: Repository> Writer<'_, R> {
         set_file_time(&file, node.info.mtime)?;
         self.observer.at(Step::ModeSet);
         parent.rename_noreplace(&staging, &node.name)?;
-        self.report.files += 1;
-        self.report.bytes += node.info.size;
+        self.report.files = self.report.files.saturating_add(1);
+        self.report.bytes = self.report.bytes.saturating_add(node.info.size);
         self.observer.at(Step::Renamed);
         self.observer.progress(&self.report);
         Ok(())
@@ -163,10 +168,10 @@ impl<R: Repository> Writer<'_, R> {
         match node.info.link.as_deref() {
             Some(target) if stays_inside(target, depth) => {
                 parent.symlink(target, &node.name)?;
-                self.report.links += 1;
+                self.report.links = self.report.links.saturating_add(1);
                 self.observer.at(Step::LinkMade);
             }
-            _ => self.report.links_skipped += 1,
+            _ => self.report.links_skipped = self.report.links_skipped.saturating_add(1),
         }
         Ok(())
     }

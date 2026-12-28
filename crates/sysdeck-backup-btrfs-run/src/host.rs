@@ -42,13 +42,16 @@ impl Default for RealHost {
     }
 }
 
+/// The most that a table may be, and one byte more, which says that it is longer.
+const MOST_READ: u64 = MOST_OUTPUT as u64 + 1;
+
 impl Host for RealHost {
     /// The table, bounded: one that is longer than what is read is an error and not a short table.
     fn mountinfo(&mut self) -> Result<String, HostError> {
         let mut bytes = Vec::new();
         File::open(&self.table)
             .map_err(|_| HostError)?
-            .take(MOST_OUTPUT as u64 + 1)
+            .take(MOST_READ)
             .read_to_end(&mut bytes)
             .map_err(|_| HostError)?;
         if bytes.len() > MOST_OUTPUT {

@@ -59,11 +59,14 @@ pub enum Served {
     Refused(WireError),
 }
 
+/// A line, its end, and one byte more, which says that something follows.
+const MOST_READ: u64 = MAX_LINE as u64 + 2;
+
 /// The whole request: one line, with its end, and nothing after it.
 pub(crate) fn read_request(input: impl Read) -> Result<String, WireError> {
     let mut bytes = Vec::new();
     input
-        .take(MAX_LINE as u64 + 2)
+        .take(MOST_READ)
         .read_to_end(&mut bytes)
         .map_err(|_| WireError::Malformed("the request could not be read"))?;
     if bytes.len() > MAX_LINE + 1 {

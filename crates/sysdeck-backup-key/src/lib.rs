@@ -13,14 +13,24 @@
 //! fixed arguments and no shell.
 
 #![forbid(unsafe_code)]
+// What can panic or wrap is refused when the program is built, not found when it runs (L11 of
+// `docs/design/security-audit.md`). The tests may.
 #![cfg_attr(
     not(test),
-    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects
+    )
 )]
 
 mod confirmation;
 mod creds;
 mod error;
+// Stand-ins for the tests, held in memory: they may count and index as a test does.
+#[allow(clippy::indexing_slicing, clippy::arithmetic_side_effects)]
 mod fake;
 mod mode;
 mod random;

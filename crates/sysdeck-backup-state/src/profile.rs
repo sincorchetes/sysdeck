@@ -57,7 +57,8 @@ impl Profile {
         max_age: Option<u64>,
         retry: Option<u64>,
     ) -> Result<Self, StateError> {
-        let max_age = max_age.unwrap_or_else(|| (2 * interval).max(MIN_MAX_AGE));
+        // An interval so long that twice it does not fit is refused below, whatever the age.
+        let max_age = max_age.unwrap_or_else(|| interval.saturating_mul(2).max(MIN_MAX_AGE));
         let retry = retry.unwrap_or_else(|| DEFAULT_RETRY.min(interval));
         if !(1..=MAX_INTERVAL).contains(&interval) {
             return Err(StateError::Malformed("the interval is 1 to 744 hours"));
@@ -72,10 +73,15 @@ impl Profile {
                 "the retry is 1 to 168 hours and within the interval",
             ));
         }
+        let seconds = |hours: u64| {
+            hours
+                .checked_mul(HOUR)
+                .ok_or(StateError::Malformed("hours that fit in seconds"))
+        };
         Ok(Self {
-            interval: interval * HOUR,
-            max_age: max_age * HOUR,
-            retry: retry * HOUR,
+            interval: seconds(interval)?,
+            max_age: seconds(max_age)?,
+            retry: seconds(retry)?,
         })
     }
 

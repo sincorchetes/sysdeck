@@ -46,7 +46,8 @@ pub(crate) fn plain(text: &str, max: usize) -> Result<(), CodecError> {
     match bad {
         Some(at) => Err(wrong(
             text.as_bytes().get(..at).map_or(1, |before| {
-                before.iter().filter(|b| **b == b'\n').count() + 1
+                let breaks = before.iter().filter(|b| **b == b'\n').count();
+                breaks.saturating_add(1)
             }),
             "only plain ASCII",
         )),

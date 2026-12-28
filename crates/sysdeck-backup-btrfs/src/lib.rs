@@ -12,16 +12,27 @@
 //! the top level or of a snapshot that is not read as it was seen.
 
 #![forbid(unsafe_code)]
+// What can panic or wrap is refused when the program is built, not found when it runs (L11 of
+// `docs/design/security-audit.md`). The tests may.
 #![cfg_attr(
     not(test),
-    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects
+    )
 )]
 
 mod argv;
 mod command;
 mod cycle;
 mod exec;
+// Stand-ins for the tests, held in memory: they may count and index as a test does.
+#[allow(clippy::indexing_slicing, clippy::arithmetic_side_effects)]
 mod fake;
+#[allow(clippy::indexing_slicing, clippy::arithmetic_side_effects)]
 mod fake_runner;
 mod ids;
 mod parse;

@@ -42,7 +42,7 @@ impl Pcrs {
     /// Up to 24 registers, 0 to 23, each once; at least one.
     pub fn new(mut list: Vec<u8>) -> Result<Self, KeyError> {
         list.sort_unstable();
-        let unique = list.windows(2).all(|w| w[0] != w[1]);
+        let unique = list.iter().zip(list.iter().skip(1)).all(|(a, b)| a != b);
         if list.is_empty() || list.len() > 24 || list.iter().any(|n| *n > 23) || !unique {
             return Err(KeyError::Invalid(
                 "the registers are 0 to 23, each once, at least one",
