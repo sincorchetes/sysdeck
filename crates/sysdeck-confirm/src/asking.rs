@@ -75,8 +75,9 @@ impl<W: Write + 'static, O: 'static> Content for Asking<W, O> {
     type Event = ();
     const NAMESPACE: &'static str = "sysdeck-confirm";
 
+    /// The one thing it is told is that it is there to be drawn: true while the question is open.
     fn event(&mut self, (): ()) -> bool {
-        false
+        self.waiting.is_some()
     }
 
     fn key(&mut self, key: Key) -> bool {

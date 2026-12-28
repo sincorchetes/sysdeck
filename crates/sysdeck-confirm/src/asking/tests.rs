@@ -113,10 +113,23 @@ fn what_is_typed_chooses_and_answers_nothing() {
     for key in [Key::Char('y'), Key::Char('\n'), Key::Backspace] {
         assert!(!asking.key(key), "{key:?}");
     }
-    assert!(!asking.event(()));
     assert_eq!(asking.chosen, Choice::No);
     assert!(said.bytes().is_empty());
     assert!(is_open(&open));
+}
+
+#[test]
+fn being_told_that_it_is_there_draws_the_box_while_the_question_is_open_and_not_after() {
+    // The screen draws only what it is told changed: the program tells the box once, at the
+    // start. It chooses and answers nothing.
+    let (mut asking, said, open) = asking();
+    assert!(asking.event(()));
+    assert_eq!(asking.chosen, Choice::No);
+    assert!(said.bytes().is_empty());
+    assert!(is_open(&open));
+    assert!(asking.key(Key::Escape));
+    assert!(!asking.event(()));
+    assert_eq!(said.bytes(), b"n");
 }
 
 #[test]
