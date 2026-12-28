@@ -21,6 +21,8 @@ sysdeck-turn.workspace = true
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true
+# `poll`, for the tests of the passphrase of ZFS: they wait until a pipe has no writer left.
+rustix = { workspace = true, features = ["event"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time", "test-util"] }
 
 [lints]

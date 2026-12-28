@@ -4,7 +4,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
@@ -17,8 +16,7 @@ const WAIT: Duration = Duration::from_secs(5);
 
 fn script(dir: &TempDir, body: &str) -> Command {
     let path = dir.path().join("tool");
-    fs::write(&path, format!("#!/bin/sh\n{SYSTEM}\n{body}\n")).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    sysdeck_testutil::write_executable(&path, &format!("#!/bin/sh\n{SYSTEM}\n{body}\n"));
     let mut command = Command::new(path);
     command.env_clear();
     command

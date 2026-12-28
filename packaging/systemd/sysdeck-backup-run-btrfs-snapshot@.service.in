@@ -10,7 +10,11 @@ StandardError=journal
 # not die when its time is over (one in the uninterruptible state of a stuck file system) must not
 # keep the unit for ever, so the unit ends above the longest of them.
 RuntimeMaxSec=180
+# The class may not signal a process (the filter below), so a command that is past its deadline
+# is not ended by the class: it is ended by systemd, which signals whatever is left in the group
+# of the unit when the class is gone, which is right after it answers, and kills it after this.
 TimeoutStopSec=10
+KillMode=control-group
 # Nothing of what it holds goes to a core file.
 LimitCORE=0
 

@@ -101,15 +101,13 @@ impl Bench {
              read code < {dir}/{program}.exit\nexit \"$code\"\n"
         );
         let path = self.bin().join(program);
-        fs::write(&path, script).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        sysdeck_testutil::write_executable(&path, &script);
     }
 
     /// A program that never ends.
     pub fn hang(&self, program: &str) {
         let path = self.bin().join(program);
-        fs::write(&path, "#!/bin/sh\nwhile :; do :; done\n").unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        sysdeck_testutil::write_executable(&path, "#!/bin/sh\nwhile :; do :; done\n");
     }
 
     /// `lvremove` that does what it says: the volume is gone from what `lvs` prints afterwards.
@@ -118,8 +116,7 @@ impl Bench {
         let script =
             format!("#!/bin/sh\necho \"lvremove $*\" >> {dir}/log\n: > {dir}/lvs.out\nexit 0\n");
         let path = self.bin().join("lvremove");
-        fs::write(&path, script).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        sysdeck_testutil::write_executable(&path, &script);
     }
 
     /// The list of volumes that may be backed up, where the class program is told to read it.

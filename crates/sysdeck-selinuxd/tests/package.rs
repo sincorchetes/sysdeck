@@ -11,9 +11,16 @@ fn the_unit_and_the_actions_match_the_code() {
         "CapabilityBoundingSet=CAP_MAC_ADMIN".to_owned(),
         "AmbientCapabilities=CAP_MAC_ADMIN".to_owned(),
         "ReadWritePaths=/sys/fs/selinux".to_owned(),
+        // Its capability loads profiles under AppArmor: it does not start there.
+        "ConditionSecurity=selinux".to_owned(),
     ] {
         assert!(unit.lines().any(|l| l == line), "{line}");
     }
+    let (before_service, _) = unit.split_once("[Service]").unwrap();
+    assert!(
+        before_service.contains("ConditionSecurity=selinux"),
+        "a condition is read in [Unit] only"
+    );
     let sysusers = include_str!("../../../packaging/sysusers.conf");
     assert!(
         sysusers

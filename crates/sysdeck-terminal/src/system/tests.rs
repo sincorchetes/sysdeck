@@ -176,8 +176,7 @@ fn an_address_reaches_the_opener_as_its_only_argument() {
         "#!/bin/sh\nprintf '%s:%s' \"$#\" \"$1\" > '{}'\n",
         said.display()
     );
-    std::fs::write(&script, body).unwrap();
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    sysdeck_testutil::write_executable(&script, &body);
     let spawner = SystemSpawner::command("/bin/sh", []).opening_with(&script);
     spawner.open_link("https://example.org/a?b=1&c=2").unwrap();
     let mut heard = String::new();

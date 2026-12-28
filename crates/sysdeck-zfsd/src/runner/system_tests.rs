@@ -1,7 +1,4 @@
-use std::{
-    os::unix::fs::PermissionsExt,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use sysdeck_core::zfs::Passphrase;
 use sysdeck_testutil::TempDir;
@@ -13,8 +10,7 @@ const WAIT: Duration = Duration::from_secs(5);
 fn tool(dir: &TempDir, body: &str) -> String {
     let path = dir.path().join("zfs");
     let system = "PATH=/run/current-system/sw/bin:/usr/bin:/bin";
-    fs::write(&path, format!("#!/bin/sh\n{system}\n{body}\n")).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    sysdeck_testutil::write_executable(&path, &format!("#!/bin/sh\n{system}\n{body}\n"));
     path.to_str().unwrap().to_owned()
 }
 

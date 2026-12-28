@@ -154,6 +154,7 @@ pub fn start(version: u32) -> (UnixStream, Receiver<Told>) {
     let (client, server) = UnixStream::pair().unwrap();
     let mut display = Display::<Compositor>::new().unwrap();
     let mut handle = display.handle();
+    handle.set_default_max_buffer_size(crate::testing::ROOM);
     handle.create_global::<Compositor, Dmabuf, _>(version, ());
     handle.insert_client(server, Arc::new(NoData)).unwrap();
     let (told, heard) = mpsc::channel();

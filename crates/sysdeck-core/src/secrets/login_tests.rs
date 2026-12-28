@@ -22,29 +22,19 @@ impl Plugin {
 
     /// Writes down what it was started with and what it was given, in `seen` and `seen.in`.
     fn recording(says: &str, record: bool) -> Self {
-        use std::os::unix::fs::PermissionsExt;
         static COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let count = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir =
             std::env::temp_dir().join(format!("sysdeck-login-{}-{count}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let program = dir.join("auth-dialog");
-        std::fs::write(
-            &program,
-            format!(
-                "#!/bin/sh\n{}{says}\n",
-                if record {
-                    format!(
-                        "echo \"$@\" > {d}/seen\ncat > {d}/seen.in\n",
-                        d = dir.display()
-                    )
-                } else {
-                    "cat > /dev/null\n".to_owned()
-                }
-            ),
-        )
-        .unwrap();
-        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let reads = if record {
+            let d = dir.display();
+            format!("echo \"$@\" > {d}/seen\ncat > {d}/seen.in\n")
+        } else {
+            "cat > /dev/null\n".to_owned()
+        };
+        sysdeck_testutil::write_executable(&program, &format!("#!/bin/sh\n{reads}{says}\n"));
         std::fs::write(
             dir.join("openconnect.name"),
             format!(

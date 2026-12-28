@@ -22,3 +22,13 @@ pub mod image_copy_capture;
 pub mod output;
 pub mod session_lock;
 pub mod workspace;
+
+/// How much a compositor of the test keeps for a client that has not read it yet.
+///
+/// A compositor of Wayland drops a client when it has an event to send and neither its own
+/// buffer nor the socket has room for it (`wayland-backend`: the write fails and the client is
+/// killed). A test that has the compositor say a great deal at once would then pass or fail by
+/// how fast its client happened to read, which is how fast the machine was that day. With room
+/// for the whole of any script here, what a test sees is what the client does with what it is
+/// told, and never who was faster.
+pub const ROOM: usize = 16_777_216;

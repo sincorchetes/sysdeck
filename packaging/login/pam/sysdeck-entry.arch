@@ -1,10 +1,14 @@
 #%PAM-1.0
 # Logins of users through sysdeck-entryd (Arch Linux).
 auth       optional     pam_faildelay.so delay=2000000
+# Nobody logs in as root, and it is said before any password is looked at: a right password of
+# root and a wrong one get the same answer. `required` and not `requisite`, so that the
+# password is still asked for and root is told no as anybody with a wrong one is.
+auth       required     pam_succeed_if.so uid ne 0 quiet
 auth       include      system-login
 # Unlocks the keyring with the password just typed; skipped if the module is not installed.
 -auth      optional     pam_gnome_keyring.so
-# Nobody logs in as root; the worker and the session helper refuse it too.
+# Refused here as well; the worker and the session helper refuse it too.
 account    required     pam_succeed_if.so uid ne 0 quiet
 account    include      system-login
 password   include      system-login

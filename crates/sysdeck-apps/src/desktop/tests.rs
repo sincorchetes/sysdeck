@@ -45,8 +45,7 @@ fn executable_resolver_finds_valid_binary_and_rejects_world_writable() {
     fs::create_dir_all(&dir).unwrap();
 
     let good = dir.join("my-gui");
-    fs::write(&good, b"#!/bin/sh\n").unwrap();
-    fs::set_permissions(&good, fs::Permissions::from_mode(0o755)).unwrap();
+    sysdeck_testutil::write_executable(&good, "#!/bin/sh\n");
     assert_eq!(
         resolve_executable("my-gui", std::slice::from_ref(&dir)).unwrap(),
         good.to_str().unwrap()
