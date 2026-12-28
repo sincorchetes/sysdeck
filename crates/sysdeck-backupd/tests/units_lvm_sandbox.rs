@@ -37,7 +37,7 @@ fn the_class_writes_the_three_folders_of_lvm_and_nothing_else_of_roots() {
 fn what_protect_system_leaves_open_is_closed_by_name() {
     assert_eq!(
         listed(SNAPSHOT, "ReadOnlyPaths"),
-        ["/dev", "/sys", "/proc/sys", "-/proc/sysrq-trigger"]
+        ["/run", "/dev", "/sys", "/proc/sys", "-/proc/sysrq-trigger"]
     );
     for line in [
         "ProtectKernelModules=true",
