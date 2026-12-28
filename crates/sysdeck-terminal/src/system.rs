@@ -126,6 +126,11 @@ impl Spawner for SystemSpawner {
             command.cwd(directory);
         }
         let child = pair.slave.spawn_command(command).map_err(io_error)?;
+        // What runs here is the user's and not ours: it leaves a core file if the user's limit
+        // says so, whatever this program did to its own.
+        if let Some(pid) = child.process_id() {
+            sysdeck_core::hardening::give_back_core_limit(pid);
+        }
         // The child holds the slave end now; ours must close so the reader sees EOF.
         drop(pair.slave);
         let output = pair.master.try_clone_reader().map_err(io_error)?;
@@ -153,6 +158,7 @@ impl Spawner for SystemSpawner {
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()?;
+        sysdeck_core::hardening::give_back_core_limit(child.id());
         thread::spawn(move || child.wait());
         Ok(())
     }

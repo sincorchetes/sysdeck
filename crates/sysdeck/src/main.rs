@@ -25,6 +25,8 @@ use zbus::Connection;
 #[tokio::main]
 async fn main() -> io::Result<()> {
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    // Before anything is typed or shown: a crash leaves no core file (L12 of the security audit).
+    sysdeck_core::hardening::leave_no_core_file("sysdeck");
     sysdeck::i18n::init();
     let command = match sysdeck::cli::read(
         &args,
