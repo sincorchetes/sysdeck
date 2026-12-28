@@ -7227,6 +7227,7 @@ dependencies = [
  "sysdeck-confine",
  "sysdeck-core",
  "sysdeck-owners",
+ "sysdeck-serving",
  "sysdeck-testutil",
  "sysdeck-vault",
  "tokio",
@@ -7769,6 +7770,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-serving"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-session"
 version = "0.1.0"
 dependencies = [
@@ -7979,6 +7989,7 @@ name = "sysdeck-testutil"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "sysdeck-serving",
  "tokio",
  "zbus",
 ]
