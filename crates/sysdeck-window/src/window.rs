@@ -214,7 +214,7 @@ impl App {
                     background: grid::BACKGROUND,
                 }),
             ),
-            clipboard: Clipboard::new(),
+            clipboard: Clipboard::of(self.mode.has_clipboard()),
             surface,
             program,
             modifiers: ModifiersState::empty(),
