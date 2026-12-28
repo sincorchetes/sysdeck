@@ -156,7 +156,7 @@ allow sysdeck_greeter_t systemd_logind_t:fd use;
 # What a compositor does: it draws with the processor (pixman, llvmpipe) in memory it makes executable,
 # keeps its buffers in anonymous shared memory, and asks udev, through its socket, which devices there
 # are and what they are.
-allow sysdeck_greeter_t self:process { execmem setsched };
+allow sysdeck_greeter_t self:process { execmem setsched getrlimit setrlimit };
 allow sysdeck_greeter_t self:fifo_file rw_fifo_file_perms;
 allow sysdeck_greeter_t self:unix_dgram_socket create_socket_perms;
 allow sysdeck_greeter_t self:unix_stream_socket { create_stream_socket_perms connectto };

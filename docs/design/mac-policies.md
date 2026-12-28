@@ -77,7 +77,9 @@ Until now the supervisor and its worker ran in `xdm_t`, the domain of display ma
 
 **Found by the second login:** with the first session the terminal is left with the type of its user, and the second login needs the worker to take it from that type; and the end of a session needs `signal`. Without those two rules the second login **hung** the worker, with no message: it was seen only in enforcing, and the same run in permissive passed. That is the case for trying the whole life of a session and not one login.
 
-**Not verified:** the greeter of the **screen** (`sysdeck-greeter.service`, `cage`) was not run, and it has no domain yet (it stays as it was); users of other SELinux roles (`staff_u`, `user_u`; only `unconfined_u` was tried); a session that dies by itself; autologin and lock screens (the login manager has none).
+**The login screen, checked in AlmaLinux 10 (SELinux enforcing, the RPMs of the branch, nothing loaded by hand, the card of a virtual machine, `bochs`):** `cage`, the greeter of the terminal and `sysdeck-window --greeter` all run in `sysdeck_greeter_t`, stay up (25 s and after the supervisor starts it), and the supervisor does not have to restart them. What is still refused: `search` on the `dri` folder of `debugfs` (a `dontaudit` that the tests turn off), `net_admin` (not ours) and **`signal` from `cage` to `init_t`**, which was not understood and has no visible effect.
+
+**Not verified:** a real **login through the screen** (the keys were not typed in the virtual machine: what was tried is the screen up and the socket of the supervisor reached, and the login itself through the terminal greeter above), a card with real acceleration (`i915`, `amdgpu`, `nvidia`: they ask for more of `/dev` and `/sys`), the stop of the screen when a session starts, users of other SELinux roles (`staff_u`, `user_u`; only `unconfined_u` was tried); a session that dies by itself; autologin and lock screens (the login manager has none).
 
 ### AppArmor (Debian)
 
