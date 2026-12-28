@@ -227,7 +227,10 @@ impl State {
     }
 }
 
+mod confirm;
 mod request;
+
+pub use confirm::Confirm;
 
 #[cfg(test)]
 pub(crate) mod tests;

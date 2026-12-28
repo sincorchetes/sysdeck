@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used)]
 
 use super::*;
+use crate::record::confirm::tests::Stand;
 use crate::record::tests::{Home, a_recorder_is_there, a_screen_is_there, compositor};
-use crate::shot::Shot;
 use sysdeck_monitors::capture;
 use sysdeck_wm_tree::WindowId;
 
@@ -10,20 +10,22 @@ use sysdeck_wm_tree::WindowId;
 fn a_request_is_taken_and_forgotten_whatever_comes_of_it() {
     let (mut state, _display) = compositor();
     let home = Home::new();
+    let mut stand = Stand::default();
     record::ask(&home.folders(), &Request::Pause).unwrap();
-    state.follow_record_request_in(&home.folders());
+    stand.follow(&mut state, &home);
     assert_eq!(record::asked(&home.folders()), None);
     // Nothing asked is nothing done.
-    state.follow_record_request_in(&home.folders());
+    stand.follow(&mut state, &home);
 }
 
 #[test]
 fn a_request_to_stop_asks_the_recorder_that_is_going_on_to_stop() {
     let (mut state, display) = compositor();
     let home = Home::new();
+    let mut stand = Stand::default();
     a_recorder_is_there(&mut state, &display);
     record::ask(&home.folders(), &Request::Stop).unwrap();
-    state.follow_record_request_in(&home.folders());
+    stand.follow(&mut state, &home);
     assert!(capture::stop_asked(&home.folders()));
 }
 
@@ -31,8 +33,9 @@ fn a_request_to_stop_asks_the_recorder_that_is_going_on_to_stop() {
 fn a_request_to_stop_with_no_recording_asks_for_nothing() {
     let (mut state, _display) = compositor();
     let home = Home::new();
+    let mut stand = Stand::default();
     record::ask(&home.folders(), &Request::Stop).unwrap();
-    state.follow_record_request_in(&home.folders());
+    stand.follow(&mut state, &home);
     assert!(!capture::stop_asked(&home.folders()));
 }
 
@@ -40,30 +43,50 @@ fn a_request_to_stop_with_no_recording_asks_for_nothing() {
 fn a_request_to_pause_pauses_only_a_recording_that_is_going_on() {
     let (mut state, display) = compositor();
     let home = Home::new();
+    let mut stand = Stand::default();
     record::ask(&home.folders(), &Request::Pause).unwrap();
-    state.follow_record_request_in(&home.folders());
+    stand.follow(&mut state, &home);
     assert!(!capture::paused(&home.folders()));
     a_recorder_is_there(&mut state, &display);
     record::ask(&home.folders(), &Request::Pause).unwrap();
-    state.follow_record_request_in(&home.folders());
+    stand.follow(&mut state, &home);
     assert!(capture::paused(&home.folders()));
 }
 
 #[test]
-fn a_request_for_a_part_lets_the_user_drag_like_the_key_does() {
+fn a_request_for_a_part_is_a_question_and_the_user_does_not_drag_yet() {
     let (mut state, _display) = compositor();
     let home = Home::new();
+    let mut stand = Stand::default();
     a_screen_is_there(&mut state, "DP-9");
     record::ask(&home.folders(), &Request::Area { sound: true }).unwrap();
-    state.follow_record_request_in(&home.folders());
-    assert_eq!(state.shot, Some(Shot::PickArea));
-    assert!(state.pending_area.is_some());
+    stand.follow(&mut state, &home);
+    assert_eq!(stand.words, ["record-area"]);
+    assert_eq!(state.shot, None);
+    assert!(state.pending_area.is_none());
+}
+
+#[test]
+fn to_stop_and_to_pause_need_no_question() {
+    let (mut state, display) = compositor();
+    let home = Home::new();
+    let mut stand = Stand::default();
+    a_recorder_is_there(&mut state, &display);
+    for request in [Request::Pause, Request::Stop] {
+        record::ask(&home.folders(), &request).unwrap();
+        stand.follow(&mut state, &home);
+    }
+    assert!(capture::paused(&home.folders()));
+    assert!(capture::stop_asked(&home.folders()));
+    assert!(stand.words.is_empty());
+    assert_eq!(state.confirm.asking(), None);
 }
 
 #[test]
 fn asking_to_begin_while_a_recording_goes_on_is_not_another_one_and_not_a_stop() {
     let (mut state, display) = compositor();
     let home = Home::new();
+    let mut stand = Stand::default();
     a_recorder_is_there(&mut state, &display);
     let named = |text: &str| Some(text.to_owned());
     for request in [
@@ -86,10 +109,10 @@ fn asking_to_begin_while_a_recording_goes_on_is_not_another_one_and_not_a_stop()
         },
     ] {
         record::ask(&home.folders(), &request).unwrap();
-        state.follow_record_request_in(&home.folders());
+        stand.follow(&mut state, &home);
     }
-    assert_eq!(state.shot, None);
-    assert!(state.pending_area.is_none());
+    assert!(stand.words.is_empty(), "nothing to ask about");
+    assert_eq!(state.confirm.asking(), None);
     assert!(
         !capture::stop_asked(&home.folders()),
         "the keys would have stopped it"
@@ -100,6 +123,7 @@ fn asking_to_begin_while_a_recording_goes_on_is_not_another_one_and_not_a_stop()
 fn a_window_is_not_recorded_when_there_is_none_to_record() {
     let (mut state, _display) = compositor();
     let home = Home::new();
+    let mut stand = Stand::default();
     record::ask(
         &home.folders(),
         &Request::Window {
@@ -108,31 +132,37 @@ fn a_window_is_not_recorded_when_there_is_none_to_record() {
         },
     )
     .unwrap();
-    state.follow_record_request_in(&home.folders());
-    assert!(state.recording.is_none());
+    stand.follow(&mut state, &home);
+    assert!(stand.words.is_empty());
+    assert_eq!(state.confirm.asking(), None);
 }
 
 #[test]
 fn nothing_is_started_behind_the_lock_and_the_request_is_forgotten() {
     let (mut state, display) = compositor();
     let home = Home::new();
+    let mut stand = Stand::default();
     a_screen_is_there(&mut state, "DP-9");
     a_recorder_is_there(&mut state, &display);
     state.lock_now();
     record::ask(&home.folders(), &Request::Stop).unwrap();
-    state.follow_record_request_in(&home.folders());
+    stand.follow(&mut state, &home);
     assert_eq!(record::asked(&home.folders()), None);
     assert!(!capture::stop_asked(&home.folders()));
-    state.pending_area = None;
+    // Nor is the user asked: the box would be behind the lock.
+    state.recording = None;
     record::ask(&home.folders(), &Request::Area { sound: false }).unwrap();
-    state.follow_record_request_in(&home.folders());
-    assert_eq!(state.shot, None);
+    stand.follow(&mut state, &home);
+    assert_eq!(record::asked(&home.folders()), None);
+    assert!(stand.words.is_empty());
+    assert_eq!(state.confirm.asking(), None);
 }
 
 #[test]
 fn a_screen_that_is_not_there_is_not_recorded_and_the_request_is_forgotten() {
     let (mut state, _display) = compositor();
     let home = Home::new();
+    let mut stand = Stand::default();
     a_screen_is_there(&mut state, "DP-9");
     for name in ["HDMI-A-7", "DP-99", "dp-9"] {
         let request = Request::Screen {
@@ -140,16 +170,26 @@ fn a_screen_that_is_not_there_is_not_recorded_and_the_request_is_forgotten() {
             output: Some(name.to_owned()),
         };
         record::ask(&home.folders(), &request).unwrap();
-        state.follow_record_request_in(&home.folders());
+        stand.follow(&mut state, &home);
         assert_eq!(record::asked(&home.folders()), None, "{name}");
-        assert!(state.recording.is_none(), "{name}");
+        assert!(stand.words.is_empty(), "{name}");
+        assert_eq!(state.confirm.asking(), None, "{name}");
     }
+    // The one that is there is asked about.
+    let there = Request::Screen {
+        sound: false,
+        output: Some("DP-9".to_owned()),
+    };
+    record::ask(&home.folders(), &there).unwrap();
+    stand.follow(&mut state, &home);
+    assert_eq!(stand.words, ["record-screen"]);
 }
 
 #[test]
 fn a_window_that_is_not_there_is_not_recorded_and_one_that_is_gets_past_the_check() {
     let (mut state, _display) = compositor();
     let home = Home::new();
+    let mut stand = Stand::default();
     let handle = state
         .toplevels
         .open(WindowId(5), "title".into(), "app".into());
@@ -161,9 +201,16 @@ fn a_window_that_is_not_there_is_not_recorded_and_one_that_is_gets_past_the_chec
         id: Some("not-a-window".to_owned()),
     };
     record::ask(&home.folders(), &request).unwrap();
-    state.follow_record_request_in(&home.folders());
-    assert!(state.recording.is_none());
+    stand.follow(&mut state, &home);
+    assert!(stand.words.is_empty());
     assert_eq!(record::asked(&home.folders()), None);
+    let there = Request::Window {
+        sound: false,
+        id: Some(handle.identifier()),
+    };
+    record::ask(&home.folders(), &there).unwrap();
+    stand.follow(&mut state, &home);
+    assert_eq!(stand.words, ["record-window"]);
 }
 
 #[test]
@@ -191,11 +238,12 @@ fn the_windows_are_told_in_the_order_they_were_opened_and_as_they_go() {
 fn what_is_not_a_request_is_forgotten_too_and_starts_nothing() {
     let (mut state, _display) = compositor();
     let home = Home::new();
+    let mut stand = Stand::default();
     std::fs::create_dir_all(&home.folders().session).unwrap();
     for text in ["screen; reboot", "window @", "", "STOP", "screen @a b"] {
         std::fs::write(home.folders().record_request(), text).unwrap();
-        state.follow_record_request_in(&home.folders());
+        stand.follow(&mut state, &home);
         assert!(!home.folders().record_request().exists(), "{text:?}");
-        assert!(state.recording.is_none(), "{text:?}");
+        assert!(stand.words.is_empty(), "{text:?}");
     }
 }

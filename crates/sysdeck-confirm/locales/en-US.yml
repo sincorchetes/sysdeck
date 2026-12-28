@@ -1,0 +1,9 @@
+_version: 1
+confirm.title: "Screen recording"
+confirm.screen: "A program asks to record your screen."
+confirm.window: "A program asks to record a window."
+confirm.area: "A program asks to record a part of your screen, which you will choose."
+confirm.hint: "Say no if you did not ask for it in the menu of the bar."
+confirm.no: "Do not record"
+confirm.yes: "Record"
+confirm.help: "↑↓: choose · Enter: accept · Esc: do not record"
