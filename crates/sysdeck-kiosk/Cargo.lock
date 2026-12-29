@@ -158,11 +158,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-cli"
+version = "0.1.0"
+
+[[package]]
 name = "sysdeck-kiosk"
 version = "0.1.0"
 dependencies = [
  "drm",
  "rustix 1.1.7",
+ "sysdeck-cli",
 ]
 
 [[package]]

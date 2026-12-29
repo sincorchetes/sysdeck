@@ -1,0 +1,75 @@
+use super::*;
+
+fn read_args(args: &[&str]) -> (Result<Bench, u8>, String, String) {
+    let args: Vec<OsString> = args.iter().map(OsString::from).collect();
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let result = read(&args, &mut out, &mut err);
+    (
+        result,
+        String::from_utf8_lossy(&out).into_owned(),
+        String::from_utf8_lossy(&err).into_owned(),
+    )
+}
+
+#[test]
+fn no_arguments_are_the_defaults() {
+    let (result, _, _) = read_args(&[]);
+    assert_eq!(
+        result,
+        Ok(Bench {
+            card: PathBuf::from("/dev/dri/card0"),
+            scenario: Scenario::Cursor,
+            limit: Duration::from_secs(10),
+        })
+    );
+}
+
+#[test]
+fn the_options_are_read() {
+    let (result, _, _) = read_args(&[
+        "--card",
+        "/dev/dri/card1",
+        "--scenario",
+        "full",
+        "--seconds",
+        "3",
+    ]);
+    assert_eq!(
+        result,
+        Ok(Bench {
+            card: PathBuf::from("/dev/dri/card1"),
+            scenario: Scenario::Full,
+            limit: Duration::from_secs(3),
+        })
+    );
+}
+
+#[test]
+fn a_wrong_scenario_or_seconds_is_refused_with_a_reason() {
+    for args in [
+        &["--scenario", "x"][..],
+        &["--seconds", "x"],
+        &["--seconds", "0"],
+        &["--seconds", "601"],
+    ] {
+        let (result, _, err) = read_args(args);
+        assert_eq!(result, Err(USAGE));
+        assert!(err.starts_with("sysdeck-kiosk: the "), "{err}");
+    }
+    assert!(read_args(&["--seconds", "600"]).0.is_ok());
+}
+
+#[test]
+fn help_and_version_end_with_ok_and_say_something() {
+    let (result, out, _) = read_args(&["-h"]);
+    assert_eq!(result, Err(0));
+    assert!(out.contains("--scenario"));
+    let (result, out, _) = read_args(&["--version"]);
+    assert_eq!(result, Err(0));
+    assert!(out.starts_with("sysdeck-kiosk"));
+}
+
+#[test]
+fn something_that_is_not_an_option_is_refused() {
+    assert_eq!(read_args(&["/dev/dri/card0"]).0, Err(USAGE));
+}

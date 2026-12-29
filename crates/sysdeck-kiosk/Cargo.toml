@@ -12,6 +12,8 @@ publish = false
 [dependencies]
 # Dumb buffers, the modes and the page flip, with a safe mapping of the buffer: MIT.
 drm = "0.14"
+# The command line of every program: the table of options, -h and --version.
+sysdeck-cli = { path = "../sysdeck-cli" }
 # Waits for the page flip with a limit, so a card that never answers is an error: MIT or Apache-2.0,
 # already in the build through drm.
 rustix = { version = "1.1", default-features = false, features = ["std", "event"] }

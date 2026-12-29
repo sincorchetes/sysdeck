@@ -1,29 +1,29 @@
 //! The kiosk compositor of the login screen: so far, the prototype of its scanout.
 //!
-//! `sysdeck-kiosk [CARD] [blink|cursor|full] [SECONDS]` shows a picture on the first connected
-//! output through dumb buffers only and prints what it cost (docs/design/kiosk.md). It needs the
-//! card to itself: run it from a console, with no other program holding the display.
+//! `sysdeck-kiosk [--card PATH] [--scenario blink|cursor|full] [--seconds N]` shows a picture on
+//! the first connected output through dumb buffers only and prints what it cost
+//! (docs/design/kiosk.md). It needs the card to itself: run it from a console, with no other
+//! program holding the display.
 
 mod bench;
 mod card;
+mod cli;
 mod cpu;
 mod damage;
 mod frame;
 mod output;
 mod scanout;
 
-use std::path::PathBuf;
 use std::process::ExitCode;
 
-use bench::{Report, Scenario};
-
-const DEFAULT_CARD: &str = "/dev/dri/card0";
-const DEFAULT_SECONDS: u64 = 10;
-/// More than this is a typing mistake, not a measurement.
-const MAX_SECONDS: u64 = 600;
+use bench::Report;
 
 fn main() -> ExitCode {
-    match run() {
+    let request = match cli::from_env() {
+        Ok(request) => request,
+        Err(code) => return ExitCode::from(code),
+    };
+    match run(&request) {
         Ok(report) => {
             print_report(&report);
             ExitCode::SUCCESS
@@ -35,29 +35,18 @@ fn main() -> ExitCode {
     }
 }
 
-fn run() -> Result<Report, String> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let path = args
-        .first()
-        .map_or_else(|| PathBuf::from(DEFAULT_CARD), PathBuf::from);
-    let scenario = match args.get(1) {
-        Some(name) => Scenario::parse(name).ok_or("the scenario is blink, cursor or full")?,
-        None => Scenario::Cursor,
-    };
-    let seconds = match args.get(2) {
-        Some(text) => text
-            .parse::<u64>()
-            .map_err(|_| "the seconds are a number")?,
-        None => DEFAULT_SECONDS,
-    };
-    if seconds == 0 || seconds > MAX_SECONDS {
-        return Err(format!("the seconds are 1 to {MAX_SECONDS}"));
-    }
-    let card = card::Card::open(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+fn run(request: &cli::Bench) -> Result<Report, String> {
+    let path = &request.card;
+    let card = card::Card::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let output = output::find(&card).map_err(|e| e.to_string())?;
     let mut scanout = scanout::DumbScanout::new(card, output).map_err(|e| e.to_string())?;
-    let limit = std::time::Duration::from_secs(seconds);
-    bench::run(&mut scanout, scenario, limit, bench::BLINK_PERIOD).map_err(|e| e.to_string())
+    bench::run(
+        &mut scanout,
+        request.scenario,
+        request.limit,
+        bench::BLINK_PERIOD,
+    )
+    .map_err(|e| e.to_string())
 }
 
 fn print_report(report: &Report) {
