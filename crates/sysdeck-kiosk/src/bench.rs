@@ -5,7 +5,7 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use crate::cpu;
-use crate::damage::{BYTES_PER_PIXEL, Rect};
+use sysdeck_kiosk_wayland::damage::{BYTES_PER_PIXEL, Rect};
 
 /// What the benchmark needs of a screen; the real one is `DumbScanout`.
 pub trait Screen {

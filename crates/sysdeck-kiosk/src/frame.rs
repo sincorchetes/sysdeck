@@ -1,6 +1,6 @@
 //! What to copy into a buffer that is two frames old.
 
-use crate::damage::Rect;
+use sysdeck_kiosk_wayland::damage::Rect;
 
 /// More rectangles than this are worth less than one copy of the whole picture.
 pub const MAX_RECTS: usize = 16;

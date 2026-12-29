@@ -1,32 +1,36 @@
 # The kiosk compositor of the login screen
 
-Design, **not built**. Decided 2026-12-28 by the user: the login screen stops using `cage` and runs on a compositor of ours. The reasons and the list of what to study are in `docs/design/login.md` ("A kiosk compositor of our own"); this file is the design that follows from them, and the plan for the audit that `unsafe` code in the way requires.
+Design, **partly built**: the scanout and the Wayland server exist; the card, the session and the input are still to do (see "Order of work"). Decided 2026-12-28 by the user: the login screen stops using `cage` and runs on a compositor of ours. The reasons and the list of what to study are in `docs/design/login.md` ("A kiosk compositor of our own"); this file is the design that follows from them, and the plan for the audit that `unsafe` code in the way requires.
 
 ## What it is
 
-One binary, `sysdeck-kiosk`, started by `sysdeck-entryd` in place of `greeter-compositor` + `cage`. It owns the output, takes the input, runs **one** client (`sysdeck-window --greeter`) and ends when that client ends, so that the login manager brings the screen back.
+One binary, `sysdeck-kiosk`, started by `sysdeck-entryd` in place of `greeter-compositor` + `cage`. It owns the output, takes the input, runs **one** client (`sysdeck-softwindow --greeter`, which draws with the CPU) and ends when that client ends, so that the login manager brings the screen back.
 
 It is **not** `sysdeck-wm` cut down by switches. `sysdeck-wm` carries what a login screen must not offer (a tree of windows, layer shell, screen capture, clipboard, lock, color management, a control socket). A kiosk made by turning those off is a kiosk whose safety is a list of things somebody has to remember to keep off. The kiosk is built the other way: it starts from nothing and a global is added only when the client cannot start without it.
 
 ## Where the code lives
 
-- **`sysdeck-kiosk`** (new crate, `unsafe_code = "forbid"`, same clippy lints as `sysdeck-wm`: no `unwrap`, `expect`, `panic`, indexing or unchecked arithmetic). It is a workspace of its own like `sysdeck-wm`, on `sysdeck-compositor` (the fork of smithay).
-- **Shared with `sysdeck-wm`** only where the code is small, has no policy and is already tested: the GPU report and the choice of card, the monitors file reader (`sysdeck-monitors`), the descriptor limit. Anything shared moves to its own crate first, in its own PR, so the kiosk does not depend on the whole window manager.
-- **Features of the fork** the kiosk asks for, and nothing else: `backend_drm`, `backend_gbm`, `backend_egl`, `backend_libinput`, `backend_udev`, `backend_session_libseat`, `renderer_gl`, `wayland_frontend`. **Not** `backend_winit`, `desktop`, `renderer_multi`, `xwayland`, nor any protocol crate beyond what the globals below need.
+**Decided 2026-12-29, replacing what this section said before:** the kiosk does **not** stand on `sysdeck-compositor` (the fork of Smithay) and has **no GL, no EGL, no GBM and no dmabuf**. It stands on `wayland-server` alone (the pure Rust backend that `kiosk-audit.md` read), the `drm` crate for the scanout with dumb buffers (built, measured), `libseat` through logind for the card and the input, and `libinput` for the keys. The reasons: the greeter is a text screen drawn by `sysdeck-softwindow` with the CPU, so there is nothing for a GPU path to do; and the fork's 337 `unsafe` matches, most of them GL, are exactly what the kiosk was meant to leave out of the audit.
+
+- **`sysdeck-kiosk-wayland`** (a crate of the main workspace, `unsafe_code = "forbid"`, the clippy lints of `sysdeck-wm`: no `unwrap`, `expect`, `panic`, indexing or unchecked arithmetic, also in what it does with the bytes of the client). The Wayland server: the closed list of globals, one window, the pictures of the client read with `pread` (never mapped), the keyboard, and the rectangles of damage. **It is a crate of the main workspace on purpose:** its tests run the real window of the greeter against it (`sysdeck-softwindow` is a dev dependency), and a dev dependency of a dependency is not in the lock file of the kiosk, so that lock file stays the list of what is audited.
+- **`sysdeck-kiosk`** (a workspace of its own like `sysdeck-wm`, `unsafe_code = "forbid"`, the same lints): the card, the session, the input and the loop that joins them to the server. So far the scanout and its benchmark, which `DumbScanout::present` shares with the server through the `Presenter` trait.
+- **Shared with `sysdeck-wm`** only where the code is small, has no policy and is already tested: the monitors file reader (`sysdeck-monitors`), the descriptor limit. Anything shared moves to its own crate first, in its own PR, so the kiosk does not depend on the whole window manager.
 
 ## The globals: a closed list
 
 Offered to the one client, written down and checked by a test that connects and lists the registry (so a global added by a change of the fork shows up as a failing test, not as a surprise):
 
-| Global | Why the client needs it |
+**What is built (2026-12-29)**, exactly five, each at the version in `GLOBALS` of `sysdeck-kiosk-wayland`, and a test that connects and lists the registry fails if there is a sixth:
+
+| Global | Why the client needs it, and what the kiosk does with it |
 | --- | --- |
-| `wl_compositor`, `wl_subcompositor` | surfaces |
-| `xdg_wm_base` | the window of the client, and its dialogs (stacked over it, centered, focus kept) |
-| `wl_shm` | buffers when there is no GPU path |
-| `wl_seat` | keyboard, pointer, touch |
-| `wl_output`, `xdg_output` | the size and scale of the screen |
-| `zwp_linux_dmabuf_v1` | buffers of the GPU |
-| `wp_viewporter`, `wp_fractional_scale_v1`, `wp_presentation` | scale and timing, only if the client uses them |
+| `wl_compositor` (6) | surfaces. Only the surface of the window is shown; any other is accepted and its buffer is let go at once |
+| `xdg_wm_base` (6) | the window. One: a second `xdg_toplevel`, a popup or a positioner is a protocol error that ends the client. A buffer attached before the first `configure` is answered is one too |
+| `wl_shm` (1) | the pictures: `Argb8888` and `Xrgb8888`, read with `pread`. A picture that does not fit in its pool, or a file that is shorter than the pool said, is a protocol error and not a `SIGBUS` |
+| `wl_seat` (7) | a keyboard and nothing else: a pointer or touch is a protocol error. The keymap is the machine's; the keys come from the machine |
+| `wl_output` (4) | the one screen: its mode and scale 1 |
+
+What the greeter that draws with the GPU (`sysdeck-window`) would also have asked for, and the kiosk does not offer because `sysdeck-softwindow` does not need it: `wl_subcompositor`, `xdg_output`, `zwp_linux_dmabuf_v1`, `wp_viewporter`, `wp_fractional_scale_v1`, `wp_presentation`. That greeter does not run in this kiosk; if one day it has to, each is added on its own, with its test.
 
 Never offered: Xwayland or any X, `wlr-layer-shell`, any capture or screencopy, `wlr-foreign-toplevel`, data-control, primary selection, virtual keyboard, input method, output management, session lock, security-context, any socket or protocol that lets a second program drive the screen. There is **no control socket** and no D-Bus name: the kiosk has no API.
 
@@ -43,7 +47,9 @@ The socket of the client is created by the kiosk and handed to the one client by
 
 ## Unsafe code: where it is and what is done about it
 
-Our own code in the kiosk has **none** (`forbid`), as in `sysdeck-wm`. The `unsafe` that exists is in what the kiosk stands on. What was measured (2026-12-29, `sysdeck-compositor` rev `e86ad80`):
+Our own code in the kiosk has **none** (`forbid`), as in `sysdeck-wm`. The `unsafe` that exists is in what the kiosk stands on.
+
+**Since the decision of 2026-12-29 (no fork, no GL) the graph is this**, read from the lock file of the kiosk (`cargo tree -e normal`; the dev dependencies of a dependency are not in it): `drm`, `drm-ffi`, `drm-sys` and `rustix` (the scanout), `wayland-server`, `wayland-backend`, `wayland-protocols` and `wayland-scanner` (the server, which `kiosk-audit.md` read), `wayland-sys` **with none of its features** (no `server`, no `client`, no `dlopen`: the C library is not there), and `xkbcommon` (the keymap); `libseat` and `input` (for libinput) are still to come. Scope 2 below, **the modules of the fork, no longer exists**: what it was for is not in the build. What is left to read is `smallvec` and `rustix` (already listed as not covered), the rest of `wayland-backend` and `wayland-server`, `drm`, `drm-ffi`, `xkbcommon`, and the bindings of libseat and libinput when they are added. What follows in this section is the analysis of the fork, kept as it was measured (2026-12-29, `sysdeck-compositor` rev `e86ad80`), which is why the kiosk no longer stands on it:
 
 - The fork has **337 `unsafe` matches in 85 files**. The largest share is GL calls (`backend/renderer/gles`, one `unsafe` per call into the GL function table); the rest is EGL and GBM (`backend/egl`, `backend/drm`), libseat and udev registration, shm pools (`wayland/shm/pool`, with `SIGBUS` handling), and the `from_raw_fd`/`poll.register` calls of the event loop.
 - **Wayland on the server side is the pure-Rust backend**: `cargo tree -e features` shows `wayland-sys` only with `client` and `dlopen` (through `wayland-egl`, pulled by `backend_winit`), **no `server` feature**. So `libwayland-server` (C) is **not** in the build, and it does not need to be: the kiosk does not take `backend_winit`, which also removes `wayland-egl` and the client side of `wayland-sys` from its build. To be confirmed on the kiosk's own lock file.
@@ -69,15 +75,16 @@ The user's rule (2026-12-29): if there is a risk from `unsafe`, **all** the code
 
 1. This design, and the audit's graph and scope (no code).
 2. The audit of the wayland server side (2.1), which does not depend on the kiosk existing and which `sysdeck-wm` already benefits from.
-3. `sysdeck-kiosk` with one output, one client, the closed list of globals, and tests with a Wayland test client (the one `sysdeck-wm` already uses in its tests): the registry lists exactly the table above, a second toplevel is refused, the client's exit ends the kiosk.
-4. Several outputs, hot-plug, suspend and resume.
-5. The audit of the rest (2.2, 2.3).
-6. Try on NixOS, Debian 13 and AlmaLinux 10 (virtual machine with virtio-gpu, then real hardware), re-do the SELinux domain and AppArmor profile for the kiosk, and only then let go of `cage`.
+3. **Done 2026-12-29:** the Wayland server, `sysdeck-kiosk-wayland`: the closed list of five globals, one window, the pictures read with `pread`, the keyboard, damage; with tests that list the registry, refuse what is refused, check the pixels that land, and run the real window of the greeter (`sysdeck-softwindow`) against it.
+4. **Next, each its own pull request:** the card and the session (`libseat` through logind, the VT switch), the keys of the machine (`libinput`), the loop that joins them to the server and to the scanout, and the client started by the kiosk with `WAYLAND_SOCKET`. Then the unit and an option of the NixOS module, tried in the virtual machine.
+5. Several outputs, hot-plug, suspend and resume.
+6. The audit of what is left (see "Unsafe code"), with a second reviewer.
+7. Try on Debian 13 and AlmaLinux 10 and on real hardware, re-do the SELinux domain and AppArmor profile for the kiosk, and only then let go of `cage`.
 
 ## Open
 
 - Mirror versus one output (above).
-- Whether the kiosk uses the GL renderer at all: the greeter is a text screen, and a pixman or software path would remove the whole of `backend/renderer/gles` and EGL from the build and from the audit. It costs the smooth drawing of `sysdeck-window` on a high-resolution panel. To be measured before the renderer is chosen, because it is the biggest single cut of `unsafe` available.
+- ~~Whether the kiosk uses the GL renderer at all~~ **Decided 2026-12-29: no GL** (the greeter draws with the CPU, and the numbers of the two cards are in "Measured on a real card"). If a machine ever needs GL for the greeter, it is a second path with its own audit, not a flag.
 - Touch and the on-screen keyboard.
 
 ## Prototype of the scanout (2026-12-29)

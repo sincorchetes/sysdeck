@@ -9,10 +9,10 @@ use drm::control::dumbbuffer::{DumbBuffer, DumbMapping};
 use drm::control::{Device as ControlDevice, Event, PageFlipFlags, framebuffer};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 
-use crate::damage::{Rect, copy_rect};
 use crate::frame::History;
 use crate::output::Output;
 use crate::step::during;
+use sysdeck_kiosk_wayland::damage::{Rect, copy_rect};
 
 /// How long the card has to answer a page flip.
 const FLIP_TIMEOUT: Duration = Duration::from_secs(1);

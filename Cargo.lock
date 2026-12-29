@@ -7274,6 +7274,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-kiosk-wayland"
+version = "0.1.0"
+dependencies = [
+ "rustix 1.1.6",
+ "sysdeck-softwindow",
+ "sysdeck-terminal",
+ "wayland-client",
+ "wayland-protocols",
+ "wayland-server",
+ "xkbcommon",
+]
+
+[[package]]
 name = "sysdeck-libvirt"
 version = "0.1.0"
 dependencies = [
