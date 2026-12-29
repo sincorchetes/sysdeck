@@ -63,6 +63,8 @@ The user's rule (2026-12-29): if there is a risk from `unsafe`, **all** the code
 4. **Who.** The author of the audit is not the author of the kiosk code; the review of `sysdeck-pam` is the model.
 5. **Gate.** The kiosk does not replace `cage` on any distribution until the audit of 1 and 2 is closed, with no open finding that the client can trigger.
 
+**Status (2026-12-29).** The pure-Rust server side (2.1) is read and probed in `docs/design/kiosk-audit.md`: no `unsafe` runs on anything a client controls, and two findings the client can trigger are open (a string of length 0 panics the server, F1, with a tried fix; descriptors held with no limit, F2). Not read yet: `smallvec`, `rustix`, the rest of the backend, and 2.2 and 2.3. It has no second reviewer.
+
 ## Order of work
 
 1. This design, and the audit's graph and scope (no code).
