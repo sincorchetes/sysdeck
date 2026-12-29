@@ -29,9 +29,9 @@ use crate::capture::{Subject, pointer_in_window, subject_of};
 use crate::color_management::Target;
 use crate::state::State;
 
-/// Takes the shot that was asked for, if one was.
+/// Takes the shot that was asked for, if one was and the policy lets the screen be seen.
 pub fn if_asked(renderer: &mut GlesRenderer, painter: &mut Painter, state: &mut State) {
-    let Some(shot) = state.shot.take() else {
+    let Some(shot) = state.allowed_shot(crate::policy::current()) else {
         return;
     };
     match compose(renderer, painter, state) {

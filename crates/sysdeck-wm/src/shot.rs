@@ -13,6 +13,7 @@ use sysdeck_wm_tree::{Rect, Scene};
 
 use crate::client::ClientState;
 use crate::monitors::percent_of;
+use crate::policy::Policy;
 use crate::state::State;
 
 const PROGRAM: &str = "sysdeck-shot";
@@ -35,6 +36,21 @@ impl State {
         if let Err(error) = self.hand_over(shot, width, height, pixels) {
             eprintln!("sysdeck-wm: no screenshot: {error}");
         }
+    }
+
+    /// The shot that was asked for, taken out, if `policy` lets the screen be seen. One that it
+    /// forbids is dropped before anything is composed, and told; so is the part that a
+    /// recording waited for, which could not see the screen either.
+    pub fn allowed_shot(&mut self, policy: Policy) -> Option<Shot> {
+        let shot = self.shot.take()?;
+        if policy.screen_capture {
+            return Some(shot);
+        }
+        eprintln!("sysdeck-wm: no screenshot: the policy says that nothing sees the screen");
+        if shot == Shot::PickArea {
+            self.pending_area = None;
+        }
+        None
     }
 
     // The arguments built here (`FILE`, `--select`, `--pick`, `--crop X Y W H`) are read by
@@ -183,6 +199,43 @@ mod tests {
         assert_eq!(in_pixels(area, screen, 100), [10, 20, 100, 50]);
         assert_eq!(in_pixels(area, screen, 150), [15, 30, 150, 75]);
         assert_eq!(in_pixels(rect(990, 0, 10, 10), screen, 200), [0, 0, 20, 20]);
+    }
+
+    #[test]
+    fn a_shot_is_taken_out_and_given_when_the_policy_lets_the_screen_be_seen() {
+        let (mut state, _display) = crate::record::tests::compositor();
+        for shot in [Shot::Area, Shot::Screen, Shot::Window, Shot::PickArea] {
+            state.shot = Some(shot);
+            state.pending_area = Some(vec![OsString::from("--sound")]);
+            assert_eq!(state.allowed_shot(Policy::default()), Some(shot));
+            assert_eq!(state.shot, None);
+            assert!(state.pending_area.is_some());
+        }
+        assert_eq!(state.allowed_shot(Policy::default()), None);
+    }
+
+    #[test]
+    fn with_screen_capture_off_no_shot_is_given_and_no_part_waits_to_be_recorded() {
+        let (mut state, _display) = crate::record::tests::compositor();
+        let off = Policy {
+            screen_capture: false,
+            ..Policy::default()
+        };
+        for shot in [Shot::Area, Shot::Screen, Shot::Window] {
+            state.shot = Some(shot);
+            state.pending_area = Some(vec![OsString::from("--sound")]);
+            assert_eq!(state.allowed_shot(off), None);
+            assert_eq!(state.shot, None);
+            // A screenshot forgets nothing of a recording.
+            assert!(state.pending_area.is_some());
+        }
+        state.shot = Some(Shot::PickArea);
+        assert_eq!(state.allowed_shot(off), None);
+        assert_eq!(state.shot, None);
+        assert!(state.pending_area.is_none());
+        // The strictest policy, the one of a file that cannot be trusted, says the same.
+        state.shot = Some(Shot::Screen);
+        assert_eq!(state.allowed_shot(Policy::STRICT), None);
     }
 
     #[test]
