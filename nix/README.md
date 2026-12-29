@@ -257,9 +257,12 @@ Test: `nix-build nix/tests/settings-eval.nix` (an evaluation, no virtual machine
   session open) run `sysdeck-kiosk-measure [/dev/dri/cardN [seconds]]`: the three scenarios, each
   with and without `--keep-mapping`, saved in `kiosk-cardN.txt` in the folder where it is run.
   `nix-build nix/tests/kiosk-eval.nix` checks it.
-- `programs.sysdeck.login.compositor` (`cage`): the compositor of the greeter. `sysdeck-kiosk` is
-  accepted by the type and refused with a message by an assertion, until the kiosk can show the
-  greeter.
+- `programs.sysdeck.login.compositor` (`cage`): the compositor of the greeter. `sysdeck-kiosk` shows what
+  `sysdeck-softwindow` draws with the CPU, so it needs `window = "sysdeck-softwindow"` (an assertion says
+  so). Its unit also has `LimitNOFILE=1024`, `MemoryMax=1G` and `TasksMax=64`
+  (`docs/design/kiosk-audit.md`, F2 and F3). `nix/tests/login-kiosk.nix` runs the whole cycle of
+  `nix/tests/login.nix` with it, in a virtual machine (it needs `/dev/kvm`), and checks the limits, what the
+  window was and was not given, and a change of console and back. Not tried on a real machine.
 - `programs.sysdeck.login.window` (`sysdeck-window`): the program that draws the greeter inside the
   compositor. `sysdeck-softwindow` draws with the CPU and `wl_shm`, with no GPU stack
   (`docs/design/kiosk.md`, "The greeter with no GPU"). `nix/tests/login-software.nix` runs the whole
