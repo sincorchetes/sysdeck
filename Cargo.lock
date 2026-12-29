@@ -7114,6 +7114,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-grid"
+version = "0.1.0"
+dependencies = [
+ "vt100",
+]
+
+[[package]]
 name = "sysdeck-groupd"
 version = "0.1.0"
 dependencies = [
@@ -8218,6 +8225,7 @@ dependencies = [
  "pollster",
  "sysdeck-cli",
  "sysdeck-core",
+ "sysdeck-grid",
  "sysdeck-terminal",
  "vt100",
  "wgpu",
