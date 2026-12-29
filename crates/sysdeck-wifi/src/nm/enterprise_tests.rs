@@ -9,6 +9,7 @@ fn peap() -> Eap {
     let mut eap = Eap::new(Method::Peap);
     eap.identity = "ana".into();
     eap.password = Password::new("hunter2");
+    eap.domain_suffix = "corp.example.org".into();
     eap
 }
 

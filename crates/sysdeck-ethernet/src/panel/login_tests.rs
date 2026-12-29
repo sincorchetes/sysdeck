@@ -61,6 +61,9 @@ fn a_filled_form_sends_the_login_for_the_profile_and_reconnects_an_interface_in_
     typed(&mut panel, "ana");
     press(&mut panel, &[KeyCode::Tab, KeyCode::Tab]);
     typed(&mut panel, "hunter2");
+    // Past the file of an authority, left empty, to the domain.
+    press(&mut panel, &[KeyCode::Tab, KeyCode::Tab]);
+    typed(&mut panel, "corp.example.org");
     press(&mut panel, &[KeyCode::Enter]);
     assert!(panel.login.is_none());
     let commands = sent(&mut panel);

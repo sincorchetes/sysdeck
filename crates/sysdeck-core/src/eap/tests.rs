@@ -6,6 +6,7 @@ fn peap() -> Eap {
     let mut eap = Eap::new(Method::Peap);
     eap.identity = "ana".into();
     eap.password = Password::new("hunter2");
+    eap.domain_suffix = "corp.example.org".into();
     eap
 }
 
@@ -14,6 +15,7 @@ fn tls() -> Eap {
     eap.identity = "ana".into();
     eap.client_certificate = "/etc/ssl/ana.pem".into();
     eap.private_key = "/etc/ssl/ana.key".into();
+    eap.domain_suffix = "corp.example.org".into();
     eap
 }
 
@@ -46,6 +48,7 @@ fn an_inner_method_the_outer_one_does_not_carry_is_refused() {
     let mut eap = Eap::new(Method::Ttls);
     eap.identity = "ana".into();
     eap.password = Password::new("x");
+    eap.domain_suffix = "corp.example.org".into();
     eap.inner = Some(Inner::Pap);
     assert_eq!(validate(&eap), Ok(()));
     let mut eap = tls();
@@ -68,9 +71,28 @@ fn a_certificate_login_needs_both_files_and_no_password() {
 fn pwd_logs_in_with_a_password_and_no_inner_method() {
     let mut eap = Eap::new(Method::Pwd);
     eap.identity = "ana".into();
+    eap.domain_suffix = "corp.example.org".into();
     assert_eq!(validate(&eap), Err(Invalid::Password));
     eap.password = Password::new("x");
     assert_eq!(validate(&eap), Ok(()));
+}
+
+#[test]
+fn with_the_certificates_of_the_system_the_domain_is_needed_and_with_a_ca_file_it_is_not() {
+    for mut eap in [peap(), tls()] {
+        eap.domain_suffix.clear();
+        assert_eq!(validate(&eap), Err(Invalid::NoDomain));
+        assert_eq!(login_values(&eap), Err(Invalid::NoDomain));
+        eap.ca_certificate = "/etc/ca.pem".into();
+        assert_eq!(validate(&eap), Ok(()));
+        eap.ca_certificate.clear();
+        eap.domain_suffix = "example.org".into();
+        assert_eq!(validate(&eap), Ok(()));
+    }
+    // A domain that is not clean is told as such, not as missing.
+    let mut eap = peap();
+    eap.domain_suffix = "\u{7}".into();
+    assert_eq!(validate(&eap), Err(Invalid::Domain));
 }
 
 #[test]
@@ -181,4 +203,20 @@ fn a_login_that_does_not_pass_the_checks_gives_no_values() {
 fn a_password_never_shows_in_debug() {
     let shown = format!("{:?}", peap());
     assert!(!shown.contains("hunter2"), "{shown}");
+    assert!(shown.contains("Password(..)"), "{shown}");
+}
+
+#[test]
+fn each_method_has_the_name_networkmanager_knows() {
+    let names: Vec<&str> = Method::ALL.iter().map(|m| m.nm_name()).collect();
+    assert_eq!(names, ["peap", "ttls", "tls", "pwd"]);
+}
+
+#[test]
+fn an_anonymous_identity_is_sent_only_when_there_is_one() {
+    assert!(!has(&login_values(&peap()).unwrap(), "anonymous-identity"));
+    let mut eap = peap();
+    eap.anonymous_identity = "anonymous@corp".into();
+    let values = login_values(&eap).unwrap();
+    assert_eq!(text_of(&values, "anonymous-identity"), "anonymous@corp");
 }

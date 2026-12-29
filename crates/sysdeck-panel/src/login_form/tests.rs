@@ -119,6 +119,7 @@ fn a_certificate_login_sends_its_files() {
     fill(&mut form, Field::ClientCertificate, "/etc/ana.pem");
     fill(&mut form, Field::PrivateKey, "/etc/ana.key");
     fill(&mut form, Field::KeyPassword, "unlock");
+    fill(&mut form, Field::Domain, "corp.example.org");
     let Outcome::Submit(login) = form.handle_key(KeyCode::Enter) else {
         panic!("expected a login");
     };
@@ -147,6 +148,23 @@ fn what_is_wrong_is_said_and_the_cursor_goes_to_it() {
     );
     form.handle_key(KeyCode::Char('x'));
     assert_eq!(form.refusal, None, "the next key clears it");
+}
+
+#[test]
+fn with_no_ca_file_the_domain_is_asked_for() {
+    let mut form = form(false);
+    fill(&mut form, Field::Identity, "ana");
+    fill(&mut form, Field::Password, "x");
+    assert_eq!(form.handle_key(KeyCode::Enter), Outcome::Open);
+    assert_eq!(
+        (form.refusal, form.focus),
+        (Some(Invalid::NoDomain), Field::Domain)
+    );
+    type_in(&mut form, "corp.example.org");
+    assert!(matches!(
+        form.handle_key(KeyCode::Enter),
+        Outcome::Submit(_)
+    ));
 }
 
 #[test]

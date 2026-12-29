@@ -112,6 +112,9 @@ pub enum Invalid {
     Inner,
     CaPath,
     Domain,
+    /// No file of an authority and no domain: any network with a certificate that the system
+    /// trusts would pass for this one.
+    NoDomain,
     ClientCert,
     PrivateKey,
 }
@@ -125,7 +128,7 @@ pub struct Eap {
     pub anonymous_identity: String,
     pub password: Option<Password>,
     /// The file of the certificate of the authority that signed the network's; empty
-    /// means the certificates the system trusts.
+    /// means the certificates the system trusts, and then `domain_suffix` is needed.
     pub ca_certificate: String,
     /// What the name in the network's certificate must end with.
     pub domain_suffix: String,
@@ -197,6 +200,11 @@ pub fn validate(eap: &Eap) -> Result<(), Invalid> {
     }
     if !is_text(&eap.domain_suffix) {
         return Err(Invalid::Domain);
+    }
+    // With the certificates of the system, any public authority could have signed a
+    // certificate for a network of someone else: its name has to say whose it is.
+    if eap.ca_certificate.is_empty() && eap.domain_suffix.is_empty() {
+        return Err(Invalid::NoDomain);
     }
     if eap.method == Method::Tls {
         if !is_path(&eap.client_certificate) {
