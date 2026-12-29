@@ -27,6 +27,7 @@ impl Place {
         fs::set_permissions(&sub, fs::Permissions::from_mode(mode)).unwrap();
         let file = sub.join("a.deb");
         fs::write(&file, "package").unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
         let found = fs::metadata(&sub).unwrap();
         Self {
             dir,
@@ -159,9 +160,83 @@ fn a_group_that_becomes_shared_after_the_file_was_pinned_is_refused_before_the_i
 }
 
 #[test]
-fn the_group_write_of_the_file_itself_is_not_what_is_decided_here() {
+fn a_file_that_its_group_can_write_is_taken_only_when_the_group_is_private() {
     let place = Place::new(0o750);
     fs::set_permissions(&place.file, fs::Permissions::from_mode(0o664)).unwrap();
+    assert_eq!(place.take(&place.private()), Ok(()));
+    let shared = place.accounts(&place.own_account(), &place.own_group("me,mallory"));
+    assert_eq!(place.take(&shared), Err(Problem::Unsafe));
+    let nowhere = Trust::through(&std::env::temp_dir());
+    assert_eq!(place.take(&nowhere), Err(Problem::Unsafe));
+}
+
+#[test]
+fn a_file_of_a_private_group_that_becomes_shared_after_it_was_pinned_is_refused() {
+    let place = Place::new(0o750);
+    fs::set_permissions(&place.file, fs::Permissions::from_mode(0o664)).unwrap();
+    let pin = Pin::take(&place.file, &place.private()).unwrap();
+    let group = place.dir.path().join("group");
+    fs::write(&group, place.own_group("mallory")).unwrap();
+    assert_eq!(pin.verify(&place.file), Err(Problem::Unsafe));
+}
+
+/// Gives `path` an access list that lets one more user write it, with `full` as the bits of
+/// the owner, the group and the mask: the group bits of its mode are then the mask.
+fn let_another_user_write(path: &Path, full: u16) {
+    const OWNER: u16 = 0x01;
+    const USER: u16 = 0x02;
+    const GROUP: u16 = 0x04;
+    const MASK: u16 = 0x10;
+    const OTHERS: u16 = 0x20;
+    let mut list = 2u32.to_le_bytes().to_vec();
+    for (tag, bits, id) in [
+        (OWNER, full, u32::MAX),
+        (USER, full, 4001),
+        (GROUP, full, u32::MAX),
+        (MASK, full, u32::MAX),
+        (OTHERS, 0, u32::MAX),
+    ] {
+        list.extend(tag.to_le_bytes());
+        list.extend(bits.to_le_bytes());
+        list.extend(id.to_le_bytes());
+    }
+    let opened = fs::File::open(path).unwrap();
+    rustix::fs::fsetxattr(&opened, ACCESS_LIST, &list, rustix::fs::XattrFlags::empty()).unwrap();
+    assert!(has_access_list(&OwnedFd::from(opened)));
+}
+
+#[test]
+fn an_access_list_that_names_another_user_refuses_a_private_group_folder() {
+    let place = Place::new(0o770);
+    assert_eq!(place.take(&place.private()), Ok(()));
+    let_another_user_write(place.file.parent().unwrap(), 7);
+    assert_eq!(place.take(&place.private()), Err(Problem::Unsafe));
+}
+
+#[test]
+fn an_access_list_that_names_another_user_refuses_a_private_group_file() {
+    let place = Place::new(0o750);
+    fs::set_permissions(&place.file, fs::Permissions::from_mode(0o664)).unwrap();
+    assert_eq!(place.take(&place.private()), Ok(()));
+    let_another_user_write(&place.file, 6);
+    assert_eq!(place.take(&place.private()), Err(Problem::Unsafe));
+}
+
+#[test]
+fn a_file_system_with_no_access_lists_has_none() {
+    // The files of /proc cannot have one: the kernel answers that it does not know them.
+    let opened = OwnedFd::from(fs::File::open("/proc/self/stat").unwrap());
+    assert!(!has_access_list(&opened));
+}
+
+#[test]
+fn a_file_with_no_access_list_has_none_and_one_with_a_list_whose_mask_cannot_write_is_taken() {
+    let place = Place::new(0o750);
+    let opened = OwnedFd::from(fs::File::open(&place.file).unwrap());
+    assert!(!has_access_list(&opened));
+    // With the mask read-only, the user it names cannot write, and neither can the group.
+    let_another_user_write(&place.file, 4);
+    fs::set_permissions(&place.file, fs::Permissions::from_mode(0o644)).unwrap();
     assert_eq!(place.take(&place.private()), Ok(()));
 }
 
