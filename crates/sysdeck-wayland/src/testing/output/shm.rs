@@ -33,8 +33,35 @@ pub struct Made {
 
 pub(super) struct Pool(Arc<File>);
 
-/// Where a buffer is in the memory: what a surface that it is attached to is told by.
-pub struct Placed(pub i32);
+/// Where a buffer is in the memory and how to read it again: what a surface that it is attached to
+/// is told by.
+pub struct Placed {
+    pub offset: i32,
+    pool: Arc<File>,
+    size: (i32, i32),
+    stride: i32,
+    format: u32,
+}
+
+impl Placed {
+    /// What the memory of the buffer holds now.
+    pub(super) fn made(&self) -> Made {
+        let len = usize::try_from(self.stride.max(0)).unwrap_or(0)
+            * usize::try_from(self.size.1.max(0)).unwrap_or(0);
+        let mut picture = vec![0; len];
+        let at = u64::try_from(self.offset.max(0)).unwrap_or(0);
+        let _ = self.pool.read_exact_at(&mut picture, at);
+        Made {
+            offset: self.offset,
+            size: self.size,
+            stride: self.stride,
+            format: self.format,
+            sum: picture.iter().map(|byte| u64::from(*byte)).sum(),
+            first: picture.first().copied().unwrap_or(0),
+            last: picture.last().copied().unwrap_or(0),
+        }
+    }
+}
 
 impl GlobalDispatch<WlShm, ()> for Compositor {
     fn bind(
@@ -87,24 +114,18 @@ impl Dispatch<WlShmPool, Pool> for Compositor {
                 stride,
                 format,
             } => {
-                let len = usize::try_from(stride.max(0)).unwrap_or(0)
-                    * usize::try_from(height.max(0)).unwrap_or(0);
-                let mut picture = vec![0; len];
-                let at = u64::try_from(offset.max(0)).unwrap_or(0);
-                let _ = pool.0.read_exact_at(&mut picture, at);
-                let made = Made {
+                let placed = Placed {
                     offset,
+                    pool: Arc::clone(&pool.0),
                     size: (width, height),
                     stride,
                     format: match format {
                         WEnum::Value(format) => format.into(),
                         WEnum::Unknown(number) => number,
                     },
-                    sum: picture.iter().map(|byte| u64::from(*byte)).sum(),
-                    first: picture.first().copied().unwrap_or(0),
-                    last: picture.last().copied().unwrap_or(0),
                 };
-                state.buffers.push(data.init(id, Placed(offset)));
+                let made = placed.made();
+                state.buffers.push(data.init(id, placed));
                 let _ = state.told.send(Told::Buffer(made));
             }
             wl_shm_pool::Request::Resize { size } => {
@@ -130,7 +151,7 @@ impl Dispatch<WlBuffer, Placed> for Compositor {
     ) {
         if matches!(request, wl_buffer::Request::Destroy) {
             state.buffers.retain(|known| known != buffer);
-            let _ = state.told.send(Told::BufferDestroyed(placed.0));
+            let _ = state.told.send(Told::BufferDestroyed(placed.offset));
         }
     }
 }
