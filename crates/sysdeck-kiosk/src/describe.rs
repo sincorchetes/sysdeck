@@ -3,6 +3,7 @@
 use std::fmt::Write;
 
 use crate::cpu::Share;
+use crate::keys::Outcome;
 
 /// One connector of the card: its name, whether something is plugged in and its first mode
 /// (width, height, refresh rate).
@@ -30,3 +31,17 @@ pub fn cpu_line(cpu: Option<Share>) -> String {
 
 #[cfg(test)]
 mod tests;
+
+/// What the kiosk did with a key that it read, as one line (`sysdeck-kiosk --keys`).
+pub fn key_line(outcome: Outcome) -> String {
+    match outcome {
+        Outcome::Forward(key) => format!(
+            "key          {} {} at {} ms",
+            key.code,
+            if key.pressed { "pressed" } else { "released" },
+            key.time
+        ),
+        Outcome::Switch(console) => format!("console      {console} asked for"),
+        Outcome::Dropped => "dropped      the end of a request for a console".to_owned(),
+    }
+}

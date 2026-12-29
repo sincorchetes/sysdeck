@@ -45,6 +45,13 @@ impl AsFd for Device {
     }
 }
 
+impl Device {
+    /// The descriptor, for what takes it over (libinput closes the ones it was given).
+    pub fn into_fd(self) -> OwnedFd {
+        self.fd
+    }
+}
+
 pub struct Session {
     seat: Seat,
     changes: Rc<RefCell<Vec<Change>>>,
@@ -56,7 +63,7 @@ fn io_error(error: impl Into<i32>) -> io::Error {
 
 /// The path as text, if it is one that the kiosk opens through the seat: absolute, in `/dev`, with no `..`
 /// and no zero, which the crate would turn into a panic.
-fn checked(path: &Path) -> io::Result<&str> {
+pub(crate) fn checked(path: &Path) -> io::Result<&str> {
     let refused = |why: &'static str| io::Error::new(io::ErrorKind::InvalidInput, why);
     let text = path
         .to_str()

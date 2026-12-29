@@ -47,6 +47,12 @@ const OPTIONS: &[Opt<'static>] = &[
         value: None,
         help: "open the card through the seat (logind or seatd), as the login screen does, and not as a file",
     },
+    Opt {
+        long: "keys",
+        short: None,
+        value: None,
+        help: "print the keys of the machine as the kiosk takes them, for --seconds, and end",
+    },
 ];
 
 const SPEC: Spec<'static> = Spec {
@@ -69,6 +75,8 @@ pub struct Bench {
     pub keep_mapping: bool,
     /// Open the card through the seat, as the login screen does, and not as a file.
     pub through_seat: bool,
+    /// Print the keys instead of running the benchmark.
+    pub keys: bool,
 }
 
 /// Reads the arguments of the process. `Err` is the code to end with, after the help, the version
@@ -115,6 +123,7 @@ fn bench(parsed: &Parsed<'_>) -> Result<Bench, String> {
         limit: Duration::from_secs(seconds),
         keep_mapping: parsed.has("keep-mapping"),
         through_seat: parsed.has("through-seat"),
+        keys: parsed.has("keys"),
     })
 }
 

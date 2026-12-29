@@ -1,4 +1,4 @@
-{ lib, rustPlatform, pkg-config, libxkbcommon, seatd
+{ lib, rustPlatform, pkg-config, libxkbcommon, seatd, libinput
 # The commit it is built from (`sysdeck-kiosk --version`): the store has no `.git` to ask.
 , revision ? null
 }:
@@ -32,8 +32,8 @@ rustPlatform.buildRustPackage {
   # `xkbcommon` links libxkbcommon, which the server of the kiosk uses to follow the keys.
   nativeBuildInputs = [ pkg-config ];
   # And `libseat` (the library of the package `seatd`), which opens the card and the input devices through
-  # logind or seatd.
-  buildInputs = [ libxkbcommon seatd ];
+  # logind or seatd. `libinput` gives the keys; the crate `input` links it, with no udev.
+  buildInputs = [ libxkbcommon seatd libinput ];
   doCheck = false;
 
   meta = {

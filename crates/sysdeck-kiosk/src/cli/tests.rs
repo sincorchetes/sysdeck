@@ -22,6 +22,7 @@ fn no_arguments_are_the_defaults() {
             limit: Duration::from_secs(10),
             keep_mapping: false,
             through_seat: false,
+            keys: false,
         })
     );
 }
@@ -46,6 +47,7 @@ fn the_options_are_read() {
             limit: Duration::from_secs(3),
             keep_mapping: true,
             through_seat: true,
+            keys: false,
         })
     );
 }
@@ -88,4 +90,14 @@ fn the_card_is_opened_as_a_file_unless_the_seat_is_asked() {
     let (mapping, _, _) = read_args(&["--keep-mapping"]);
     let mapping = mapping.unwrap();
     assert!(mapping.keep_mapping && !mapping.through_seat);
+}
+
+#[test]
+fn the_keys_are_asked_for_alone_and_for_as_long_as_the_seconds_say() {
+    let (keys, _, _) = read_args(&["--keys", "--seconds", "2"]);
+    let keys = keys.unwrap();
+    assert!(keys.keys && !keys.through_seat && !keys.keep_mapping);
+    assert_eq!(keys.limit, Duration::from_secs(2));
+    let (none, _, _) = read_args(&[]);
+    assert!(!none.unwrap().keys);
 }
