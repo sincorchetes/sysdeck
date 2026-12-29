@@ -1,4 +1,4 @@
-//! Which connector, which CRTC and which mode the scanout uses.
+//! Which connectors, which CRTCs and which modes the scanouts use.
 
 use std::io;
 
@@ -11,13 +11,26 @@ pub struct Output {
     pub connector: connector::Handle,
     pub crtc: crtc::Handle,
     pub mode: Mode,
+    /// What the connector is called (`HDMI-A-1`), to say which one a line is about.
+    pub name: String,
 }
 
 /// The first connected connector, with its first mode (the preferred one) and a CRTC for it.
 pub fn find<D: ControlDevice>(card: &D) -> io::Result<Output> {
+    find_all(card)?.into_iter().next().ok_or_else(no_output)
+}
+
+fn no_output() -> io::Error {
+    io::Error::new(io::ErrorKind::NotFound, "no connected output")
+}
+
+/// Every connected connector that has a mode, each with the first mode (the preferred one) and a CRTC of
+/// its own: a CRTC drives one connector, so a connector that finds none free is left out.
+pub fn find_all<D: ControlDevice>(card: &D) -> io::Result<Vec<Output>> {
     let resources = card
         .resource_handles()
         .map_err(during("read the resources of the card"))?;
+    let mut found: Vec<Output> = Vec::new();
     for &handle in resources.connectors() {
         let info = card
             .get_connector(handle, true)
@@ -28,17 +41,25 @@ pub fn find<D: ControlDevice>(card: &D) -> io::Result<Output> {
         let Some(&mode) = info.modes().first() else {
             continue;
         };
-        let crtc = pick_crtc(card, &resources, &info)?;
-        return Ok(Output {
+        let taken: Vec<crtc::Handle> = found.iter().map(|output| output.crtc).collect();
+        let Some(crtc) = pick_crtc(card, &resources, &info, &taken)? else {
+            continue;
+        };
+        found.push(Output {
             connector: handle,
             crtc,
             mode,
+            name: name_of(&info),
         });
     }
-    Err(io::Error::new(
-        io::ErrorKind::NotFound,
-        "no connected output",
-    ))
+    if found.is_empty() {
+        return Err(no_output());
+    }
+    Ok(found)
+}
+
+fn name_of(info: &connector::Info) -> String {
+    format!("{:?}-{}", info.interface(), info.interface_id())
 }
 
 /// One line for each connector of the card, with `*` on the one in use.
@@ -54,40 +75,49 @@ pub fn list<D: ControlDevice>(
         let info = card
             .get_connector(handle, false)
             .map_err(during("read a connector"))?;
-        let name = format!("{:?}-{}", info.interface(), info.interface_id());
         let state = format!("{:?}", info.state()).to_lowercase();
         let mode = info
             .modes()
             .first()
             .map(|mode| (mode.size().0, mode.size().1, mode.vrefresh()));
-        lines.push(output_line(&name, &state, mode, Some(handle) == used));
+        lines.push(output_line(
+            &name_of(&info),
+            &state,
+            mode,
+            Some(handle) == used,
+        ));
     }
     Ok(lines)
 }
 
+/// A CRTC for the connector that is not one of `taken`: the one it has now if it is free, or the first that
+/// one of its encoders can use. `None` if there is none.
 fn pick_crtc<D: ControlDevice>(
     card: &D,
     resources: &ResourceHandles,
     info: &connector::Info,
-) -> io::Result<crtc::Handle> {
+    taken: &[crtc::Handle],
+) -> io::Result<Option<crtc::Handle>> {
     if let Some(encoder) = info.current_encoder()
         && let Some(crtc) = card
             .get_encoder(encoder)
             .map_err(during("read an encoder"))?
             .crtc()
+        && !taken.contains(&crtc)
     {
-        return Ok(crtc);
+        return Ok(Some(crtc));
     }
     for &encoder in info.encoders() {
         let encoder = card
             .get_encoder(encoder)
             .map_err(during("read an encoder"))?;
-        if let Some(&crtc) = resources.filter_crtcs(encoder.possible_crtcs()).first() {
-            return Ok(crtc);
+        let free = resources
+            .filter_crtcs(encoder.possible_crtcs())
+            .into_iter()
+            .find(|crtc| !taken.contains(crtc));
+        if free.is_some() {
+            return Ok(free);
         }
     }
-    Err(io::Error::new(
-        io::ErrorKind::NotFound,
-        "no CRTC for the connector",
-    ))
+    Ok(None)
 }

@@ -28,11 +28,13 @@ mod keys;
 mod libinput;
 mod listen;
 mod output;
+mod scale;
 mod scanout;
 mod screen;
 mod serve;
 mod session;
 mod step;
+mod wall;
 
 use std::process::ExitCode;
 

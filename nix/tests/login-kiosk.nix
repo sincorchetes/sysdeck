@@ -15,11 +15,22 @@ import ./login.nix {
   inherit pkgs;
   window = "sysdeck-softwindow";
   compositor = "sysdeck-kiosk";
+  # Two screens: the kiosk shows the same greeter on both.
+  outputs = 2;
+  # qemu says that its second head is disconnected when no window shows it, so the kernel is told to treat it as
+  # connected, with a mode that is not the size of the first (1280x800), which also makes the kiosk scale.
+  kernelParams = [ "video=Virtual-2:1024x768e" ];
   extraScript = ''
     # The limits of the unit.
     unit = machine.succeed("systemctl show sysdeck-greeter.service -p LimitNOFILE -p MemoryMax -p TasksMax")
     for wanted in ("LimitNOFILE=1024", "MemoryMax=1073741824", "TasksMax=64"):
         assert wanted in unit, (wanted, unit)
+
+    # Both screens of the card are driven (a connector is `enabled` when a CRTC shows something on it), and
+    # the kiosk says that it shows the greeter on two of them.
+    print(machine.succeed("grep -H . /sys/class/drm/card*-Virtual-*/status /sys/class/drm/card*-Virtual-*/enabled"))
+    assert machine.succeed("cat /sys/class/drm/card*-Virtual-*/enabled | grep -c '^enabled$'").strip() == "2"
+    machine.succeed("journalctl -b --no-pager | grep -F '2 screen(s) show the greeter, the picture is 1280x800'")
 
     # The kiosk shows the greeter, not cage, and the window is its child.
     machine.fail("pgrep -x cage")
@@ -55,7 +66,7 @@ import ./login.nix {
     machine.wait_for_text("(?i)user|login|name")
     assert machine.succeed("pgrep -u sysdeck-greeter -x sysdeck-kiosk").split()[0] == kiosk
     machine.succeed("systemctl is-active sysdeck-greeter.service")
-    # What the kiosk says on `stderr` is an error of its own, and it said none.
-    machine.fail("journalctl -u sysdeck-greeter.service -b --no-pager | grep 'sysdeck-kiosk:'")
+    # What the kiosk says on `stderr` with no `info` is a warning or an error of its own, and it said none.
+    machine.fail("journalctl -b --no-pager | grep 'sysdeck-kiosk:'")
   '';
 }
