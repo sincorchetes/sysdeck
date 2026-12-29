@@ -71,13 +71,14 @@ fn run(vt: u32) -> Result<(), Box<dyn Error>> {
     loop {
         if arrives(&listener, LOOK_EVERY)? {
             let (connection, _) = listener.accept()?;
-            handle(
+            let ended = handle(
                 &mut host,
                 &mut limit,
                 greeter,
                 connection,
                 &mut io::stderr(),
             );
+            watch.ended(ended);
         }
         // Also right after a connection, so the screen is back as soon as a session ends.
         watch.look(&mut host, Instant::now(), &mut io::stderr());
