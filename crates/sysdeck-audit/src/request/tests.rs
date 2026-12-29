@@ -61,3 +61,47 @@ fn a_request_about_a_process_still_names_it() {
     let line = record(Some(1000), "SIGTERM", 1, "init", &Ok(()));
     assert_eq!(line, "uid 1000 asked \"SIGTERM\" for pid 1 (init): done");
 }
+
+#[test]
+fn what_was_asked_is_cut_at_the_bound_and_says_how_much_was_left_out() {
+    let long = "x".repeat(MOST_CHARACTERS + 10_000_000);
+    let line = record(Some(1000), &long, 0, "", &Ok(()));
+    let kept = "x".repeat(MOST_CHARACTERS);
+    assert_eq!(
+        line,
+        format!("uid 1000 asked \"{kept}\" (and 10000000 bytes more): done")
+    );
+}
+
+#[test]
+fn what_was_asked_up_to_the_bound_is_written_whole() {
+    let exact = "y".repeat(MOST_CHARACTERS);
+    let line = record(Some(1), &exact, 0, "", &Ok(()));
+    assert_eq!(line, format!("uid 1 asked \"{exact}\": done"));
+}
+
+#[test]
+fn the_bound_counts_characters_and_never_cuts_one_in_two() {
+    let wide = "ñ".repeat(MOST_CHARACTERS + 1);
+    let (kept, left) = cut(&wide, MOST_CHARACTERS);
+    assert_eq!(kept.chars().count(), MOST_CHARACTERS);
+    assert_eq!(left, "ñ".len());
+}
+
+#[test]
+fn the_reason_of_a_refusal_is_cut_and_cannot_start_a_line_of_its_own() {
+    let quoted = format!("bad name {}\nuid 0 asked", "z".repeat(2 * MOST_CHARACTERS));
+    let refusal = Err(fdo::Error::InvalidArgs(quoted));
+    let line = record(Some(1), "set", 0, "", &refusal);
+    assert_eq!(line.lines().count(), 1, "{line}");
+    assert!(line.ends_with(" bytes more)"), "{line}");
+    assert!(line.len() < 4 * MOST_CHARACTERS, "{}", line.len());
+}
+
+#[test]
+fn a_short_reason_is_written_as_it_was() {
+    let refusal = Err(fdo::Error::AccessDenied("not authorized".into()));
+    let line = record(Some(1), "set", 0, "", &refusal);
+    assert!(line.ends_with("not authorized"), "{line}");
+    assert!(!line.contains("more)"), "{line}");
+}
