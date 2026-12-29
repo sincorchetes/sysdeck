@@ -93,8 +93,15 @@ fn an_arm_of_a_box_stops_at_the_middle_of_its_cell() {
     );
 }
 
+/// Whether the machine has a font. A build that says it gave one (`SYSDECK_TESTS_NEED_FONT`, as
+/// `nix/tests/softwindow.nix` does) fails if there is none, instead of passing with the text unchecked.
 fn there_is_a_font() -> bool {
-    Writer::monospace().line("M", 12.0).width() >= 1.0
+    let found = Writer::monospace().line("M", 12.0).width() >= 1.0;
+    assert!(
+        found || std::env::var_os("SYSDECK_TESTS_NEED_FONT").is_none(),
+        "the build said it had a font and the machine has none"
+    );
+    found
 }
 
 #[test]

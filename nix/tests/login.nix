@@ -1,4 +1,4 @@
-{ pkgs }:
+{ pkgs, window ? "sysdeck-window" }:
 
 # Boots NixOS with the login manager of sysdeck in a virtual machine, types a user and a
 # password on its screen and checks that the session starts as that user and that the screen
@@ -7,6 +7,7 @@
 # its password (M16), what a session says is the user's in the journal (M14), and a session that
 # is ended from outside, or that outlives the login manager, is closed in PAM (M15). Run it with:
 #   nix build --impure --expr 'import ./nix/tests/login.nix { pkgs = import <nixpkgs> { }; }'
+# `window` is the program that draws the greeter: `login-software.nix` runs it all with `sysdeck-softwindow`.
 let
   # A session that only writes down who runs it, and says one line where a session says what goes
   # wrong.
@@ -22,11 +23,14 @@ let
   '';
 in
 pkgs.testers.runNixOSTest {
-  name = "sysdeck-login";
+  name = if window == "sysdeck-window" then "sysdeck-login" else "sysdeck-login-${window}";
+  # Reading the screen is how the test sees that the text of the greeter was drawn.
+  enableOCR = window == "sysdeck-softwindow";
 
   nodes.machine = {
     imports = [ ../module.nix ];
     programs.sysdeck.login.enable = true;
+    programs.sysdeck.login.window = window;
     services.displayManager.sessionPackages = [ session ];
     users.users.alice = {
       isNormalUser = true;
@@ -43,6 +47,14 @@ pkgs.testers.runNixOSTest {
     machine.wait_until_succeeds(greeter)
     machine.sleep(10)
     machine.screenshot("greeter")
+    ${pkgs.lib.optionalString (window == "sysdeck-softwindow") ''
+      # The greeter is drawn by the program that draws with the CPU and not by the one that uses the
+      # GPU (the name of a process is cut at fifteen letters, so it is looked for by its command),
+      # and what it shows is text that can be read.
+      machine.succeed("pgrep -u sysdeck-greeter -f sysdeck-softwindow")
+      machine.fail("pgrep -x sysdeck-window")
+      machine.wait_for_text("(?i)user|login|name")
+    ''}
 
     # The sandbox of the login screen (`packaging/login/units`, the same lines in the module): the process
     # of the greeter has no capability and cannot get one, and what the sandbox does not allow has not

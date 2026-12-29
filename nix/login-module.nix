@@ -19,12 +19,14 @@ let
     ${wlrootsOfCage} = pkgs.${wlrootsOfCage}.override { enableXWayland = false; };
   };
 
+  # The script is the one of the other distributions, which start `sysdeck-window`: here the program
+  # that draws the greeter is the one that was chosen. The longer match goes first.
   greeterCompositor = pkgs.writeTextFile {
     name = "sysdeck-greeter-compositor";
     executable = true;
     text = builtins.replaceStrings
-      [ "/usr/bin/cage" "@LIBEXEC@" ]
-      [ "${cage}/bin/cage" libexec ]
+      [ "/usr/bin/cage" "@LIBEXEC@/sysdeck-window" "@LIBEXEC@" ]
+      [ "${cage}/bin/cage" "${libexec}/${cfg.window}" libexec ]
       (builtins.readFile ../packaging/login/greeter-compositor);
   };
 
@@ -59,6 +61,20 @@ in
         that is to replace it (docs/design/kiosk.md) and is so far only the prototype of its scanout,
         which cannot show the greeter: choosing it fails the build with a message, so that the option
         is where the switch will be and nobody is left with a login screen that does not start.
+      '';
+    };
+
+    window = lib.mkOption {
+      type = lib.types.enum [ "sysdeck-window" "sysdeck-softwindow" ];
+      default = "sysdeck-window";
+      description = ''
+        The program that draws the greeter inside the compositor. `sysdeck-window` draws with the GPU
+        (wgpu) and is the one that works on a real machine. `sysdeck-softwindow` draws with the
+        processor and `wl_shm`, so the screen needs no GPU stack, and writes only the rows of the
+        screen that changed (docs/design/kiosk.md, "The greeter with no GPU"): it is for the kiosk
+        that is to replace `cage`. It is tried in a virtual machine under `cage` (`nix/tests/login-software.nix`)
+        and has not been run on a real machine: its text has a fixed size, follows no scale of the
+        screen and has no italic. Off by default.
       '';
     };
 
