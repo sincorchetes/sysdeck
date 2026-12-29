@@ -256,7 +256,10 @@ Test: `nix-build nix/tests/settings-eval.nix` (an evaluation, no virtual machine
   card, it shows no login screen and starts nothing. From a console (Ctrl+Alt+F3, no graphical
   session open) run `sysdeck-kiosk-measure [/dev/dri/cardN [seconds]]`: the three scenarios, each
   with and without `--keep-mapping`, saved in `kiosk-cardN.txt` in the folder where it is run.
-  `nix-build nix/tests/kiosk-eval.nix` checks it.
+  `nix-build nix/tests/kiosk-eval.nix` checks it. It also installs `sysdeck-kiosk-try`
+  (`tools/kiosk-try.sh`): the first try of `sysdeck-kiosk --serve` on a machine, from a text console and as
+  your user, which keeps what it says in one folder and one `.tar.gz` to send back (`docs/design/kiosk.md`,
+  "Trying it on a machine"). `nix/tests/kiosk-try.nix` runs it in a virtual machine.
 - `programs.sysdeck.login.compositor` (`cage`): the compositor of the greeter. `sysdeck-kiosk` shows what
   `sysdeck-softwindow` draws with the CPU, so it needs `window = "sysdeck-softwindow"` (an assertion says
   so). Its unit also has `LimitNOFILE=1024`, `MemoryMax=1G` and `TasksMax=64`
