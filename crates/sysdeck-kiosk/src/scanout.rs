@@ -5,7 +5,7 @@ use std::io;
 use std::time::{Duration, Instant};
 
 use drm::buffer::DrmFourcc;
-use drm::control::dumbbuffer::DumbBuffer;
+use drm::control::dumbbuffer::{DumbBuffer, DumbMapping};
 use drm::control::{Device as ControlDevice, Event, PageFlipFlags, framebuffer};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 
@@ -19,7 +19,11 @@ const BITS_PER_PIXEL: u32 = 32;
 const DEPTH: u32 = 24;
 
 struct Slot {
+    /// The buffer, mapped again at each frame; `None` when the mapping is kept.
     buffer: Option<DumbBuffer>,
+    /// The mapping, kept for the life of the process (`keep_mapping`).
+    kept: Option<DumbMapping<'static>>,
+    pitch: usize,
     framebuffer: framebuffer::Handle,
 }
 
@@ -35,15 +39,28 @@ pub struct DumbScanout<D: ControlDevice> {
 }
 
 impl<D: ControlDevice> DumbScanout<D> {
-    pub fn new(card: D, output: Output) -> io::Result<Self> {
+    /// With `keep_mapping` the two buffers are mapped once and live as long as the process (the
+    /// kernel frees them when it ends): the mapping borrows the buffer, so a mapping that is kept
+    /// needs a buffer that is never dropped, and that is how it is done in safe Rust.
+    pub fn new(card: D, output: Output, keep_mapping: bool) -> io::Result<Self> {
         let (w, h) = output.mode.size();
         let size = (u32::from(w), u32::from(h));
         let mut slots = Vec::with_capacity(2);
         for _ in 0..2 {
             let buffer = card.create_dumb_buffer(size, DrmFourcc::Xrgb8888, BITS_PER_PIXEL)?;
             let framebuffer = card.add_framebuffer(&buffer, DEPTH, BITS_PER_PIXEL)?;
+            let pitch =
+                usize::try_from(drm::buffer::Buffer::pitch(&buffer)).map_err(|_| missing())?;
+            let (buffer, kept) = if keep_mapping {
+                let leaked: &'static mut DumbBuffer = Box::leak(Box::new(buffer));
+                (None, Some(card.map_dumb_buffer(leaked)?))
+            } else {
+                (Some(buffer), None)
+            };
             slots.push(Slot {
-                buffer: Some(buffer),
+                buffer,
+                kept,
+                pitch,
                 framebuffer,
             });
         }
@@ -70,14 +87,14 @@ impl<D: ControlDevice> DumbScanout<D> {
         let rects = self.history.next(damage, self.size);
         let size = self.size;
         let slot = self.slots.get_mut(back).ok_or_else(missing)?;
-        let buffer = slot.buffer.as_mut().ok_or_else(missing)?;
-        let pitch = usize::try_from(drm::buffer::Buffer::pitch(buffer)).map_err(|_| missing())?;
-        let mut mapping = self.card.map_dumb_buffer(buffer)?;
-        for rect in rects {
-            copy_rect(src, stride, &mut mapping, pitch, size, rect)
-                .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "buffer too small"))?;
+        let pitch = slot.pitch;
+        if let Some(kept) = slot.kept.as_mut() {
+            copy_all(src, stride, kept, pitch, size, &rects)?;
+        } else {
+            let buffer = slot.buffer.as_mut().ok_or_else(missing)?;
+            let mut mapping = self.card.map_dumb_buffer(buffer)?;
+            copy_all(src, stride, &mut mapping, pitch, size, &rects)?;
         }
-        drop(mapping);
         let copied = copy_started.elapsed();
         self.show(back)?;
         Ok(copied)
@@ -143,6 +160,21 @@ impl<D: ControlDevice> Drop for DumbScanout<D> {
             }
         }
     }
+}
+
+fn copy_all(
+    src: &[u8],
+    stride: usize,
+    dst: &mut [u8],
+    pitch: usize,
+    size: (u32, u32),
+    rects: &[Rect],
+) -> io::Result<()> {
+    for rect in rects {
+        copy_rect(src, stride, dst, pitch, size, *rect)
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "buffer too small"))?;
+    }
+    Ok(())
 }
 
 fn missing() -> io::Error {

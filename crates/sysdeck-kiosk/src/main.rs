@@ -39,7 +39,8 @@ fn run(request: &cli::Bench) -> Result<Report, String> {
     let path = &request.card;
     let card = card::Card::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let output = output::find(&card).map_err(|e| e.to_string())?;
-    let mut scanout = scanout::DumbScanout::new(card, output).map_err(|e| e.to_string())?;
+    let mut scanout =
+        scanout::DumbScanout::new(card, output, request.keep_mapping).map_err(|e| e.to_string())?;
     bench::run(
         &mut scanout,
         request.scenario,
