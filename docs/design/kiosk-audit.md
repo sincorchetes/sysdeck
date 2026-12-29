@@ -80,6 +80,7 @@ code does with it, and there the audit found two problems.
 | F3 | No limit on the objects of a client | low | read |
 | F4 | The compositor survives a panic only by luck of the mutex | note | read |
 | F5 | `next_multiple_of` overflows on 32 bits | none on 64 bits | read |
+| F6 | `done` sent on an object in the request that made it panics the library | **medium if our handler does it; fixed in the kiosk** | run (found by a test) |
 
 ### F1. A null string panics the server
 
@@ -171,6 +172,20 @@ that holds very many; the kiosk makes few.
   restarts it, which is what it does when the client ends anyway.
 - `next_multiple_of` (`wire.rs:243`) adds with no check: with a 32-bit `usize`, a length near 2³²
   wraps and the slice that follows panics. The kiosk is 64-bit only.
+
+### F6. A destructor event on the object that the request made
+
+Found 2026-12-29 by a test of the server of the kiosk (`sysdeck-kiosk-wayland`), not by reading: a client that sent 100 `wl_surface.frame` requests at once made the server panic, in `wayland-backend` 0.3.17, `rs/server_impl/common_poll.rs:284`:
+
+```
+.with(child_id.id, |obj| obj.data.user_data = child_data).unwrap();
+```
+
+After a request that makes an object (`new_id`), the backend looks the object up to give it its user data. `wl_callback.done` is a destructor event: sending it ends the object. A handler that answers a callback **in the request that made it** (the first version of the kiosk did, for the frames over its limit) leaves the object gone when the request returns, and the `unwrap` panics. The mutex is poisoned (F4) and the compositor is down: **a client that makes the handler take that branch ends the compositor**.
+
+It is a rule for the handlers more than a defect of the library (the library cannot tell that a handler ended the object): **no event that ends an object is sent on an object in the request that made it.** The kiosk answers a frame at the next `commit`, never in `frame`, and a client that has more than 64 frames waiting is ended with a protocol error. `sysdeck-kiosk-wayland` has a test (`as_many_frames_as_may_wait_are_answered_at_the_commit_and_one_more_ends_the_client`) that sends 65 and that panicked before.
+
+Not yet checked: the same pattern in the other requests that make an object (`get_xdg_surface`, `get_toplevel`, `create_pool`, `create_buffer`, `get_keyboard`, `create_region`, `create_positioner`): none of them sends an event on the new object, which is read and has a test that creates each, but the rule stays here so that a handler that is added does not break it. The same is true of `sysdeck-wm`, which answers frames through Smithay: not read.
 
 ## Checked and fine
 

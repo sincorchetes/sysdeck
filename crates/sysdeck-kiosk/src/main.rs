@@ -5,15 +5,27 @@
 //! (docs/design/kiosk.md). It needs the card to itself: run it from a console, with no other
 //! program holding the display.
 
+#![cfg_attr(
+    test,
+    allow(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects
+    )
+)]
+
 mod bench;
 mod card;
 mod cli;
 mod cpu;
-mod damage;
 mod describe;
 mod frame;
 mod output;
 mod scanout;
+#[allow(dead_code)]
+// Used by the loop of the next step, which joins it to the card and the session.
 mod step;
 
 use std::process::ExitCode;

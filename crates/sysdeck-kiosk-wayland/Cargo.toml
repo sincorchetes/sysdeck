@@ -1,0 +1,38 @@
+[package]
+name = "sysdeck-kiosk-wayland"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The Wayland server of the kiosk of the login screen: one client, one window, a closed list of globals (docs/design/kiosk.md)"
+
+# Its own lints, and stricter than the workspace's: it handles what the one client sends, so no
+# `unwrap`, `expect`, `panic`, indexing or unchecked arithmetic, as in `sysdeck-kiosk`.
+[dependencies]
+# Reads the pictures of the client with `pread`, and makes the memory of the keymap: MIT or
+# Apache-2.0, already in the build.
+rustix = { workspace = true, features = ["fs"] }
+# The server side of Wayland, in Rust (MIT). With none of its features: the pure Rust backend that
+# was read in docs/design/kiosk-audit.md, not `libwayland-server`, no `log`.
+wayland-server = { version = "0.31", default-features = false }
+# The protocols that the closed list of globals needs, as the server side of them (MIT).
+wayland-protocols = { version = "0.32", default-features = false, features = ["server"] }
+# The keymap that the client reads, and its safe wrapper of libxkbcommon (MIT), without its `wayland`
+# feature, as `sysdeck-wayland` uses it.
+xkbcommon = { version = "0.7", default-features = false }
+
+[dev-dependencies]
+# The clients of the tests: the protocols as a client, and the real window of the greeter.
+wayland-client = { version = "0.31", default-features = false }
+wayland-protocols = { version = "0.32", default-features = false, features = ["client", "server"] }
+sysdeck-softwindow.workspace = true
+sysdeck-terminal.workspace = true
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+arithmetic_side_effects = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+unwrap_used = "deny"

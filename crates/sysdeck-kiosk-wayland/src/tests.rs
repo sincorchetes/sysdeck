@@ -1,0 +1,11 @@
+//! The server against clients: the closed list of globals, what is refused and why, what is shown, what
+//! the events say, and the greeter itself.
+
+mod client;
+mod events;
+mod greeter;
+mod harness;
+mod raw;
+mod refusals;
+mod shown;
+mod units;

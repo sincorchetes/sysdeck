@@ -1,4 +1,4 @@
-{ lib, rustPlatform
+{ lib, rustPlatform, pkg-config, libxkbcommon
 # The commit it is built from (`sysdeck-kiosk --version`): the store has no `.git` to ask.
 , revision ? null
 }:
@@ -16,6 +16,8 @@ rustPlatform.buildRustPackage {
       # The command line takes its version and license from the workspace.
       ../Cargo.toml
       ../crates/sysdeck-cli
+      # Its Wayland server, a crate of the main workspace (its dependencies are in the lock file of the kiosk).
+      ../crates/sysdeck-kiosk-wayland
       (lib.fileset.difference ../crates/sysdeck-kiosk (lib.fileset.unions [
         (lib.fileset.maybeMissing ../crates/sysdeck-kiosk/target)
         (lib.fileset.maybeMissing ../crates/sysdeck-kiosk/mutants.out)
@@ -27,6 +29,9 @@ rustPlatform.buildRustPackage {
   cargoRoot = "crates/sysdeck-kiosk";
   buildAndTestSubdir = "crates/sysdeck-kiosk";
   cargoLock.lockFile = ../crates/sysdeck-kiosk/Cargo.lock;
+  # `xkbcommon` links libxkbcommon, which the server of the kiosk uses to follow the keys.
+  nativeBuildInputs = [ pkg-config ];
+  buildInputs = [ libxkbcommon ];
   doCheck = false;
 
   meta = {
