@@ -1,6 +1,6 @@
 //! The pieces of `sysdeck-window`.
 
-mod boxes;
+use sysdeck_grid::boxes;
 pub mod clipboard;
 pub use sysdeck_grid as grid;
 pub mod input;

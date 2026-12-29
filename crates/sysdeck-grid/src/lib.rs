@@ -5,6 +5,8 @@ use std::{
     sync::Arc,
 };
 
+pub mod boxes;
+
 pub type Rgb = [u8; 3];
 
 /// The colors for what the program leaves at its default (Catppuccin Mocha).

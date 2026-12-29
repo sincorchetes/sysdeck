@@ -6,22 +6,22 @@ pub type Part = (f32, f32, f32, f32);
 
 /// The arms of a line character: up, down, left, right.
 fn arms(c: char) -> Option<[bool; 4]> {
-    let (up, down, left, right) = (1, 2, 4, 8);
+    let (n, y) = (false, true);
     let found = match c {
-        '─' => left | right,
-        '│' => up | down,
-        '┌' | '╭' => down | right,
-        '┐' | '╮' => down | left,
-        '└' | '╰' => up | right,
-        '┘' | '╯' => up | left,
-        '├' => up | down | right,
-        '┤' => up | down | left,
-        '┬' => down | left | right,
-        '┴' => up | left | right,
-        '┼' => up | down | left | right,
+        '─' => [n, n, y, y],
+        '│' => [y, y, n, n],
+        '┌' | '╭' => [n, y, n, y],
+        '┐' | '╮' => [n, y, y, n],
+        '└' | '╰' => [y, n, n, y],
+        '┘' | '╯' => [y, n, y, n],
+        '├' => [y, y, n, y],
+        '┤' => [y, y, y, n],
+        '┬' => [n, y, y, y],
+        '┴' => [y, n, y, y],
+        '┼' => [y, y, y, y],
         _ => return None,
     };
-    Some([up, down, left, right].map(|arm| found & arm != 0))
+    Some(found)
 }
 
 fn lines(c: char, width: f32, height: f32) -> Option<Vec<Part>> {
@@ -96,6 +96,58 @@ mod tests {
         assert!((tall[1].1 + tall[1].3 - 1.0).abs() < 1e-6);
         assert_eq!(parts("┼", 9.0, 18.0).unwrap().len(), 4);
         assert_eq!(parts("╭", 9.0, 18.0), parts("┌", 9.0, 18.0));
+    }
+
+    // The four arms of a line character in a cell of 8 by 16, each as parts of the cell.
+    const UP: Part = (0.375, 0.0, 0.125, 0.5);
+    const DOWN: Part = (0.375, 0.4375, 0.125, 0.5625);
+    const LEFT: Part = (0.0, 0.4375, 0.5, 0.0625);
+    const RIGHT: Part = (0.375, 0.4375, 0.625, 0.0625);
+
+    #[test]
+    fn every_line_character_has_the_arms_it_looks_like() {
+        let table: [(&str, &[Part]); 17] = [
+            ("─", &[LEFT, RIGHT]),
+            ("│", &[UP, DOWN]),
+            ("┌", &[DOWN, RIGHT]),
+            ("╭", &[DOWN, RIGHT]),
+            ("┐", &[DOWN, LEFT]),
+            ("╮", &[DOWN, LEFT]),
+            ("└", &[UP, RIGHT]),
+            ("╰", &[UP, RIGHT]),
+            ("┘", &[UP, LEFT]),
+            ("╯", &[UP, LEFT]),
+            ("├", &[UP, DOWN, RIGHT]),
+            ("┤", &[UP, DOWN, LEFT]),
+            ("┬", &[DOWN, LEFT, RIGHT]),
+            ("┴", &[UP, LEFT, RIGHT]),
+            ("┼", &[UP, DOWN, LEFT, RIGHT]),
+            ("█", &[(0.0, 0.0, 1.0, 1.0)]),
+            ("▄", &[(0.0, 0.5, 1.0, 0.5)]),
+        ];
+        for (text, arms) in table {
+            assert_eq!(parts(text, 8.0, 16.0).unwrap(), arms, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_thicker_cell_gets_a_thicker_line() {
+        let across = parts("│", 16.0, 16.0).unwrap();
+        // Two pixels of sixteen, centered: from the seventh.
+        assert_eq!(across[0].0, 7.0 / 16.0);
+        assert_eq!(across[0].2, 2.0 / 16.0);
+    }
+
+    #[test]
+    fn the_blocks_of_a_half_and_of_an_eighth_fill_their_share() {
+        assert_eq!(parts("▀", 8.0, 16.0), Some(vec![(0.0, 0.0, 1.0, 0.5)]));
+        assert_eq!(parts("▌", 8.0, 16.0), Some(vec![(0.0, 0.0, 0.5, 1.0)]));
+        assert_eq!(parts("▐", 8.0, 16.0), Some(vec![(0.5, 0.0, 0.5, 1.0)]));
+        for (at, text) in "▁▂▃▄▅▆▇█".chars().enumerate() {
+            let tall = (at + 1) as f32 / 8.0;
+            let found = parts(&text.to_string(), 8.0, 16.0);
+            assert_eq!(found, Some(vec![(0.0, 1.0 - tall, 1.0, tall)]), "{text}");
+        }
     }
 
     #[test]
