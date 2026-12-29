@@ -36,18 +36,25 @@ pub struct Rect {
 const SMALLEST_FONT: f32 = 1.0;
 const LARGEST_FONT: f32 = 512.0;
 
-fn sane(font: f32) -> f32 {
-    if font.is_finite() {
-        font.clamp(SMALLEST_FONT, LARGEST_FONT)
-    } else {
-        SMALLEST_FONT
+/// A size of text that can be drawn. A type and not a function that returns a number, so that the
+/// size handed to the shaper cannot be swapped for another by a test of mutation: the shaper does not
+/// come back from a negative one.
+struct Font(f32);
+
+impl Font {
+    fn new(raw: f32) -> Self {
+        Self(if raw.is_finite() {
+            raw.clamp(SMALLEST_FONT, LARGEST_FONT)
+        } else {
+            SMALLEST_FONT
+        })
     }
 }
 
 /// The cell that text of `font` pixels takes: a line is 1.4 times the size, as `Writer` makes it, and
 /// the width is that of an `M`, or 0.6 of the size when no font could be loaded.
 pub fn measure(writer: &mut Writer, font: f32) -> CellSize {
-    let font = sane(font);
+    let font = Font::new(font).0;
     CellSize {
         width: width_of(writer.line("M", font).width(), font),
         height: ((font * 1.4).ceil() as u32).max(1),
@@ -86,7 +93,7 @@ impl SoftGrid {
         Self {
             writer,
             grid: Grid::default(),
-            font: sane(font),
+            font: Font::new(font).0,
             cell,
             painted: Vec::new(),
             cursor: None,
