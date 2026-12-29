@@ -1,0 +1,38 @@
+{ lib, rustPlatform
+# The commit it is built from (`sysdeck-kiosk --version`): the store has no `.git` to ask.
+, revision ? null
+}:
+
+# `sysdeck-kiosk`, a workspace of its own with its own lock file (docs/design/kiosk.md). So far only
+# the prototype of its scanout: dumb buffers through `drm`, no GL, no system library.
+rustPlatform.buildRustPackage {
+  pname = "sysdeck-kiosk";
+  env = lib.optionalAttrs (revision != null) { SYSDECK_COMMIT = revision; };
+  version = "0.1.0";
+
+  src = lib.fileset.toSource {
+    root = ../.;
+    fileset = lib.fileset.unions [
+      # The command line takes its version and license from the workspace.
+      ../Cargo.toml
+      ../crates/sysdeck-cli
+      (lib.fileset.difference ../crates/sysdeck-kiosk (lib.fileset.unions [
+        (lib.fileset.maybeMissing ../crates/sysdeck-kiosk/target)
+        (lib.fileset.maybeMissing ../crates/sysdeck-kiosk/mutants.out)
+        (lib.fileset.maybeMissing ../crates/sysdeck-kiosk/mutants.out.old)
+      ]))
+    ];
+  };
+  # Its own lock file, from its own folder.
+  cargoRoot = "crates/sysdeck-kiosk";
+  buildAndTestSubdir = "crates/sysdeck-kiosk";
+  cargoLock.lockFile = ../crates/sysdeck-kiosk/Cargo.lock;
+  doCheck = false;
+
+  meta = {
+    description = "The compositor of the login screen of sysdeck (the prototype of its scanout)";
+    license = lib.licenses.gpl3Plus;
+    mainProgram = "sysdeck-kiosk";
+    platforms = lib.platforms.linux;
+  };
+}

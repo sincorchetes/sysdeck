@@ -37,6 +37,7 @@ in
     ./zfs-module.nix
     ./backups-module.nix
     ./login-module.nix
+    ./kiosk-module.nix
     ./wm-module.nix
     (lib.mkRemovedOptionModule [ "programs" "sysdeck" "desktop" "enable" ] ''
       The niri session was removed on 2026-12-12. Use programs.sysdeck.wm.session.enable, the

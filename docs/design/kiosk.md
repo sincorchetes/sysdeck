@@ -113,7 +113,7 @@ So **both parts of the criterion are met in the virtual machine** once the mappi
 
 **Plan to measure on real hardware** (before choosing between this path and the GL one):
 
-0. Build it where it will run, from a checkout of `main` (the crate is its own workspace and needs no system library, `drm` is pure Rust): `cd crates/sysdeck-kiosk && devenv shell -- cargo build --release`. The binary is `crates/sysdeck-kiosk/target/release/sysdeck-kiosk`. Nothing is packaged for any distribution until the numbers say the dumb path stays.
+0. Build it where it will run, from a checkout of `main` (the crate is its own workspace and needs no system library, `drm` is pure Rust): `cd crates/sysdeck-kiosk && devenv shell -- cargo build --release`. The binary is `crates/sysdeck-kiosk/target/release/sysdeck-kiosk`. On NixOS, `programs.sysdeck.kiosk.enable = true` installs the program and `sysdeck-kiosk-measure [/dev/dri/cardN [seconds]]`, which runs the six runs below and saves them in `kiosk-cardN.txt` (`nix/README.md`). Nothing is packaged for deb, rpm or Arch until the numbers say the dumb path stays.
 1. A console with no graphical session and no other program holding the card (`systemctl isolate multi-user.target`, or a TTY on a machine that boots to text). Run `sysdeck-kiosk --card /dev/dri/cardN --scenario S --seconds 20 [--keep-mapping]` for the three scenarios, each with and without `--keep-mapping`, and keep the output. All six runs of one card, saved to a file (about six minutes at 20 s each, run from a TTY, as the user who owns the card through `video`/`seat`, or as root):
 
    ```sh
