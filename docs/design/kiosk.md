@@ -98,3 +98,20 @@ The user's rule (2026-12-29): if there is a risk from `unsafe`, **all** the code
 **Against the criterion** (a blinking cursor under 5 % of a core at 4K, a whole change in one frame): the blink passes by far (0.74 %). A whole change at 4K does **not** fit with margin (89 % of a frame to copy, and it did not hold 75 Hz); a login screen does not repaint every pixel at every frame, but it does once when it appears. **What this does not say:** it is a virtual card whose memory is read and written through a window of the machine, not a real one, and it was not measured on a 4K monitor. And the 10.9 % of the moving rectangle is probably not the copy but the mapping: each frame maps the whole 33 MB buffer and unmaps it (the `DumbMapping` borrows the buffer, so it cannot be kept in the struct in safe Rust). **Next measurements:** keep the mapping (one way in safe Rust is to give the two buffers a lifetime of the process), and repeat on the 4K of the laptop and on a real card, before deciding between the dumb path and the GL one.
 
 **`unsafe` of this path:** none of ours. `drm` has 51 and `drm-ffi` 81 (the ioctls and the mapping), and `rustix`, which they stand on, is large (1,670) but only its `poll` and the `ioctl` wrappers are reached. For comparison, the fork has 337, mostly GL calls. They enter the audit of the kiosk's graph in the order above.
+
+**With the mapping kept (2026-12-29, same virtual 4K card, `--keep-mapping`):** the hypothesis above was right. The two buffers are mapped once (the mapping borrows its buffer, so in safe Rust the buffer is leaked and lives as long as the process; the kernel frees it when the kiosk ends, which is why it is a flag of the prototype and not yet how the kiosk will hold its buffers: a screen that is unplugged must give its buffers back).
+
+| 3840x2160 at 75 Hz | Mapped at each frame | Mapping kept |
+| --- | --- | --- |
+| cursor of the field blinks | 0.74 to 1.7 % of a core | 0.12 % |
+| a small rectangle at every frame | 10.8 % (0.83 ms a copy) | 0.87 % (17 us a copy) |
+| every pixel at every frame | 49.7 %, 299 frames of 600 (does not hold 75 Hz) | 24.1 %, 599 frames of 600 (2.2 ms a copy, holds 75 Hz) |
+
+So **both parts of the criterion are met in the virtual machine** once the mapping is kept: the blink is far under 5 %, and a whole change fits in a frame with margin. It still says nothing of a real card.
+
+**Plan to measure on real hardware** (before choosing between this path and the GL one):
+
+1. A console with no graphical session and no other program holding the card (`systemctl isolate multi-user.target`, or a TTY on a machine that boots to text). Run `sysdeck-kiosk --card /dev/dri/cardN --scenario S --seconds 20 [--keep-mapping]` for the three scenarios, each with and without `--keep-mapping`, and keep the output.
+2. The laptop (Intel), with its own panel and then with the 4K monitor: say which card each `cardN` is (`ls -l /dev/dri/by-path`) and the resolution and refresh rate printed. A card that is also driven by a discrete GPU (the RTX 4060 Ti) is measured on its own, with the monitor on that one.
+3. What to bring back: the three blocks of output of each combination, the model of the card and the driver, and whether the picture was seen (a flat color that changes, no tearing at the top, nothing black). That last is not in the numbers and is the first thing to look at.
+4. Decision: if every case holds the refresh rate with the mapping kept and the blink and a small rectangle stay under 5 %, the kiosk keeps the dumb path. If a real card is far slower than the virtual one (writes to the buffer that are not cached), the GL path is measured next on the same machine, so the two are compared where it matters.

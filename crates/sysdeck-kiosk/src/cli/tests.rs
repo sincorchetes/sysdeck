@@ -20,6 +20,7 @@ fn no_arguments_are_the_defaults() {
             card: PathBuf::from("/dev/dri/card0"),
             scenario: Scenario::Cursor,
             limit: Duration::from_secs(10),
+            keep_mapping: false,
         })
     );
 }
@@ -33,6 +34,7 @@ fn the_options_are_read() {
         "full",
         "--seconds",
         "3",
+        "--keep-mapping",
     ]);
     assert_eq!(
         result,
@@ -40,6 +42,7 @@ fn the_options_are_read() {
             card: PathBuf::from("/dev/dri/card1"),
             scenario: Scenario::Full,
             limit: Duration::from_secs(3),
+            keep_mapping: true,
         })
     );
 }

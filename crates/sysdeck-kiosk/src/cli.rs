@@ -35,6 +35,12 @@ const OPTIONS: &[Opt<'static>] = &[
         value: Some("N"),
         help: "how long to run, 1 to 600 (default 10)",
     },
+    Opt {
+        long: "keep-mapping",
+        short: None,
+        value: None,
+        help: "map each buffer once and keep it, instead of at every frame",
+    },
 ];
 
 const SPEC: Spec<'static> = Spec {
@@ -53,6 +59,8 @@ pub struct Bench {
     pub card: PathBuf,
     pub scenario: Scenario,
     pub limit: Duration,
+    /// Map each buffer once and keep it, instead of at every frame.
+    pub keep_mapping: bool,
 }
 
 /// Reads the arguments of the process. `Err` is the code to end with, after the help, the version
@@ -97,6 +105,7 @@ fn bench(parsed: &Parsed<'_>) -> Result<Bench, String> {
         card: PathBuf::from(card),
         scenario,
         limit: Duration::from_secs(seconds),
+        keep_mapping: parsed.has("keep-mapping"),
     })
 }
 
