@@ -111,7 +111,14 @@ So **both parts of the criterion are met in the virtual machine** once the mappi
 
 **Plan to measure on real hardware** (before choosing between this path and the GL one):
 
-1. A console with no graphical session and no other program holding the card (`systemctl isolate multi-user.target`, or a TTY on a machine that boots to text). Run `sysdeck-kiosk --card /dev/dri/cardN --scenario S --seconds 20 [--keep-mapping]` for the three scenarios, each with and without `--keep-mapping`, and keep the output.
+0. Build it where it will run, from a checkout of `main` (the crate is its own workspace and needs no system library, `drm` is pure Rust): `cd crates/sysdeck-kiosk && devenv shell -- cargo build --release`. The binary is `crates/sysdeck-kiosk/target/release/sysdeck-kiosk`. Nothing is packaged for any distribution until the numbers say the dumb path stays.
+1. A console with no graphical session and no other program holding the card (`systemctl isolate multi-user.target`, or a TTY on a machine that boots to text). Run `sysdeck-kiosk --card /dev/dri/cardN --scenario S --seconds 20 [--keep-mapping]` for the three scenarios, each with and without `--keep-mapping`, and keep the output. All six runs of one card, saved to a file (about six minutes at 20 s each, run from a TTY, as the user who owns the card through `video`/`seat`, or as root):
+
+   ```sh
+   for s in blink cursor full; do for k in "" --keep-mapping; do
+     echo "== $s $k"; ./sysdeck-kiosk --card /dev/dri/cardN --scenario $s --seconds 20 $k
+   done; done 2>&1 | tee kiosk-cardN.txt
+   ```
 2. The laptop (Intel), with its own panel and then with the 4K monitor: say which card each `cardN` is (`ls -l /dev/dri/by-path`) and the resolution and refresh rate printed. A card that is also driven by a discrete GPU (the RTX 4060 Ti) is measured on its own, with the monitor on that one.
 3. What to bring back: the three blocks of output of each combination, the model of the card and the driver, and whether the picture was seen (a flat color that changes, no tearing at the top, nothing black). That last is not in the numbers and is the first thing to look at.
 4. Decision: if every case holds the refresh rate with the mapping kept and the blink and a small rectangle stay under 5 %, the kiosk keeps the dumb path. If a real card is far slower than the virtual one (writes to the buffer that are not cached), the GL path is measured next on the same machine, so the two are compared where it matters.
