@@ -77,3 +77,24 @@ The user's rule (2026-12-29): if there is a risk from `unsafe`, **all** the code
 - Mirror versus one output (above).
 - Whether the kiosk uses the GL renderer at all: the greeter is a text screen, and a pixman or software path would remove the whole of `backend/renderer/gles` and EGL from the build and from the audit. It costs the smooth drawing of `sysdeck-window` on a high-resolution panel. To be measured before the renderer is chosen, because it is the biggest single cut of `unsafe` available.
 - Touch and the on-screen keyboard.
+
+## Prototype of the scanout (2026-12-29)
+
+**Decided by the user (2026-12-29):** the software path lives in `sysdeck-kiosk` and uses the `drm` crate directly. `sysdeck-compositor` is not touched and keeps `sysdeck-wm` as its only consumer. A mode of `sysdeck-window --greeter` with no GPU comes as a second step, after these numbers: without it, taking GL out of the compositor would only move it to the greeter's process.
+
+`crates/sysdeck-kiosk` (a workspace of its own, `unsafe_code = "forbid"`, the lints of `sysdeck-wm`) so far holds only the scanout and a benchmark: `DumbScanout` keeps two dumb buffers, copies the damaged rectangles of a `wl_shm`-like picture into the one that is not shown (the damage of this frame and of the one before, since that buffer is two frames old; more than 16 rectangles become the whole picture) and flips. The wait for the flip is bounded to one second. The pure parts (copy with bounds, the damage history, the report) have 24 tests and no surviving mutant (one equivalent one, `<` against `<=` on a clock, is excluded and said so in `.cargo/mutants.toml`); the card itself is not mutated, it is measured. **The prototype uses the legacy `set_crtc` and `page_flip`, not an atomic commit**: it is a measurement, and the atomic path is built with the kiosk.
+
+**Measured**, AlmaLinux 10 (kernel 6.12) under KVM, the virtual `bochs-drm` card, 75 Hz (a frame is 13.3 ms), 8 seconds each:
+
+| Screen | Scenario | Copy (mean / p99) | CPU of one core |
+| --- | --- | --- | --- |
+| 1280x800 | cursor of the field blinks (2 a second) | 0.41 ms / 3.3 ms | 0.12 % |
+| 1280x800 | a small rectangle at every frame | 0.15 ms / 0.19 ms | 1.9 % |
+| 1280x800 | every pixel at every frame | 1.5 ms / 1.9 ms | 12.8 % |
+| 3840x2160 | cursor of the field blinks | 2.7 ms / 29.9 ms (the first frame) | 0.74 % |
+| 3840x2160 | a small rectangle at every frame | 0.85 ms / 0.91 ms | 10.9 % |
+| 3840x2160 | every pixel at every frame | 11.9 ms / 13.2 ms | 50.4 % (37 frames a second, not 75) |
+
+**Against the criterion** (a blinking cursor under 5 % of a core at 4K, a whole change in one frame): the blink passes by far (0.74 %). A whole change at 4K does **not** fit with margin (89 % of a frame to copy, and it did not hold 75 Hz); a login screen does not repaint every pixel at every frame, but it does once when it appears. **What this does not say:** it is a virtual card whose memory is read and written through a window of the machine, not a real one, and it was not measured on a 4K monitor. And the 10.9 % of the moving rectangle is probably not the copy but the mapping: each frame maps the whole 33 MB buffer and unmaps it (the `DumbMapping` borrows the buffer, so it cannot be kept in the struct in safe Rust). **Next measurements:** keep the mapping (one way in safe Rust is to give the two buffers a lifetime of the process), and repeat on the 4K of the laptop and on a real card, before deciding between the dumb path and the GL one.
+
+**`unsafe` of this path:** none of ours. `drm` has 51 and `drm-ffi` 81 (the ioctls and the mapping), and `rustix`, which they stand on, is large (1,670) but only its `poll` and the `ioctl` wrappers are reached. For comparison, the fork has 337, mostly GL calls. They enter the audit of the kiosk's graph in the order above.

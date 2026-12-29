@@ -2,7 +2,7 @@
 members = ["crates/*"]
 # sysdeck-wm is a workspace of its own: it depends on a commit of sysdeck-compositor and has its
 # own lock file (docs/design/compositor.md).
-exclude = ["vendor", "crates/sysdeck-wm"]
+exclude = ["vendor", "crates/sysdeck-wm", "crates/sysdeck-kiosk"]
 resolver = "3"
 
 [workspace.package]

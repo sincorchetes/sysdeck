@@ -1,0 +1,7 @@
+# The loop of the benchmark ends when the time is over: `<` and `<=` differ only when the clock
+# reads exactly the limit, which no test can arrange. The scanout, the card and the output need a
+# display and are measured in a virtual machine (docs/design/kiosk.md), so they are not mutated.
+exclude_re = [
+    "src/bench.rs:\\d+:\\d+: replace < with <= in run",
+]
+exclude_globs = ["src/scanout.rs", "src/output.rs", "src/card.rs", "src/main.rs"]
