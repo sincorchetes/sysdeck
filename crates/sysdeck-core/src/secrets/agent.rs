@@ -2,24 +2,27 @@
 
 use std::sync::{
     Arc, Mutex,
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 
 use std::{collections::HashMap, path::PathBuf};
 
 use tokio::sync::mpsc;
-use zbus::{ObjectPath, interface};
+use zbus::{Connection, ObjectPath, fdo, interface, message::Header};
 
 use super::{
-    Question,
+    Question, SERVICE,
     dialog::{self, Request},
     fields::{self, Settings},
 };
+use crate::dbus::owner::{Refused, require_owner};
 
 /// The flag that says the user may be asked. Without it nobody is asked.
 const ALLOW_INTERACTION: u32 = 0x1;
 /// Longest name of a connection kept.
 const MAX_NAME: usize = 64;
+/// Most login windows of plugins open at once, as many as the questions that may wait.
+pub(super) const MOST_DIALOGS: usize = 4;
 
 /// The errors NetworkManager understands from a secret agent.
 #[derive(zbus::DBusError, Debug)]
@@ -33,6 +36,39 @@ pub enum AgentError {
 
 fn no_secrets() -> AgentError {
     AgentError::NoSecrets("nothing to ask".into())
+}
+
+/// The agent is served on the system bus, where every user of the machine has a connection: it
+/// answers the connection that holds the name of NetworkManager now, and nobody else, as the
+/// agent of the keyring does. The policy of the bus that NetworkManager installs is not ours
+/// to count on.
+async fn only_networkmanager(system: &Connection, header: &Header<'_>) -> Result<(), AgentError> {
+    require_owner(system, header.sender(), SERVICE)
+        .await
+        .map_err(|Refused(why)| {
+            eprintln!("sysdeck: the secret agent of NetworkManager was called and {why}");
+            AgentError::ZBus(fdo::Error::AccessDenied(why).into())
+        })
+}
+
+/// A place taken among the login windows open at once, given back when it is dropped.
+struct Opened<'a>(&'a AtomicUsize);
+
+impl<'a> Opened<'a> {
+    /// A place, if there is one left.
+    fn take(open: &'a AtomicUsize) -> Option<Self> {
+        open.try_update(Ordering::SeqCst, Ordering::SeqCst, |now| {
+            (now < MOST_DIALOGS).then(|| now.saturating_add(1))
+        })
+        .ok()
+        .map(|_| Self(open))
+    }
+}
+
+impl Drop for Opened<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 /// A question that has been sent and not answered yet, so a cancellation finds it.
@@ -49,6 +85,8 @@ pub struct Agent {
     plugin_dirs: Vec<PathBuf>,
     /// Who must own the file of a plugin: root.
     plugin_owner: u32,
+    /// How many login windows of plugins are open now.
+    dialogs: AtomicUsize,
 }
 
 impl Agent {
@@ -56,6 +94,7 @@ impl Agent {
         Self {
             questions,
             pending: Mutex::new(Vec::new()),
+            dialogs: AtomicUsize::new(0),
             plugin_dirs: dialog::PLUGIN_DIRS.iter().map(PathBuf::from).collect(),
             plugin_owner: 0,
         }
@@ -89,6 +128,12 @@ impl Agent {
             service: service.to_owned(),
             data: strings(vpn.get("data")),
             secrets: strings(vpn.get("secrets")),
+        };
+        // Each window is a process and a thread for up to `WAIT`: one more than the bound is
+        // not started, and NetworkManager is told there are no secrets.
+        let Some(_opened) = Opened::take(&self.dialogs) else {
+            eprintln!("sysdeck: a login window of a VPN was not opened: {MOST_DIALOGS} are open");
+            return Some(Err(no_secrets()));
         };
         let said = dialog::ask(program, request, dialog::WAIT).await;
         Some(match said {
@@ -142,6 +187,8 @@ fn name_of(connection: &Settings) -> String {
 
 #[interface(name = "org.freedesktop.NetworkManager.SecretAgent")]
 impl Agent {
+    // The signature is NetworkManager's, and the bus adds who calls.
+    #[allow(clippy::too_many_arguments)]
     async fn get_secrets(
         &self,
         connection: Settings,
@@ -149,7 +196,10 @@ impl Agent {
         setting_name: String,
         hints: Vec<String>,
         flags: u32,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] system: &Connection,
     ) -> Result<Settings, AgentError> {
+        only_networkmanager(system, &header).await?;
         if flags & ALLOW_INTERACTION == 0 || !fields::supported(&setting_name) {
             return Err(no_secrets());
         }
@@ -188,7 +238,14 @@ impl Agent {
     }
 
     /// NetworkManager gave up on a request: what is shown for it can go.
-    fn cancel_get_secrets(&self, connection_path: ObjectPath<'_>, setting_name: String) {
+    async fn cancel_get_secrets(
+        &self,
+        connection_path: ObjectPath<'_>,
+        setting_name: String,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] system: &Connection,
+    ) -> Result<(), AgentError> {
+        only_networkmanager(system, &header).await?;
         let pending = self
             .pending
             .lock()
@@ -198,7 +255,10 @@ impl Agent {
                 p.cancelled.store(true, Ordering::SeqCst);
             }
         }
+        Ok(())
     }
+
+    // Saving and deleting do nothing and tell nothing, so there is no caller to check.
 
     /// Nothing is kept by this agent, so there is nothing to save.
     fn save_secrets(&self, _connection: Settings, _connection_path: ObjectPath<'_>) {}

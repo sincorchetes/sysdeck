@@ -185,7 +185,7 @@ async fn the_job_registers_the_agent_and_sends_what_networkmanager_asks_to_the_p
         LONG,
     ));
     let _keep = commands;
-    let caller = fake.bus.connect().await;
+    let caller = fake.server.clone();
     let call = tokio::spawn(async move {
         let proxy = Proxy::new(
             &caller,

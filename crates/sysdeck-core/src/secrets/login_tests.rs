@@ -77,20 +77,91 @@ async fn vpn_call_with(
     zbus::Result<HashMap<String, HashMap<String, OwnedVariant>>>,
     bool,
 ) {
-    use std::os::unix::fs::MetadataExt;
-    let bus = PrivateBus::start();
-    let _manager = manager(&bus, &Log::default(), true).await;
-    let agent = bus.connect().await;
-    let (tx, mut questions) = mpsc::channel(4);
-    let owner = std::fs::metadata(&plugin.0).unwrap().uid();
-    agent
-        .object_server()
-        .at(
-            PATH,
-            super::agent::Agent::new(tx).with_plugins(vec![plugin.0.clone()], owner),
-        )
-        .await
-        .unwrap();
+    let mut served = Served::new(plugin).await;
+    let call = served.call(service, uuid, data, secrets);
+    let questions = &mut served.questions;
+    // A VPN that asks for a password is asked in the program; give it a way out to end the call.
+    timeout(WAIT, async {
+        tokio::select! {
+            result = call => (result.unwrap(), false),
+            question = questions.recv() => {
+                question.unwrap().refuse();
+                (Err(zbus::Error::Failure("asked".into())), true)
+            }
+        }
+    })
+    .await
+    .expect("an answer")
+}
+
+/// An agent that knows where the plugins are, on a bus where NetworkManager is.
+struct Served {
+    _bus: PrivateBus,
+    /// The connection that holds the name of NetworkManager, which calls the agent.
+    manager: zbus::Connection,
+    agent: zbus::Connection,
+    questions: mpsc::Receiver<super::Question>,
+}
+
+impl Served {
+    async fn new(plugin: &Plugin) -> Self {
+        use std::os::unix::fs::MetadataExt;
+        let bus = PrivateBus::start();
+        let manager = manager(&bus, &Log::default(), true).await;
+        let agent = bus.connect().await;
+        let (tx, questions) = mpsc::channel(4);
+        let owner = std::fs::metadata(&plugin.0).unwrap().uid();
+        agent
+            .object_server()
+            .at(
+                PATH,
+                super::agent::Agent::new(tx).with_plugins(vec![plugin.0.clone()], owner),
+            )
+            .await
+            .unwrap();
+        Self {
+            _bus: bus,
+            manager,
+            agent,
+            questions,
+        }
+    }
+
+    /// The call of NetworkManager for a VPN of the service `service`, running on its own.
+    fn call(
+        &self,
+        service: &str,
+        uuid: &str,
+        data: &HashMap<String, String>,
+        secrets: &HashMap<String, String>,
+    ) -> tokio::task::JoinHandle<zbus::Result<HashMap<String, HashMap<String, OwnedVariant>>>> {
+        let (caller, name) = (
+            self.manager.clone(),
+            self.agent.unique_name().unwrap().to_string(),
+        );
+        let args = request(service, uuid, data, secrets);
+        tokio::spawn(async move {
+            let proxy = Proxy::new(&caller, name, PATH, AGENT).await?;
+            proxy.call("GetSecrets", &args).await
+        })
+    }
+}
+
+type Request = (
+    HashMap<String, HashMap<String, OwnedVariant>>,
+    zbus::OwnedObjectPath,
+    &'static str,
+    Vec<String>,
+    u32,
+);
+
+/// What NetworkManager sends for the VPN of a connection called `work`.
+fn request(
+    service: &str,
+    uuid: &str,
+    data: &HashMap<String, String>,
+    secrets: &HashMap<String, String>,
+) -> Request {
     let text = |value: &str| Variant::from(value.to_owned()).try_to_owned().unwrap();
     let connection = HashMap::from([
         (
@@ -115,25 +186,56 @@ async fn vpn_call_with(
             ]),
         ),
     ]);
-    let caller = bus.connect().await;
-    let name = agent.unique_name().unwrap().to_string();
-    let proxy = Proxy::new(&caller, name, PATH, AGENT).await.unwrap();
-    let path = zbus::ObjectPath::try_from("/org/freedesktop/NetworkManager/Settings/1").unwrap();
-    let hints: Vec<String> = Vec::new();
-    let args = (connection, path, "vpn", hints, INTERACTIVE);
-    let call = proxy.call("GetSecrets", &args);
-    // A VPN that asks for a password is asked in the program; give it a way out to end the call.
+    let path =
+        zbus::OwnedObjectPath::try_from("/org/freedesktop/NetworkManager/Settings/1").unwrap();
+    (connection, path, "vpn", Vec::new(), INTERACTIVE)
+}
+
+#[tokio::test]
+async fn no_more_than_the_most_login_windows_are_open_at_once() {
+    // Each window says it started and waits for the test to let it go.
+    let plugin = Plugin::new("");
+    let dir = plugin.0.display().to_string();
+    sysdeck_testutil::write_executable(
+        &plugin.0.join("auth-dialog"),
+        &format!(
+            "#!/bin/sh\ncat > /dev/null\ntouch {dir}/started.$$\n\
+             while [ ! -e {dir}/go ]; do sleep 0.05; done\nprintf 'cookie\\nabc\\n\\n\\n'\n"
+        ),
+    );
+    let served = Served::new(&plugin).await;
+    let none = HashMap::new();
+    let service = "org.freedesktop.NetworkManager.openconnect";
+    let open: Vec<_> = (0..super::agent::MOST_DIALOGS)
+        .map(|_| served.call(service, "97e31376", &none, &none))
+        .collect();
+    let started = || {
+        std::fs::read_dir(&plugin.0)
+            .unwrap()
+            .filter(|entry| {
+                let name = entry.as_ref().unwrap().file_name();
+                name.to_string_lossy().starts_with("started.")
+            })
+            .count()
+    };
     timeout(WAIT, async {
-        tokio::select! {
-            result = call => (result, false),
-            question = questions.recv() => {
-                question.unwrap().refuse();
-                (Err(zbus::Error::Failure("asked".into())), true)
-            }
+        while started() < super::agent::MOST_DIALOGS {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
     })
     .await
-    .expect("an answer")
+    .expect("the windows started");
+    let more = served.call(service, "97e31376", &none, &none);
+    let error = timeout(WAIT, more).await.unwrap().unwrap().unwrap_err();
+    assert!(error_name(&error).ends_with("Error.NoSecrets"), "{error:?}");
+    assert_eq!(started(), super::agent::MOST_DIALOGS, "no other window");
+    std::fs::write(plugin.0.join("go"), "").unwrap();
+    for call in open {
+        timeout(WAIT, call).await.unwrap().unwrap().unwrap();
+    }
+    // The places were given back: one more window opens.
+    let again = served.call(service, "97e31376", &none, &none);
+    timeout(WAIT, again).await.unwrap().unwrap().unwrap();
 }
 
 #[tokio::test]
