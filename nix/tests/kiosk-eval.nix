@@ -51,6 +51,18 @@ let
   withKioskSoft = login {
     programs.sysdeck.login = { compositor = "sysdeck-kiosk"; window = "sysdeck-softwindow"; };
   };
+  # The card of the kiosk, by its PCI address (the one that does not move when there are two GPUs).
+  thePath = "/dev/dri/by-path/pci-0000:73:00.0-card";
+  withCard = login {
+    programs.sysdeck.login = { compositor = "sysdeck-kiosk"; window = "sysdeck-softwindow"; card = thePath; };
+  };
+  cageWithCard = login { programs.sysdeck.login.card = thePath; };
+  withBadCard = login {
+    programs.sysdeck.login = {
+      compositor = "sysdeck-kiosk"; window = "sysdeck-softwindow";
+      card = "dri/card0; rm -rf /";
+    };
+  };
   # The limits of the audit (F2, F3) that the unit of the greeter has, of the ones that are for the kiosk.
   limitsOf = config: lib.filterAttrs (name: _: builtins.elem name [ "LimitNOFILE" "MemoryMax" "TasksMax" ])
     config.systemd.services.sysdeck-greeter.serviceConfig;
@@ -96,8 +108,21 @@ assert lib.assertMsg (limitsOf withKioskSoft == { LimitNOFILE = 1024; MemoryMax 
   "the unit of the kiosk does not have the limits of the audit";
 assert lib.assertMsg (limitsOf byDefault == { })
   "the unit of cage got limits that are for the kiosk";
+assert lib.assertMsg (failed withCard == [ ]) "the kiosk with a card is refused";
+assert lib.assertMsg (builtins.length (failed cageWithCard) == 1
+  && lib.hasInfix "card of the kiosk" (builtins.head (failed cageWithCard)).message)
+  "a card is accepted with cage, or refused without saying why";
+assert lib.assertMsg (!(builtins.tryEval withBadCard.programs.sysdeck.login.card).success)
+  "a card that is not a path of /dev is accepted (it goes into a script)";
 pkgs.runCommand "sysdeck-kiosk-eval" { } ''
   ls ${run} > /dev/null
+  # The card goes to the kiosk as it was said (with a name that has a colon in it, which a shell leaves alone),
+  # and without one the kiosk gets none: it is not told card0 by the module, which would be the same as the
+  # default of the program and no help.
+  script=${withCard.systemd.services.sysdeck-greeter.serviceConfig.ExecStart}
+  tail -n 1 $script | grep -qF 'sysdeck-kiosk --serve --card /dev/dri/by-path/pci-0000:73:00.0-card -- env -u DISPLAY'
+  script=${withKioskSoft.systemd.services.sysdeck-greeter.serviceConfig.ExecStart}
+  if tail -n 1 $script | grep -q -e '--card'; then echo "a card nobody said" >&2; exit 1; fi
   # The command of the first try is installed with the kiosk (building it is what shellchecks it), runs the
   # programs of this configuration, and refuses to run where it should not.
   try=${tryOf on}/bin/sysdeck-kiosk-try

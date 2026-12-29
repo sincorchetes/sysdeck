@@ -15,6 +15,9 @@ import ./login.nix {
   inherit pkgs;
   window = "sysdeck-softwindow";
   compositor = "sysdeck-kiosk";
+  # The card is said by its PCI address, as a machine with two GPUs says it (the address is the one of the virtual card
+  # of qemu in this machine): the kiosk opens it through the link, which logind follows.
+  card = "/dev/dri/by-path/pci-0000:00:05.0-card";
   # Two screens: the kiosk shows the same greeter on both.
   outputs = 2;
   # qemu says that its second head is disconnected when no window shows it, so the kernel is told to treat it as
@@ -31,6 +34,9 @@ import ./login.nix {
     print(machine.succeed("grep -H . /sys/class/drm/card*-Virtual-*/status /sys/class/drm/card*-Virtual-*/enabled"))
     assert machine.succeed("cat /sys/class/drm/card*-Virtual-*/enabled | grep -c '^enabled$'").strip() == "2"
     machine.succeed("journalctl -b --no-pager | grep -F '2 screen(s) show the greeter, the picture is 1280x800'")
+
+    # The kiosk was started with the card that the configuration says.
+    assert "--card /dev/dri/by-path/pci-0000:00:05.0-card" in machine.succeed("ps -u sysdeck-greeter -o args= | grep -F sysdeck-kiosk")
 
     # The kiosk shows the greeter, not cage, and the window is its child.
     machine.fail("pgrep -x cage")

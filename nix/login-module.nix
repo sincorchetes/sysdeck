@@ -9,37 +9,12 @@ let
   libexec = "${cfg.package}/libexec/sysdeck-login";
   keyboard = config.services.xserver.xkb;
 
-  # cage with no Xwayland. Built with it, cage listens for X programs on a socket that any user of
-  # the machine can connect to (an abstract one), and starts an X server as the user of the login
-  # screen for the first that does. The package takes its wlroots under a name that has the
-  # version in it.
-  wlrootsOfCage = lib.findFirst (lib.hasPrefix "wlroots") null
-    (lib.attrNames (lib.functionArgs pkgs.cage.override));
-  cage = assert wlrootsOfCage != null; pkgs.cage.override {
-    ${wlrootsOfCage} = pkgs.${wlrootsOfCage}.override { enableXWayland = false; };
-  };
-
   kiosk = cfg.compositor == "sysdeck-kiosk";
 
-  # The line that starts the compositor, as the script of the other distributions has it, and what it is
-  # with the kiosk: the kiosk starts the program itself, with a socket of its own (`--serve`), and the
-  # program is not given an X server it would not find (the kiosk makes none and sets no DISPLAY).
-  cageLine = "exec /usr/bin/cage -s -m last -- env -u DISPLAY @LIBEXEC@/sysdeck-window --greeter";
-  kioskLine = "exec ${config.programs.sysdeck.kiosk.package}/bin/sysdeck-kiosk --serve -- "
-    + "env -u DISPLAY ${libexec}/${cfg.window} --greeter";
-
-  # The script is the one of the other distributions, which start `sysdeck-window`: here the program
-  # that draws the greeter is the one that was chosen, and the compositor too. The longer match goes first,
-  # and what a match is replaced with is not looked at again, so the line of the kiosk is written whole.
-  greeterCompositor = pkgs.writeTextFile {
-    name = "sysdeck-greeter-compositor";
-    executable = true;
-    text = builtins.replaceStrings
-      ([ "/usr/bin/cage" "@LIBEXEC@/sysdeck-window" "@LIBEXEC@/sysdeck-kiosk" "@LIBEXEC@" ]
-        ++ lib.optional kiosk cageLine)
-      ([ "${cage}/bin/cage" "${libexec}/${cfg.window}" "${config.programs.sysdeck.kiosk.package}/bin/sysdeck-kiosk" libexec ]
-        ++ lib.optional kiosk kioskLine)
-      (builtins.readFile ../packaging/login/greeter-compositor);
+  # The script that starts the compositor, with the programs of this configuration (`login-launcher.nix`).
+  greeterCompositor = import ./login-launcher.nix {
+    inherit lib pkgs cfg libexec;
+    kioskPackage = config.programs.sysdeck.kiosk.package;
   };
 
   # What the two units have in common.
@@ -70,11 +45,24 @@ in
       default = "cage";
       description = ''
         The compositor that shows the greeter. `cage` is the one that works on real machines.
-        `sysdeck-kiosk` is the one that is to replace it (docs/design/kiosk.md): it draws nothing, it shows
-        what the greeter draws with the processor, so it needs `window = "sysdeck-softwindow"` (the build
-        fails with a message otherwise). It has been tried in a virtual machine
-        (`nix/tests/login-kiosk.nix`) and not yet on a real machine. Its unit also has the limits of
-        descriptors, memory and tasks that its audit asks for (`docs/design/kiosk-audit.md`, F2 and F3).
+        `sysdeck-kiosk` is the one that is to replace it (docs/design/kiosk.md): it shows what the greeter
+        draws with the processor, so it needs `window = "sysdeck-softwindow"`. Tried in a virtual machine
+        (`nix/tests/login-kiosk.nix`), not yet on a real one. Its unit has the limits of descriptors,
+        memory and tasks that its audit asks for (`docs/design/kiosk-audit.md`, F2 and F3).
+      '';
+    };
+
+    card = lib.mkOption {
+      type = lib.types.nullOr (lib.types.strMatching "/dev/[^[:space:]]+");
+      default = null;
+      example = "/dev/dri/by-path/pci-0000:73:00.0-card";
+      description = ''
+        The card that the kiosk shows the greeter on, for `compositor = "sysdeck-kiosk"`. With `null` it is
+        `/dev/dri/card0`, and **on a machine with two GPUs that number is whichever the kernel found
+        first**, which can be the one with no screen, or another from one boot to the next (a card that is
+        given to a virtual machine, for one). The path by PCI address, `/dev/dri/by-path/pci-…-card`
+        (`ls -l /dev/dri/by-path`), is the same on every boot. Only one card is used: the screens of
+        another are not shown.
       '';
     };
 
@@ -84,11 +72,9 @@ in
       description = ''
         The program that draws the greeter inside the compositor. `sysdeck-window` draws with the GPU
         (wgpu) and is the one that works on a real machine. `sysdeck-softwindow` draws with the
-        processor and `wl_shm`, so the screen needs no GPU stack, and writes only the rows of the
-        screen that changed (docs/design/kiosk.md, "The greeter with no GPU"): it is for the kiosk
-        that is to replace `cage`. It is tried in a virtual machine under `cage` (`nix/tests/login-software.nix`)
-        and has not been run on a real machine: its text has a fixed size, follows no scale of the
-        screen and has no italic. Off by default.
+        processor and `wl_shm` (docs/design/kiosk.md, "The greeter with no GPU"): it is for the kiosk.
+        Tried in a virtual machine (`nix/tests/login-software.nix`), not on a real one; its text has a
+        fixed size, follows no scale and has no italic.
       '';
     };
 
@@ -102,6 +88,12 @@ in
 
   config = lib.mkIf cfg.enable {
     assertions = [{
+      assertion = cfg.card == null || kiosk;
+      message = ''
+        programs.sysdeck.login.card is the card of the kiosk: set programs.sysdeck.login.compositor =
+        "sysdeck-kiosk" with it (cage chooses its own card).
+      '';
+    } {
       assertion = !kiosk || cfg.window == "sysdeck-softwindow";
       message = ''
         programs.sysdeck.login.compositor = "sysdeck-kiosk" shows what the greeter draws with the

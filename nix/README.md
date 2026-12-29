@@ -266,6 +266,13 @@ Test: `nix-build nix/tests/settings-eval.nix` (an evaluation, no virtual machine
   (`docs/design/kiosk-audit.md`, F2 and F3). `nix/tests/login-kiosk.nix` runs the whole cycle of
   `nix/tests/login.nix` with it, in a virtual machine (it needs `/dev/kvm`), and checks the limits, what the
   window was and was not given, and a change of console and back. Not tried on a real machine.
+- `programs.sysdeck.login.card` (`null`, which is `/dev/dri/card0`): the card that the kiosk shows the greeter
+  on. **With two GPUs, say it**: the number of `cardN` is whichever the kernel found first (or the one that a
+  virtual machine took), so use the path by PCI address, the same on every boot:
+  `programs.sysdeck.login.card = "/dev/dri/by-path/pci-0000:73:00.0-card";` (`ls -l /dev/dri/by-path`).
+  Only that card is used. Only for `compositor = "sysdeck-kiosk"` (an assertion says so); `kiosk-eval` checks
+  that it reaches the script and that a value that is not a path of `/dev` is refused, and the virtual
+  machine opens the kiosk through such a link.
 - `programs.sysdeck.login.window` (`sysdeck-window`): the program that draws the greeter inside the
   compositor. `sysdeck-softwindow` draws with the CPU and `wl_shm`, with no GPU stack
   (`docs/design/kiosk.md`, "The greeter with no GPU"). `nix/tests/login-software.nix` runs the whole
