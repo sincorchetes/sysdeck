@@ -1,0 +1,14 @@
+[package]
+name = "sysdeck-softgrid"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "A terminal screen drawn with the CPU into the pixels of a surface, only the rows that changed: the greeter of the kiosk, with no GPU"
+
+[dependencies]
+sysdeck-canvas.workspace = true
+sysdeck-grid.workspace = true
+vt100 = "0.18.1"
+
+[lints]
+workspace = true

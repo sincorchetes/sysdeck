@@ -7905,6 +7905,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-softgrid"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-canvas",
+ "sysdeck-grid",
+ "vt100",
+]
+
+[[package]]
 name = "sysdeck-sound"
 version = "0.1.0"
 dependencies = [

@@ -173,3 +173,13 @@ What is cheap on both cards is what a login screen does most (a blink, a few cha
 3. **Measure before choosing**: the card on the host (no VFIO) with a monitor, at 1080p and at 4K, to see whether the 0.7 GB/s is the card or the guest, and whether the picture is clean. Not tried: wider or non-temporal stores for the copy, which write-combined memory may favor.
 
 The recommendation, until the host numbers exist, is (1): the dumb path with a greeter that never repaints everything, keeping (2) for the day the host confirms that a whole repaint at 4K is too slow to accept. Nothing is built for (2).
+
+## The greeter with no GPU: what is built (2026-12-29)
+
+Decided with the user: the mode with no GPU is a **new client**, not a mode of `sysdeck-window` (winit has no `wl_shm`, and sharing its `wl_surface` with a client of ours would take `unsafe`). It stands on `sysdeck-wayland` and `sysdeck-canvas`, with no winit and no wgpu. In pieces, each its own pull request:
+
+1. `sysdeck-wayland::xdg_shell`: the window (the one role the kiosk offers). Built.
+2. `sysdeck-grid`, the cells of a terminal screen with no graphics, taken out of `sysdeck-window`. Built.
+3. `sysdeck-softgrid`: that grid drawn with the CPU into the pixels of a surface. **It paints only the rows that changed** (the fingerprint of each row is the grid's) **and tells which, as rectangles**, rows one under another being one. A cursor that moves paints the row it left and the row it came to; a surface of another size is painted whole. This is the answer to the NVIDIA numbers above: a blinking cursor is one row (a few tens of kilobytes), not a screen. The damage is per row, not per cell; if a row of 4K turns out to cost too much it can be cut by cells later. Not there: italic (`Writer` has no italic) and what `sysdeck-window` draws with the GPU that is not text, color or boxes.
+4. The client: a PTY with the greeter in it, the keyboard, `wl_shm` buffers with the damage that `SoftGrid::draw` returns, and the loop. Not built.
+5. `sysdeck-kiosk` with the closed list of globals, and the greeter started in it. Not built.
