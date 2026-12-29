@@ -288,3 +288,4 @@ fn slots_are_counted_as_the_pool_gives_and_takes_them() {
 
 mod cost;
 mod limits;
+mod written;

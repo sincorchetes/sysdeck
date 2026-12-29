@@ -59,6 +59,12 @@ impl Slots {
         (self.slots.len().saturating_sub(1), offset)
     }
 
+    /// Where this part starts, how long it is, and whether the compositor has its buffer.
+    pub(super) fn extent(&self, place: usize) -> Option<(usize, usize, bool)> {
+        let slot = self.slots.get(place)?;
+        Some((slot.offset, slot.len, slot.held))
+    }
+
     /// The compositor has the buffer of this part.
     pub(super) fn attached(&mut self, place: usize) {
         if let Some(slot) = self.slots.get_mut(place) {
