@@ -2,11 +2,14 @@
 //! comes back, and when a screen is plugged or unplugged (`plug.rs`): the client is not told any of it unless
 //! the size of the picture changes, and then it is told the new size, as a window is.
 
+use std::time::Instant;
+
 use sysdeck_kiosk_wayland::Mode;
 
 use super::Machine;
-use super::open::{build_wall, open_card, step};
+use super::open::{borrowed, build_wall, open_card, step};
 use crate::bench::Screen;
+use crate::comeback::Verdict;
 use crate::output::{self, Output};
 use crate::wall::Wall;
 
@@ -20,20 +23,37 @@ pub fn keys_of(outputs: &[Output]) -> Vec<output::Key> {
 impl Machine {
     /// The console was taken: the card and the keys are let go, in this order, and the seat is told.
     pub(super) fn suspend(&mut self) {
-        self.enabled = false;
-        self.put_wall(None);
-        self.device = None;
+        self.comeback.done();
+        self.let_go_of_the_card();
         self.input.suspend();
-        let released = super::open::borrowed(&self.seat)
-            .and_then(|mut seat| seat.release_devices().map_err(|error| error.to_string()));
-        if let Err(error) = released {
-            eprintln!("sysdeck-kiosk: handing the devices back: {error}");
+        self.hand_back();
+    }
+
+    /// The console is back: the card is waited for, up to the limit of `comeback`. The first try is at once,
+    /// and one that fails is tried again at each tick (`serve`) until it works or the limit is over, when the
+    /// kiosk ends with why, and is started again.
+    pub(super) fn resume(&mut self) -> Result<(), String> {
+        match self.reopen() {
+            Ok(()) => {
+                self.comeback.done();
+                Ok(())
+            }
+            Err(error) => {
+                self.abandon();
+                match self.comeback.failed(Instant::now()) {
+                    Verdict::Retry => {
+                        eprintln!("sysdeck-kiosk: the card is not back yet: {error}");
+                        Ok(())
+                    }
+                    Verdict::GiveUp => Err(format!("the card did not come back: {error}")),
+                }
+            }
         }
     }
 
-    /// The console is back: the card and the keys are opened again, the screens that are there are
-    /// asked, and the whole picture is shown.
-    pub(super) fn resume(&mut self) -> Result<(), String> {
+    /// One try to have the card again: opened, the screens that are there asked, the whole picture shown,
+    /// and the keys.
+    fn reopen(&mut self) -> Result<(), String> {
         let card = open_card(&self.seat, &self.path)?;
         let outputs = step("find the outputs", output::find_all(&card, true))?;
         self.plug.changed(keys_of(&outputs));
@@ -45,6 +65,34 @@ impl Machine {
         self.enabled = true;
         self.kiosk.repaint();
         Ok(())
+    }
+
+    /// A try that failed leaves nothing held: the seat does not give a device that it still has, so the
+    /// next try could not open the card if this one kept it.
+    fn abandon(&mut self) {
+        self.let_go_of_the_card();
+        self.hand_back();
+    }
+
+    /// The screen and the card are dropped, which closes the descriptors that the kiosk made of it.
+    fn let_go_of_the_card(&mut self) {
+        self.enabled = false;
+        self.put_wall(None);
+        self.device = None;
+    }
+
+    /// Tells the seat that every device it opened is let go (once nothing holds them).
+    fn hand_back(&mut self) {
+        let released = borrowed(&self.seat)
+            .and_then(|mut seat| seat.release_devices().map_err(|error| error.to_string()));
+        if let Err(error) = released {
+            eprintln!("sysdeck-kiosk: handing the devices back: {error}");
+        }
+    }
+
+    /// Whether the card is being waited for: the console is ours and the screen is not yet.
+    pub(super) fn waiting_for_the_card(&self) -> bool {
+        self.comeback.waiting()
     }
 
     /// Looks at what the kernel knows of the connectors, which costs nothing, and makes the wall again if
