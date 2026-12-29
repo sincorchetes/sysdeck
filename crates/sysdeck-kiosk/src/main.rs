@@ -24,6 +24,7 @@ mod describe;
 mod frame;
 mod output;
 mod scanout;
+mod session;
 #[allow(dead_code)]
 // Used by the loop of the next step, which joins it to the card and the session.
 mod step;
@@ -32,6 +33,9 @@ use std::process::ExitCode;
 
 use bench::Report;
 use step::during;
+
+/// How long the seat has to give the console before the run is given up.
+const SEAT_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
 
 fn main() -> ExitCode {
     let request = match cli::from_env() {
@@ -52,9 +56,28 @@ fn main() -> ExitCode {
 
 fn run(request: &cli::Bench) -> Result<Report, String> {
     let path = &request.card;
-    let card = card::Card::open(path)
-        .map_err(during("open the card"))
-        .map_err(|e| format!("{}: {e}", path.display()))?;
+    // Declared before the scanout, so that it is let go after it: the devices are the seat's.
+    let mut session = None;
+    let card = if request.through_seat {
+        let mut seat = session::Session::open()
+            .map_err(during("open the seat"))
+            .map_err(|e| e.to_string())?;
+        seat.wait_enabled(SEAT_WAIT)
+            .map_err(during("wait for the console"))
+            .map_err(|e| e.to_string())?;
+        let device = seat
+            .open_device(path)
+            .map_err(during("open the card through the seat"))
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        session = Some(seat);
+        card::Card::Seat(device)
+    } else {
+        card::Card::open(path)
+            .map_err(during("open the card"))
+            .map_err(|e| format!("{}: {e}", path.display()))?
+    };
+    // Kept until the end of the run, and let go after the scanout, which is declared below.
+    let _seat = session;
     print_card(&card, path);
     let found = output::find(&card);
     let used = found.as_ref().ok().map(|output| output.connector);

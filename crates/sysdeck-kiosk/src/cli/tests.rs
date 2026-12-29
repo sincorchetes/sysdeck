@@ -21,6 +21,7 @@ fn no_arguments_are_the_defaults() {
             scenario: Scenario::Cursor,
             limit: Duration::from_secs(10),
             keep_mapping: false,
+            through_seat: false,
         })
     );
 }
@@ -35,6 +36,7 @@ fn the_options_are_read() {
         "--seconds",
         "3",
         "--keep-mapping",
+        "--through-seat",
     ]);
     assert_eq!(
         result,
@@ -43,6 +45,7 @@ fn the_options_are_read() {
             scenario: Scenario::Full,
             limit: Duration::from_secs(3),
             keep_mapping: true,
+            through_seat: true,
         })
     );
 }
@@ -75,4 +78,14 @@ fn help_and_version_end_with_ok_and_say_something() {
 #[test]
 fn something_that_is_not_an_option_is_refused() {
     assert_eq!(read_args(&["/dev/dri/card0"]).0, Err(USAGE));
+}
+
+#[test]
+fn the_card_is_opened_as_a_file_unless_the_seat_is_asked() {
+    let (seat, _, _) = read_args(&["--through-seat"]);
+    let seat = seat.unwrap();
+    assert!(seat.through_seat && !seat.keep_mapping);
+    let (mapping, _, _) = read_args(&["--keep-mapping"]);
+    let mapping = mapping.unwrap();
+    assert!(mapping.keep_mapping && !mapping.through_seat);
 }

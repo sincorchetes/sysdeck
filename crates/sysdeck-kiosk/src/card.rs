@@ -1,11 +1,19 @@
-//! The device of the card.
+//! The device of the card: a file that is opened, or a device that the seat opened.
 
 use std::fs::{File, OpenOptions};
 use std::io;
 use std::os::fd::{AsFd, BorrowedFd};
 use std::path::Path;
 
-pub struct Card(File);
+use crate::session::Device;
+
+pub enum Card {
+    /// Opened by the program: for a console where nobody else has the card.
+    File(File),
+    /// Opened by the seat, which is what the login screen does: no privilege, and the seat takes it back
+    /// when the console changes.
+    Seat(Device),
+}
 
 impl Card {
     pub fn open(path: &Path) -> io::Result<Self> {
@@ -13,13 +21,16 @@ impl Card {
             .read(true)
             .write(true)
             .open(path)
-            .map(Self)
+            .map(Self::File)
     }
 }
 
 impl AsFd for Card {
     fn as_fd(&self) -> BorrowedFd<'_> {
-        self.0.as_fd()
+        match self {
+            Self::File(file) => file.as_fd(),
+            Self::Seat(device) => device.as_fd(),
+        }
     }
 }
 

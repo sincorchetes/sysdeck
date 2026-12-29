@@ -203,6 +203,29 @@ Not yet checked: the same pattern in the other requests that make an object (`ge
   compositor's own mistakes (a `bind` that does not initialize the object, a version above the
   interface's, an event with objects of another client), not by a client.
 
+## The seat: `libseat` 0.2.4 and `libseat-sys` 0.2.0 (read whole, 2026-12-29)
+
+All of it: `lib.rs` (221 lines), `ffi_seat_listener.rs` (35), `log.rs` (27), the bindings (69 lines, declarations only) and the `build.rs` of `libseat-sys` (it only asks `pkg-config` for the library). `custom_logger`, the one feature with a C shim, is off (`default-features = false`): the kiosk does not take the log of libseat through the crate. License MIT, as are `errno` and `log` that it needs.
+
+Each `unsafe`, and who can break it:
+
+| Where | What it needs | Who can break it |
+| --- | --- | --- |
+| `Seat::open` → `libseat_open_seat(&FFI_SEAT_LISTENER, userdata)` | `userdata` points at a `Box<SeatListener>` that lives as long as the seat | nobody: the box is a field of `Seat`, freed after `Drop` closes the seat |
+| `Drop for Seat` → `libseat_close_seat` | the pointer is the one that `open` returned, once | nobody: `Seat` is not `Clone`, `SeatRef` is `!Send` and has no `Drop` |
+| `disable`, `close_device`, `switch_session`, `dispatch` | a live seat | nobody (the pointer is `NonNull` and the seat is not closed while `&mut` is held) |
+| `open_device` → `libseat_open_device(seat, path, &mut fd)` and `assume_init` | `fd` is written when the id is not `-1`, and `assume_init` is only done then | nobody: checked |
+| `get_fd` → `BorrowedFd::borrow_raw` | the descriptor is good for the borrow | the seat, if it closes it: the borrow is tied to `&mut self`, which the library does not let go while it uses it |
+| `ffi_seat_listener::enable_seat`, `disable_seat` → `&mut *data`, `NonNull::new_unchecked(seat)` | `data` is the box above and `seat` is not null | libseat, which passes the pointers it was given; the callback runs inside `dispatch` and the closure of the kiosk does not panic (a panic out of an `extern "C"` function aborts) |
+| `Device::as_fd` → `BorrowedFd::borrow_raw(self.fd)` | the descriptor of a device is open | **the program: see S1** |
+| `log::set_log_level` | none | not used |
+
+**S1 (low, fixed in the kiosk): a `Device` is not tied to the seat that opened it.** `as_fd` makes a `BorrowedFd` of a number, with no link to the seat, so a `Device` that outlives its seat (or one that is closed) names a descriptor that is closed, or another file that took the same number: an `ioctl` on the card could land on something else. The kiosk does not use that descriptor: it takes a `dup` of it at once (`Session::open_device`), which is the same open file (so the same state of the card, its master included) and is its own until it is dropped. A test drops the seat and reads the descriptor after.
+
+**S2 (note, avoided): panics in the safe API.** `open_device` does `to_str().unwrap()` and `CString::new(..).unwrap()` on the path, and `name()` does `to_str().unwrap()` on what libseat says. The kiosk checks the path before it calls (`checked`: text, no zero, absolute, in `/dev` and with something in it, no `..`) and does not call `name()`.
+
+What is not read: `libseat` itself (C, 0.9.3), which is what talks to logind or seatd and is confined with the process; and `errno`, `log` and `pkg-config`, which are small.
+
 ## Not covered
 
 Read first, in this order, before `cage` goes: `smallvec` (83 `unsafe`, a `union` feature), the parts
