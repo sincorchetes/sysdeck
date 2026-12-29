@@ -1,4 +1,4 @@
-{ pkgs, window ? "sysdeck-window" }:
+{ pkgs, window ? "sysdeck-window", compositor ? "cage", extraScript ? "" }:
 
 # Boots NixOS with the login manager of sysdeck in a virtual machine, types a user and a
 # password on its screen and checks that the session starts as that user and that the screen
@@ -8,6 +8,8 @@
 # is ended from outside, or that outlives the login manager, is closed in PAM (M15). Run it with:
 #   nix build --impure --expr 'import ./nix/tests/login.nix { pkgs = import <nixpkgs> { }; }'
 # `window` is the program that draws the greeter: `login-software.nix` runs it all with `sysdeck-softwindow`.
+# `compositor` is the one that shows it: `login-kiosk.nix` runs it all with `sysdeck-kiosk`, which also checks
+# what the kiosk adds (the limits of its unit, what the greeter was and was not given, the change of console).
 let
   # A session that only writes down who runs it, and says one line where a session says what goes
   # wrong.
@@ -23,7 +25,8 @@ let
   '';
 in
 pkgs.testers.runNixOSTest {
-  name = if window == "sysdeck-window" then "sysdeck-login" else "sysdeck-login-${window}";
+  name = if compositor == "sysdeck-kiosk" then "sysdeck-login-kiosk"
+    else if window == "sysdeck-window" then "sysdeck-login" else "sysdeck-login-${window}";
   # Reading the screen is how the test sees that the text of the greeter was drawn.
   enableOCR = window == "sysdeck-softwindow";
 
@@ -31,6 +34,7 @@ pkgs.testers.runNixOSTest {
     imports = [ ../module.nix ];
     programs.sysdeck.login.enable = true;
     programs.sysdeck.login.window = window;
+    programs.sysdeck.login.compositor = compositor;
     services.displayManager.sessionPackages = [ session ];
     users.users.alice = {
       isNormalUser = true;
@@ -82,7 +86,9 @@ pkgs.testers.runNixOSTest {
     # directory, where its compositor makes the Wayland socket, are writable; the system is not, and
     # /tmp is its own.
     uid = machine.succeed("id -u sysdeck-greeter").strip()
-    machine.succeed(f"ls /run/user/{uid} | grep -q wayland")
+    ${pkgs.lib.optionalString (compositor == "cage") ''
+      machine.succeed(f"ls /run/user/{uid} | grep -q wayland")
+    ''}
     machine.succeed("touch /tmp/host-marker")
     inside = f"nsenter -t {pid} -m -- "
     machine.succeed(inside + "touch /var/lib/sysdeck-greeter/.probe")
@@ -110,6 +116,8 @@ pkgs.testers.runNixOSTest {
         machine.fail("journalctl -b --no-pager | grep 'there is no clipboard'")
 
     no_x_server()
+
+    ${extraScript}
 
     def lines(words):
         return int(machine.succeed(f"journalctl -b --no-pager | grep -c '{words}' || true"))

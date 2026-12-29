@@ -19,14 +19,26 @@ let
     ${wlrootsOfCage} = pkgs.${wlrootsOfCage}.override { enableXWayland = false; };
   };
 
+  kiosk = cfg.compositor == "sysdeck-kiosk";
+
+  # The line that starts the compositor, as the script of the other distributions has it, and what it is
+  # with the kiosk: the kiosk starts the program itself, with a socket of its own (`--serve`), and the
+  # program is not given an X server it would not find (the kiosk makes none and sets no DISPLAY).
+  cageLine = "exec /usr/bin/cage -s -m last -- env -u DISPLAY @LIBEXEC@/sysdeck-window --greeter";
+  kioskLine = "exec ${config.programs.sysdeck.kiosk.package}/bin/sysdeck-kiosk --serve -- "
+    + "env -u DISPLAY ${libexec}/${cfg.window} --greeter";
+
   # The script is the one of the other distributions, which start `sysdeck-window`: here the program
-  # that draws the greeter is the one that was chosen. The longer match goes first.
+  # that draws the greeter is the one that was chosen, and the compositor too. The longer match goes first,
+  # and what a match is replaced with is not looked at again, so the line of the kiosk is written whole.
   greeterCompositor = pkgs.writeTextFile {
     name = "sysdeck-greeter-compositor";
     executable = true;
     text = builtins.replaceStrings
-      [ "/usr/bin/cage" "@LIBEXEC@/sysdeck-window" "@LIBEXEC@" ]
-      [ "${cage}/bin/cage" "${libexec}/${cfg.window}" libexec ]
+      ([ "/usr/bin/cage" "@LIBEXEC@/sysdeck-window" "@LIBEXEC@" ]
+        ++ lib.optional kiosk cageLine)
+      ([ "${cage}/bin/cage" "${libexec}/${cfg.window}" libexec ]
+        ++ lib.optional kiosk kioskLine)
       (builtins.readFile ../packaging/login/greeter-compositor);
   };
 
@@ -57,10 +69,12 @@ in
       type = lib.types.enum [ "cage" "sysdeck-kiosk" ];
       default = "cage";
       description = ''
-        The compositor that shows the greeter. `cage` is the one that works. `sysdeck-kiosk` is the one
-        that is to replace it (docs/design/kiosk.md) and is so far only the prototype of its scanout,
-        which cannot show the greeter: choosing it fails the build with a message, so that the option
-        is where the switch will be and nobody is left with a login screen that does not start.
+        The compositor that shows the greeter. `cage` is the one that works on real machines.
+        `sysdeck-kiosk` is the one that is to replace it (docs/design/kiosk.md): it draws nothing, it shows
+        what the greeter draws with the processor, so it needs `window = "sysdeck-softwindow"` (the build
+        fails with a message otherwise). It has been tried in a virtual machine
+        (`nix/tests/login-kiosk.nix`) and not yet on a real machine. Its unit also has the limits of
+        descriptors, memory and tasks that its audit asks for (`docs/design/kiosk-audit.md`, F2 and F3).
       '';
     };
 
@@ -88,12 +102,11 @@ in
 
   config = lib.mkIf cfg.enable {
     assertions = [{
-      assertion = cfg.compositor == "cage";
+      assertion = !kiosk || cfg.window == "sysdeck-softwindow";
       message = ''
-        programs.sysdeck.login.compositor = "sysdeck-kiosk" is not possible yet: sysdeck-kiosk is the
-        prototype of the scanout of the compositor, which measures what a picture costs on a card and
-        cannot show the greeter (docs/design/kiosk.md). Keep "cage", and use programs.sysdeck.kiosk.enable
-        to take the measurements.
+        programs.sysdeck.login.compositor = "sysdeck-kiosk" shows what the greeter draws with the
+        processor: it offers no GPU buffers, so the window that draws with the GPU cannot run on it
+        (docs/design/kiosk.md). Set programs.sysdeck.login.window = "sysdeck-softwindow", or keep "cage".
       '';
     } {
       assertion = !(config.services.displayManager.gdm.enable
@@ -272,6 +285,15 @@ in
           "~@privileged @mount @debug @obsolete @raw-io @reboot @swap @cpu-emulation @clock @module"
         ];
         SystemCallErrorNumber = "EPERM";
+      } // lib.optionalAttrs kiosk {
+        # What the one client may cost the kiosk (docs/design/kiosk-audit.md): the descriptors that it
+        # sends with a request are not bounded by the server (F2; the kiosk also counts them and ends
+        # over 256), nor are the objects that it makes (F3). The limits are of the unit, which has
+        # the kiosk and the greeter in it. A picture of 4K is 33 MB, and the greeter keeps three of
+        # them and the kiosk two more, so a gigabyte is several times what a login screen uses.
+        LimitNOFILE = 1024;
+        MemoryMax = "1G";
+        TasksMax = 64;
       };
     };
   };

@@ -7,8 +7,8 @@
 #     measurements of the plan (three scenarios, each with and without `--keep-mapping`) on the card
 #     it is given and saves them in a file named after the card;
 #   - it refuses to run in a graphical session, where it would only fail on a card held by a compositor;
-#   - `programs.sysdeck.login.compositor` is `cage` by default, and `sysdeck-kiosk` is refused with a
-#     message until the kiosk can show the greeter.
+#   - `programs.sysdeck.login.compositor` is `cage` by default; `sysdeck-kiosk` is refused with a
+#     message unless the window is `sysdeck-softwindow`, and then its unit has the limits of the audit.
 #   nix-build nix/tests/kiosk-eval.nix
 let
   inherit (pkgs) lib;
@@ -48,6 +48,12 @@ let
   failed = config: builtins.filter (a: !a.assertion) config.assertions;
   byDefault = login { };
   withKiosk = login { programs.sysdeck.login.compositor = "sysdeck-kiosk"; };
+  withKioskSoft = login {
+    programs.sysdeck.login = { compositor = "sysdeck-kiosk"; window = "sysdeck-softwindow"; };
+  };
+  # The limits of the audit (F2, F3) that the unit of the greeter has, of the ones that are for the kiosk.
+  limitsOf = config: lib.filterAttrs (name: _: builtins.elem name [ "LimitNOFILE" "MemoryMax" "TasksMax" ])
+    config.systemd.services.sysdeck-greeter.serviceConfig;
 
   measure = measureOf on;
   run = pkgs.runCommand "sysdeck-kiosk-measure-run" { } ''
@@ -79,9 +85,21 @@ assert lib.assertMsg (builtins.elem "sysdeck-kiosk-fake" (installed on) && measu
 assert lib.assertMsg (byDefault.programs.sysdeck.login.compositor == "cage") "the compositor is not cage by default";
 assert lib.assertMsg (failed byDefault == [ ]) "the login screen with cage is refused";
 assert lib.assertMsg (builtins.length (failed withKiosk) == 1
-  && lib.hasInfix "not possible yet" (builtins.head (failed withKiosk)).message)
-  "sysdeck-kiosk is accepted as the compositor of the login screen, or refused without saying why";
+  && lib.hasInfix "sysdeck-softwindow" (builtins.head (failed withKiosk)).message)
+  "sysdeck-kiosk is accepted with the window that needs the GPU, or refused without saying why";
+assert lib.assertMsg (failed withKioskSoft == [ ]) "the kiosk with the window that draws with the processor is refused";
+assert lib.assertMsg (limitsOf withKioskSoft == { LimitNOFILE = 1024; MemoryMax = "1G"; TasksMax = 64; })
+  "the unit of the kiosk does not have the limits of the audit";
+assert lib.assertMsg (limitsOf byDefault == { })
+  "the unit of cage got limits that are for the kiosk";
 pkgs.runCommand "sysdeck-kiosk-eval" { } ''
   ls ${run} > /dev/null
+  # The script starts the kiosk with the window, and not cage; with cage it is the other way round.
+  script=${withKioskSoft.systemd.services.sysdeck-greeter.serviceConfig.ExecStart}
+  grep -q 'sysdeck-kiosk --serve -- env -u DISPLAY .*/sysdeck-softwindow --greeter$' $script
+  ! grep -q 'cage' $script
+  script=${byDefault.systemd.services.sysdeck-greeter.serviceConfig.ExecStart}
+  grep -q '/bin/cage -s -m last -- env -u DISPLAY .*/sysdeck-window --greeter$' $script
+  ! grep -q 'sysdeck-kiosk' $script
   touch $out
 ''
