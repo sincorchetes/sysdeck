@@ -109,9 +109,13 @@ pkgs.runCommand "sysdeck-kiosk-eval" { } ''
   # The script starts the kiosk with the window, and not cage; with cage it is the other way round.
   script=${withKioskSoft.systemd.services.sysdeck-greeter.serviceConfig.ExecStart}
   grep -q 'sysdeck-kiosk --serve -- env -u DISPLAY .*/sysdeck-softwindow --greeter$' $script
-  ! grep -q 'cage' $script
+  # (A `! grep` does not fail a build, so what must not be there is looked for with `if`.) The last line of the
+  # script is what it runs when nobody said otherwise: the kiosk here, and no cage anywhere that is run.
+  tail -n 1 $script | grep -q 'sysdeck-kiosk --serve'
+  if grep -qE '^exec .*/bin/cage' $script; then echo "cage is run" >&2; exit 1; fi
   script=${byDefault.systemd.services.sysdeck-greeter.serviceConfig.ExecStart}
-  grep -q '/bin/cage -s -m last -- env -u DISPLAY .*/sysdeck-window --greeter$' $script
-  ! grep -q 'sysdeck-kiosk' $script
+  tail -n 1 $script | grep -q '/bin/cage -s -m last -- env -u DISPLAY .*/sysdeck-window --greeter$'
+  # The kiosk is there as well, for a machine where root says so (/etc/sysdeck/greeter-compositor).
+  grep -qE '^    exec .*/bin/sysdeck-kiosk --serve -- .*/sysdeck-softwindow --greeter$' $script
   touch $out
 ''

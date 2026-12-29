@@ -39,6 +39,24 @@ On AlmaLinux and other SELinux systems the installer loads a policy module of it
 SELinux stays enforcing. If something fails there, set `SELINUX=permissive` in
 `/etc/selinux/config`, reboot and send the logs.
 
+### With the kiosk in place of cage (not in the packages yet)
+
+The compositor of our own that is to replace `cage` (`docs/design/kiosk.md`) is built in its own workspace and
+shows the window that draws with the processor, so it needs no GPU stack. Only `install.sh` puts it, so far:
+
+```sh
+cargo build --release --locked --manifest-path crates/sysdeck-kiosk/Cargo.toml
+cargo build --release --locked -p sysdeck-entryd -p sysdeck-entry-worker -p sysdeck-session-exec \
+    -p sysdeck-greeter -p sysdeck-softwindow
+sudo COMPOSITOR=kiosk bash packaging/login/install.sh install
+```
+
+It does not need `cage` or `sysdeck-window`, and it writes `/etc/sysdeck/greeter-compositor` with the word `kiosk`,
+which `greeter-compositor` reads (remove the file, or install again without `COMPOSITOR`, to go back to `cage`).
+On SELinux it also loads the module `sysdeck_kiosk`, with a domain for the kiosk and another for its window
+(`docs/design/mac-policies.md`). **Tried in a virtual machine only**; `tools/kiosk-try.sh` is the first
+try on a real one.
+
 ## On NixOS
 
 With `nix/module.nix` already imported, add this to the machine. The login manager goes only in a

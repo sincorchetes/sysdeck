@@ -191,3 +191,37 @@ fn a_screen_that_cannot_be_shown_again_ends_the_server() {
     assert!(kiosk.failure().unwrap().contains("the card went"));
     assert!(kiosk.ended());
 }
+
+#[test]
+fn the_keymap_that_the_client_is_given_is_read_only_sealed_and_has_the_text_and_its_zero() {
+    use rustix::fs::{OFlags, SealFlags, fcntl_get_seals};
+    use std::io::Read;
+    let bytes = b"xkb_keymap {};\0";
+    let mut file = crate::seat::sealed_copy(bytes).unwrap();
+    // Open for reading only: it has no right to write, so it needs none of the file to be received.
+    let flags = rustix::fs::fcntl_getfl(&file).unwrap();
+    assert_eq!(flags & OFlags::ACCMODE, OFlags::RDONLY);
+    let seals = fcntl_get_seals(&file).unwrap();
+    for seal in [
+        SealFlags::SEAL,
+        SealFlags::SHRINK,
+        SealFlags::GROW,
+        SealFlags::WRITE,
+    ] {
+        assert!(seals.contains(seal), "{seals:?}");
+    }
+    let mut read = Vec::new();
+    file.read_to_end(&mut read).unwrap();
+    assert_eq!(read, bytes);
+    // A seal does not stop a file from being opened for writing again (this process can, by its own
+    // `/proc/self/fd`), it stops the write: the keymap cannot be changed whoever has it open.
+    use std::io::Write;
+    let mut again = std::fs::OpenOptions::new()
+        .write(true)
+        .open(format!(
+            "/proc/self/fd/{}",
+            std::os::fd::AsRawFd::as_raw_fd(&file)
+        ))
+        .unwrap();
+    assert!(again.write_all(b"changed").is_err());
+}

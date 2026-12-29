@@ -21,6 +21,14 @@ if [ -n "$layout" ]; then
     [ -z "$options" ] || export XKB_DEFAULT_OPTIONS="$options"
 fi
 
+# The kiosk of sysdeck (docs/design/kiosk.md) in place of cage, if root says so: a file with the word `kiosk`.
+# It starts the window itself, which draws with the processor, so it needs no GPU stack and no keyboard
+# variable of the compositor; the window is another program than cage's, and it runs in a domain of its own
+# (docs/design/mac-policies.md).
+if [ "$(cat /etc/sysdeck/greeter-compositor 2>/dev/null || true)" = kiosk ]; then
+    exec @LIBEXEC@/sysdeck-kiosk --serve -- @LIBEXEC@/sysdeck-softwindow --greeter
+fi
+
 # On the virtio card of a virtual machine the screen only repainted when the mouse moved, unless
 # the compositor draws with the processor.
 if [ -d /sys/bus/virtio/drivers/virtio_gpu ]; then
