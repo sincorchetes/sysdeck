@@ -34,6 +34,8 @@ impl Presenter for Collect {
 
 pub enum Order {
     Key(u32, bool),
+    /// The screen changes: what the server answers is told on the channel (`false` if it was refused).
+    Resize(Mode, Sender<bool>),
     /// How many keyboards the server holds, told on this channel.
     Keyboards(Sender<usize>),
     Stop,
@@ -96,6 +98,9 @@ pub fn serve() -> (UnixStream, Served) {
             while let Ok(order) = received.try_recv() {
                 match order {
                     Order::Key(code, pressed) => kiosk.key(1, code, pressed),
+                    Order::Resize(mode, answer) => {
+                        let _ = answer.send(kiosk.resize(mode).is_ok());
+                    }
                     Order::Keyboards(answer) => {
                         let _ = answer.send(kiosk.keyboards());
                     }
@@ -160,6 +165,15 @@ impl Served {
     pub fn keyboards(&self) -> usize {
         let (answer, heard) = channel();
         self.orders.send(Order::Keyboards(answer)).unwrap();
+        heard.recv_timeout(Duration::from_secs(2)).unwrap()
+    }
+}
+
+impl Served {
+    /// The screen changes to `mode`. Whether the server took it.
+    pub fn resize(&self, mode: Mode) -> bool {
+        let (answer, heard) = channel();
+        self.orders.send(Order::Resize(mode, answer)).unwrap();
         heard.recv_timeout(Duration::from_secs(2)).unwrap()
     }
 }

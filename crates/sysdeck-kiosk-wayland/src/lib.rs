@@ -40,7 +40,9 @@ use std::time::Instant;
 
 use wayland_protocols::xdg::shell::server::{xdg_surface::XdgSurface, xdg_toplevel::XdgToplevel};
 use wayland_server::backend::{ClientData, ClientId, DisconnectReason};
-use wayland_server::protocol::{wl_keyboard::WlKeyboard, wl_surface::WlSurface};
+use wayland_server::protocol::{
+    wl_keyboard::WlKeyboard, wl_output::WlOutput, wl_surface::WlSurface,
+};
 use wayland_server::{Display, DisplayHandle};
 
 use crate::damage::Rect;
@@ -83,6 +85,8 @@ pub struct State {
     pub(crate) presenter: Box<dyn Presenter>,
     pub(crate) window: Option<Window>,
     pub(crate) keyboards: Vec<WlKeyboard>,
+    /// The outputs that the client holds, to tell them when the mode changes.
+    pub(crate) outputs: Vec<WlOutput>,
     pub(crate) keys: seat::Keys,
     pub(crate) serial: u32,
     pub(crate) started: Instant,
@@ -145,6 +149,7 @@ impl Kiosk {
             presenter,
             window: None,
             keyboards: Vec::new(),
+            outputs: Vec::new(),
             keys,
             serial: 0,
             started: Instant::now(),
@@ -193,6 +198,26 @@ impl Kiosk {
     pub fn key(&mut self, time: u32, code: u32, pressed: bool) {
         self.state.key(time, code, pressed);
         let _ = self.display.flush_clients();
+    }
+
+    /// The screen changed (an output came or went, and the smallest is another): the outputs that the client
+    /// holds say the new mode, and the window is told its new size. The picture is made again, black, and the
+    /// client draws the whole of it for the size it was told; it is not shown until it does, or until `repaint`.
+    /// A mode that is not one that can be shown is refused and nothing changes.
+    pub fn resize(&mut self, mode: Mode) -> Result<(), Refused> {
+        let bytes = picture_bytes(mode).ok_or(Refused::Size)?;
+        let old = self.state.mode;
+        if mode == old {
+            return Ok(());
+        }
+        self.state.mode = mode;
+        self.state.announce_mode();
+        if (mode.width, mode.height) != (old.width, old.height) {
+            self.state.picture = vec![0; bytes];
+            self.state.configure();
+        }
+        let _ = self.display.flush_clients();
+        Ok(())
     }
 
     /// The descriptor to wait on for what the client sends: readable when `dispatch` has something to take.

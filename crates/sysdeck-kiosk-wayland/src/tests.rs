@@ -7,5 +7,6 @@ mod greeter;
 mod harness;
 mod raw;
 mod refusals;
+mod resize;
 mod shown;
 mod units;

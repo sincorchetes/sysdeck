@@ -28,6 +28,7 @@ mod keys;
 mod libinput;
 mod listen;
 mod output;
+mod plug;
 mod scale;
 mod scanout;
 mod screen;

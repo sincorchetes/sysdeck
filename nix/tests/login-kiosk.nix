@@ -66,6 +66,55 @@ import ./login.nix {
     machine.wait_for_text("(?i)user|login|name")
     assert machine.succeed("pgrep -u sysdeck-greeter -x sysdeck-kiosk").split()[0] == kiosk
     machine.succeed("systemctl is-active sysdeck-greeter.service")
+
+    # Screens that come and go while the greeter runs (the kernel is told that a connector is off or on, as a
+    # plug does). The kiosk makes the wall again and the client is the same process throughout.
+    def said(words):
+        return int(machine.succeed(f"journalctl -b --no-pager | grep -cF '{words}' || true"))
+
+    def after(words, was):
+        machine.wait_until_succeeds(f"test $(journalctl -b --no-pager | grep -cF '{words}') -gt {was}", timeout=40)
+
+    def connector(name, state):
+        machine.succeed(f"echo {state} > /sys/class/drm/card0-{name}/status")
+
+    # Switched off and on again, the second connector lists the mode that the kernel was told to force (1024x768)
+    # before the 5120x2160 of the card, so it is the smaller of the two from then on.
+    alone = "1 screen(s) show the greeter, the picture is 1280x800"
+    both = "2 screen(s) show the greeter, the picture is 1024x768"
+    window = machine.succeed("pgrep -u sysdeck-greeter -x sysdeck-softwin").split()[0]
+    descriptors = int(machine.succeed(f"ls /proc/{kiosk}/fd | wc -l"))
+
+    for _ in range(2):
+        # The second screen goes: the picture is the size of the one that is left (it grows, and the window
+        # is told), and the client is the same process.
+        was = said(alone)
+        connector("Virtual-2", "off")
+        after(alone, was)
+        # It comes back: the picture is the size of the smaller of the two (it shrinks, and the window is told).
+        was = said(both)
+        connector("Virtual-2", "on")
+        after(both, was)
+        machine.succeed(f"kill -0 {kiosk} {window}")
+    # None is left: it is said, and the greeter goes on.
+    none = said("no screen is connected")
+    connector("Virtual-1", "off")
+    connector("Virtual-2", "off")
+    after("no screen is connected", none)
+    machine.succeed(f"kill -0 {kiosk} {window}")
+    # They all come back.
+    was = said(both)
+    connector("Virtual-1", "on")
+    connector("Virtual-2", "on")
+    after(both, was)
+    machine.sleep(5)
+    machine.screenshot("replugged")
+    machine.wait_for_text("(?i)user|login|name")
+    assert machine.succeed("pgrep -u sysdeck-greeter -x sysdeck-kiosk").split()[0] == kiosk
+    assert machine.succeed("pgrep -u sysdeck-greeter -x sysdeck-softwin").split()[0] == window
+    # Nothing was left open by the screens that went (F2): the kiosk holds the descriptors it held.
+    assert int(machine.succeed(f"ls /proc/{kiosk}/fd | wc -l")) == descriptors
+    machine.succeed("systemctl is-active sysdeck-greeter.service")
     # What the kiosk says on `stderr` with no `info` is a warning or an error of its own, and it said none.
     machine.fail("journalctl -b --no-pager | grep 'sysdeck-kiosk:'")
   '';

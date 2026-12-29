@@ -15,25 +15,41 @@ pub struct Output {
     pub name: String,
 }
 
-/// The first connected connector, with its first mode (the preferred one) and a CRTC for it.
-pub fn find<D: ControlDevice>(card: &D) -> io::Result<Output> {
-    find_all(card)?.into_iter().next().ok_or_else(no_output)
+impl Output {
+    /// What says that an output is the same one as before: the connector and its mode.
+    pub fn key(&self) -> Key {
+        (
+            u32::from(self.connector),
+            self.mode.size(),
+            self.mode.vrefresh(),
+        )
+    }
 }
 
-fn no_output() -> io::Error {
-    io::Error::new(io::ErrorKind::NotFound, "no connected output")
+/// An output as `Plug` compares it: the connector, the size of its mode and its refresh rate.
+pub type Key = (u32, (u16, u16), u32);
+
+/// The first connected connector, with its first mode (the preferred one) and a CRTC for it.
+pub fn find<D: ControlDevice>(card: &D) -> io::Result<Output> {
+    find_all(card, true)?
+        .into_iter()
+        .next()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no connected output"))
 }
 
 /// Every connected connector that has a mode, each with the first mode (the preferred one) and a CRTC of
-/// its own: a CRTC drives one connector, so a connector that finds none free is left out.
-pub fn find_all<D: ControlDevice>(card: &D) -> io::Result<Vec<Output>> {
+/// its own: a CRTC drives one connector, so a connector that finds none free is left out. With `probe` the
+/// connectors are asked (which can take a while on a connector that has to be read); without it, what the
+/// kernel knew already is what is said, which costs nothing and is what is looked at while the screen is up.
+/// None connected is an empty list.
+pub fn find_all<D: ControlDevice>(card: &D, probe: bool) -> io::Result<Vec<Output>> {
     let resources = card
         .resource_handles()
         .map_err(during("read the resources of the card"))?;
     let mut found: Vec<Output> = Vec::new();
     for &handle in resources.connectors() {
         let info = card
-            .get_connector(handle, true)
+            .get_connector(handle, probe)
             .map_err(during("read a connector"))?;
         if info.state() != connector::State::Connected {
             continue;
@@ -51,9 +67,6 @@ pub fn find_all<D: ControlDevice>(card: &D) -> io::Result<Vec<Output>> {
             mode,
             name: name_of(&info),
         });
-    }
-    if found.is_empty() {
-        return Err(no_output());
     }
     Ok(found)
 }
