@@ -9,6 +9,7 @@
 //! on a real machine, as `--through-seat` and `--keys` are.
 
 mod open;
+mod screens;
 
 use std::cell::RefCell;
 use std::io;
@@ -20,15 +21,19 @@ use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use sysdeck_kiosk_wayland::{Kiosk, Mode, keymap};
 
 use crate::bench::Screen;
+use crate::card::Card;
 use crate::child::Client;
 use crate::cli::Bench;
 use crate::fds;
 use crate::keys::{self, Action, Chords};
 use crate::libinput::Input;
+use crate::output;
+use crate::plug::Plug;
 use crate::screen::{Shared, Slot};
 use crate::session::{Change, Session};
 use crate::wall::Wall;
-use open::{Scanout, Seat, borrowed, open_input, open_wall, start_client, step};
+use open::{Scanout, Seat, borrowed, build_wall, open_card, open_input, start_client, step};
+use screens::keys_of;
 
 /// How long the seat has to give the console before the run is given up.
 const SEAT_WAIT: Duration = Duration::from_secs(3);
@@ -48,8 +53,11 @@ struct Machine {
     input: Input,
     screen: Slot<Wall<Scanout>>,
     chords: Chords,
-    card: PathBuf,
-    size: (u32, u32),
+    /// Which outputs are shown, to know when they are not.
+    plug: Plug,
+    /// The card, while the kiosk has the console: it is kept open while the wall is made again.
+    device: Option<Card>,
+    path: PathBuf,
     /// Whether the kiosk has the console: the seat says it does not while another one is shown.
     enabled: bool,
     seat: Seat,
@@ -62,7 +70,11 @@ impl Machine {
             "wait for the console",
             borrowed(&seat)?.wait_enabled(SEAT_WAIT),
         )?;
-        let wall = open_wall(&seat, &request.card)?;
+        let card = open_card(&seat, &request.card)?;
+        let outputs = step("find the outputs", output::find_all(&card, true))?;
+        let plug = Plug::new(keys_of(&outputs));
+        let wall = build_wall(&card, outputs)?
+            .ok_or_else(|| format!("{}: no screen is connected", request.card.display()))?;
         let size = wall.size();
         let mode = Mode {
             width: size.0,
@@ -85,8 +97,9 @@ impl Machine {
             input,
             screen,
             chords: Chords::default(),
-            card: request.card.clone(),
-            size,
+            plug,
+            device: Some(card),
+            path: request.card.clone(),
             enabled: true,
             seat,
         })
@@ -101,6 +114,7 @@ impl Machine {
             if !running || self.client_gone()? {
                 return self.finish();
             }
+            self.replug()?;
         }
     }
 
@@ -135,38 +149,6 @@ impl Machine {
                 Change::Enabled => self.resume()?,
             }
         }
-        Ok(())
-    }
-
-    /// The console was taken: the card and the keys are let go, in this order, and the seat is told.
-    fn suspend(&mut self) {
-        self.enabled = false;
-        if let Ok(mut slot) = self.screen.try_borrow_mut() {
-            *slot = None;
-        }
-        self.input.suspend();
-        let released = borrowed(&self.seat)
-            .and_then(|mut seat| seat.release_devices().map_err(|error| error.to_string()));
-        if let Err(error) = released {
-            eprintln!("sysdeck-kiosk: handing the devices back: {error}");
-        }
-    }
-
-    /// The console is back: the card and the keys are opened again, and the whole picture is shown.
-    fn resume(&mut self) -> Result<(), String> {
-        let wall = open_wall(&self.seat, &self.card)?;
-        if wall.size() != self.size {
-            return Err("the screen came back with another size".to_owned());
-        }
-        *self
-            .screen
-            .try_borrow_mut()
-            .map_err(|_| "the screen is in use".to_owned())? = Some(wall);
-        if let Err(error) = self.input.resume() {
-            eprintln!("sysdeck-kiosk: the keys: {error}");
-        }
-        self.enabled = true;
-        self.kiosk.repaint();
         Ok(())
     }
 

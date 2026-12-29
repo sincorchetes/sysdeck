@@ -12,7 +12,7 @@ use crate::card::Card;
 use crate::child::{self, Client};
 use crate::keys;
 use crate::libinput::Input;
-use crate::output;
+use crate::output::Output;
 use crate::scanout::DumbScanout;
 use crate::session::Session;
 use crate::step::during;
@@ -34,17 +34,21 @@ pub fn borrowed(seat: &Seat) -> Result<RefMut<'_, Session>, String> {
         .map_err(|_| "the seat is in use".to_owned())
 }
 
-/// The card, through the seat, with a scanout for each connected output. The first must work; one of the
-/// others that does not is said and left out, so that a screen that cannot be used does not take the
-/// login away from the ones that can.
-pub fn open_wall(seat: &Seat, path: &Path) -> Result<Wall<Scanout>, String> {
-    let device = step(
+/// The card, through the seat. It stays open while the wall is made again as screens come and go: the seat
+/// does not give a device that it still has.
+pub fn open_card(seat: &Seat, path: &Path) -> Result<Card, String> {
+    step(
         "open the card through the seat",
         borrowed(seat)?.open_device(path),
     )
-    .map_err(|e| format!("{}: {e}", path.display()))?;
-    let card = Card::Seat(device);
-    let outputs = step("find the outputs", output::find_all(&card))?;
+    .map(Card::Seat)
+    .map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// A scanout for each of `outputs`, in a wall; `None` if there are none. The first must work; one of the
+/// others that does not is said and left out, so that a screen that cannot be used does not take the
+/// login away from the ones that can.
+pub fn build_wall(card: &Card, outputs: Vec<Output>) -> Result<Option<Wall<Scanout>>, String> {
     let mut screens = Vec::new();
     for (index, output) in outputs.into_iter().enumerate() {
         let name = output.name.clone();
@@ -61,13 +65,15 @@ pub fn open_wall(seat: &Seat, path: &Path) -> Result<Wall<Scanout>, String> {
             (Err(error), _) => eprintln!("sysdeck-kiosk: output {name} left out: {error}"),
         }
     }
-    let wall = Wall::new(screens).ok_or_else(|| "no output could be used".to_owned())?;
-    eprintln!(
-        "sysdeck-kiosk info: {} screen(s) show the greeter, the picture is {}x{}",
-        wall.len(),
-        wall.size().0,
-        wall.size().1
-    );
+    let wall = Wall::new(screens);
+    if let Some(wall) = &wall {
+        eprintln!(
+            "sysdeck-kiosk info: {} screen(s) show the greeter, the picture is {}x{}",
+            wall.len(),
+            wall.size().0,
+            wall.size().1
+        );
+    }
     Ok(wall)
 }
 
