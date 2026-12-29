@@ -50,6 +50,13 @@ impl Device {
     pub fn into_fd(self) -> OwnedFd {
         self.fd
     }
+
+    /// Another descriptor of the same open file, closed on `exec` as the first is: one for each scanout of
+    /// the card, which each owns the one it has.
+    pub fn duplicate(&self) -> io::Result<Self> {
+        let fd = fcntl_dupfd_cloexec(&self.fd, 0).map_err(io::Error::from)?;
+        Ok(Self { fd })
+    }
 }
 
 pub struct Session {

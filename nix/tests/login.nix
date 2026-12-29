@@ -1,4 +1,4 @@
-{ pkgs, window ? "sysdeck-window", compositor ? "cage", extraScript ? "" }:
+{ pkgs, window ? "sysdeck-window", compositor ? "cage", extraScript ? "", outputs ? 1, kernelParams ? [ ] }:
 
 # Boots NixOS with the login manager of sysdeck in a virtual machine, types a user and a
 # password on its screen and checks that the session starts as that user and that the screen
@@ -41,7 +41,10 @@ pkgs.testers.runNixOSTest {
       password = "secret-of-alice";
     };
     virtualisation.memorySize = 2048;
-    virtualisation.qemu.options = [ "-vga none -device virtio-gpu-pci" ];
+    boot.kernelParams = kernelParams;
+    virtualisation.qemu.options = [
+      "-vga none -device virtio-gpu-pci${pkgs.lib.optionalString (outputs > 1) ",max_outputs=${toString outputs}"}"
+    ];
   };
 
   testScript = ''

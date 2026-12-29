@@ -192,6 +192,16 @@ fn the_real_seat_that_does_nothing_gives_the_console_and_is_waited_on() {
     // It does not go to the program that the kiosk starts.
     let flags = rustix::io::fcntl_getfd(device.as_fd()).unwrap();
     assert!(flags.contains(rustix::io::FdFlags::CLOEXEC));
+    // A copy for each scanout is another descriptor of the same file, closed on `exec` too.
+    let copy = device.duplicate().unwrap();
+    assert_ne!(copy.as_fd().as_raw_fd(), device.as_fd().as_raw_fd());
+    let flags = rustix::io::fcntl_getfd(copy.as_fd()).unwrap();
+    assert!(flags.contains(rustix::io::FdFlags::CLOEXEC));
+    let (one, other) = (
+        rustix::fs::fstat(device.as_fd()).unwrap(),
+        rustix::fs::fstat(copy.as_fd()).unwrap(),
+    );
+    assert_eq!((one.st_dev, one.st_ino), (other.st_dev, other.st_ino));
     // What was opened is handed back, once; and a console that is not a key is not asked for.
     assert_eq!(session.records.len(), 1);
     session.release_devices().unwrap();

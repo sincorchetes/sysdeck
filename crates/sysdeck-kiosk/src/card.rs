@@ -23,6 +23,14 @@ impl Card {
             .open(path)
             .map(Self::File)
     }
+
+    /// Another descriptor of the same card, with the same state (its master too).
+    pub fn duplicate(&self) -> io::Result<Self> {
+        match self {
+            Self::File(file) => file.try_clone().map(Self::File),
+            Self::Seat(device) => device.duplicate().map(Self::Seat),
+        }
+    }
 }
 
 impl AsFd for Card {

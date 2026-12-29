@@ -117,6 +117,7 @@ impl<D: ControlDevice> DumbScanout<D> {
             connector,
             crtc,
             mode,
+            ..
         } = &self.output;
         if self.modeset {
             self.card
