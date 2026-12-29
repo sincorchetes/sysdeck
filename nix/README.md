@@ -260,6 +260,12 @@ Test: `nix-build nix/tests/settings-eval.nix` (an evaluation, no virtual machine
 - `programs.sysdeck.login.compositor` (`cage`): the compositor of the greeter. `sysdeck-kiosk` is
   accepted by the type and refused with a message by an assertion, until the kiosk can show the
   greeter.
+- `programs.sysdeck.login.window` (`sysdeck-window`): the program that draws the greeter inside the
+  compositor. `sysdeck-softwindow` draws with the CPU and `wl_shm`, with no GPU stack
+  (`docs/design/kiosk.md`, "The greeter with no GPU"). `nix/tests/login-software.nix` runs the whole
+  cycle of `nix/tests/login.nix` with it inside `cage` (a virtual machine, it needs `/dev/kvm`), and
+  reads the text from the screen. `nix/tests/softwindow.nix` runs the tests of the CPU greeter in a
+  build with a font given, so the tests that look at the ink of a letter do check it.
 
 Tests that evaluate and build no program: `nix-build nix/tests/options-eval.nix` and
 `nix-build nix/tests/settings-eval.nix`.
