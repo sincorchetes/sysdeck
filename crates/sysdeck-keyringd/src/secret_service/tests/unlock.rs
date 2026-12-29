@@ -10,7 +10,7 @@ const LOCKED: &str = "org.freedesktop.Secret.Error.IsLocked";
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_search_of_a_locked_keyring_asks_for_the_password_and_then_for_the_program() {
-    let rig = rig("search-locked", true, vec![Some(Verdict::Always)]).await;
+    let rig = rig("search-locked", true, vec![Some(Verdict::Always); 2]).await;
     rig.shared
         .with(|state, now| {
             let fields = crate::state::Fields {
@@ -31,7 +31,7 @@ async fn a_search_of_a_locked_keyring_asks_for_the_password_and_then_for_the_pro
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_user_who_does_not_open_the_keyring_makes_a_search_that_finds_nothing() {
-    let rig = rig("search-closed", false, vec![Some(Verdict::Always)]).await;
+    let rig = rig("search-closed", false, vec![Some(Verdict::Always); 2]).await;
     rig.user.passwords.lock().unwrap().clear();
     rig.user.passwords.lock().unwrap().push_back(None);
     assert!(rig.search(&rig.client, &[]).await.unwrap().is_empty());
@@ -41,7 +41,7 @@ async fn a_user_who_does_not_open_the_keyring_makes_a_search_that_finds_nothing(
 
 #[tokio::test(flavor = "multi_thread")]
 async fn storing_in_a_keyring_that_stays_locked_says_it_is_locked() {
-    let rig = rig("store-locked", false, vec![Some(Verdict::Always)]).await;
+    let rig = rig("store-locked", false, vec![Some(Verdict::Always); 2]).await;
     rig.user.passwords.lock().unwrap().clear();
     rig.user.passwords.lock().unwrap().push_back(None);
     let session = rig.open_session(&rig.client).await;
@@ -154,7 +154,7 @@ async fn lock_wipes_the_key_and_the_collection_says_it_is_locked() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_item_of_a_locked_keyring_says_it_is_locked_and_says_nothing_else() {
-    let rig = rig("item-locked", true, vec![Some(Verdict::Always)]).await;
+    let rig = rig("item-locked", true, vec![Some(Verdict::Always); 2]).await;
     let session = rig.open_session(&rig.client).await;
     let item = rig
         .store(&rig.client, &session, "A", &[("u", "a")], b"1", false)

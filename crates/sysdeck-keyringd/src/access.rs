@@ -1,6 +1,8 @@
 //! May this program have the secrets? The question of the Secret Service, answered before any
 //! secret is read or written: who it is (`peer`), what the user said before (`grants`), and, the
-//! first time, the user is asked in the modal window.
+//! first time, the user is asked in the modal window. Every answer, *this time* included, is for
+//! the action it was asked about: reading or writing (and deleting, which is writing). A program
+//! that was let read is asked again before it writes (finding A-04 of the audit of 2026-12-29).
 
 use std::{collections::HashSet, sync::Arc, sync::Mutex};
 
@@ -31,8 +33,8 @@ pub struct Access {
     shared: Arc<Shared>,
     prompter: Arc<dyn Prompter>,
     peers: Arc<dyn Peers>,
-    /// *This time*: a connection (its unique name, which the bus never reuses) and the program it
-    /// was. Gone when the keyring locks.
+    /// *This time*: a connection (its unique name, which the bus never reuses), the program it
+    /// was and the action it was let do. Gone when the keyring locks.
     once: Mutex<Once>,
 }
 
@@ -40,7 +42,7 @@ pub struct Access {
 #[derive(Default)]
 struct Once {
     locks: u64,
-    programs: HashSet<(String, Program)>,
+    programs: HashSet<(String, Program, Action)>,
 }
 
 impl Access {
@@ -61,10 +63,10 @@ impl Access {
             Refusal::Denied
         })?;
         self.open().await?;
-        if self.allowed_this_time(sender, &program) {
+        if self.allowed_this_time(sender, &program, action) {
             return Ok(());
         }
-        match self.standing(&program) {
+        match self.standing(&program, action) {
             Some(Standing::Always) => Ok(()),
             Some(Standing::Never) => Err(Refusal::Denied),
             None => self.ask(sender, program, action).await,
@@ -93,27 +95,27 @@ impl Access {
         once
     }
 
-    fn allowed_this_time(&self, sender: &str, program: &Program) -> bool {
+    fn allowed_this_time(&self, sender: &str, program: &Program, action: Action) -> bool {
         self.once()
             .programs
-            .contains(&(sender.to_owned(), program.clone()))
+            .contains(&(sender.to_owned(), program.clone(), action))
     }
 
-    fn standing(&self, program: &Program) -> Option<Standing> {
+    fn standing(&self, program: &Program, action: Action) -> Option<Standing> {
         self.shared
             .with(|state, now| state.grants(now))
             .ok()
-            .and_then(|grants| grants.standing(program))
+            .and_then(|grants| grants.standing(program, action))
     }
 
     /// The first time. One question at a time, and the answer of whoever was before is looked at
     /// again, so that two calls of one program ask once.
     async fn ask(&self, sender: &str, program: Program, action: Action) -> Result<(), Refusal> {
         let _asking = self.shared.asking.lock().await;
-        if self.allowed_this_time(sender, &program) {
+        if self.allowed_this_time(sender, &program, action) {
             return Ok(());
         }
-        if let Some(standing) = self.standing(&program) {
+        if let Some(standing) = self.standing(&program, action) {
             return judge(standing);
         }
         let verdict = self
@@ -135,28 +137,28 @@ impl Access {
         );
         match verdict {
             Verdict::Once => {
-                self.remember_this_time(sender, program);
+                self.remember_this_time(sender, program, action);
                 Ok(())
             }
-            Verdict::Always => self.keep(program, Standing::Always),
-            Verdict::Never => self.keep(program, Standing::Never),
+            Verdict::Always => self.keep(program, action, Standing::Always),
+            Verdict::Never => self.keep(program, action, Standing::Never),
         }
     }
 
-    fn remember_this_time(&self, sender: &str, program: Program) {
+    fn remember_this_time(&self, sender: &str, program: Program, action: Action) {
         let mut once = self.once();
         if once.programs.len() >= MOST_ONCE {
             once.programs.clear();
         }
-        once.programs.insert((sender.to_owned(), program));
+        once.programs.insert((sender.to_owned(), program, action));
     }
 
     /// Writes what the user said in the vault. If it cannot be written the answer is still
     /// obeyed for this call (yes is yes, no is no), and the user is asked again next time.
-    fn keep(&self, program: Program, standing: Standing) -> Result<(), Refusal> {
+    fn keep(&self, program: Program, action: Action, standing: Standing) -> Result<(), Refusal> {
         let kept = self.shared.with(|state, now| -> Result<(), ()> {
             let mut grants = state.grants(now).map_err(|_| ())?;
-            grants.set(program, standing).map_err(|_| ())?;
+            grants.set(program, action, standing).map_err(|_| ())?;
             state.set_grants(&grants, unix_now(), now).map_err(|_| ())
         });
         if kept.is_err() {
@@ -178,3 +180,6 @@ mod tests;
 
 #[cfg(test)]
 mod crowd_tests;
+
+#[cfg(test)]
+mod action_tests;

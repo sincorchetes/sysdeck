@@ -26,7 +26,9 @@ fn another_service_saves(rig: &Rig) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_secret_refused_for_a_changed_file_is_not_found_or_read_through_secret_service() {
-    let rig = rig("ss-unsaved", true, vec![Some(Verdict::Always)]).await;
+    // Writing is said always before the file changes; reading is asked after, when nothing can
+    // be kept, so each of the three reads is asked.
+    let rig = rig("ss-unsaved", true, vec![Some(Verdict::Always); 4]).await;
     let session = rig.open_session(&rig.client).await;
     let kept = rig
         .store(

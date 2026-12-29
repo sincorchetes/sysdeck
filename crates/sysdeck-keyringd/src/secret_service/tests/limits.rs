@@ -69,7 +69,7 @@ async fn a_prompt_asks_once_however_many_times_it_is_called() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn get_secrets_takes_the_most_items_and_no_more() {
-    let rig = rig("limits-items", true, vec![Some(Verdict::Always)]).await;
+    let rig = rig("limits-items", true, vec![Some(Verdict::Always); 2]).await;
     let session = rig.open_session(&rig.client).await;
     let service = rig.proxy(&rig.client, SERVICE_PATH, SERVICE).await;
     let path = object(&format!("{COLLECTION_PATH}/{}", "0".repeat(32)));
@@ -93,7 +93,7 @@ async fn get_secrets_takes_the_most_items_and_no_more() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_item_says_when_it_was_made_and_when_it_was_changed() {
-    let rig = rig("times", true, vec![Some(Verdict::Always)]).await;
+    let rig = rig("times", true, vec![Some(Verdict::Always); 2]).await;
     let session = rig.open_session(&rig.client).await;
     let item = rig
         .store(&rig.client, &session, "A", &[("u", "a")], b"1", false)

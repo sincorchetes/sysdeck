@@ -148,7 +148,7 @@ async fn this_time_is_for_that_connection_and_is_not_asked_again() {
         vec![said(Verdict::Once), said(Verdict::Never)],
     );
     assert_eq!(rig.access.check(":1.1", Action::Read).await, Ok(()));
-    assert_eq!(rig.access.check(":1.1", Action::Write).await, Ok(()));
+    assert_eq!(rig.access.check(":1.1", Action::Read).await, Ok(()));
     assert_eq!(rig.user.asked().len(), 1);
     // Another connection of the same program is another time: it asks, and is told never.
     assert_eq!(
@@ -170,11 +170,11 @@ async fn this_time_is_not_kept_in_the_vault() {
 async fn always_is_kept_and_holds_for_another_connection_of_the_program() {
     let rig = rig("always", true, vec![said(Verdict::Always)]);
     assert_eq!(rig.access.check(":1.1", Action::Read).await, Ok(()));
-    assert_eq!(rig.access.check(":1.2", Action::Write).await, Ok(()));
+    assert_eq!(rig.access.check(":1.2", Action::Read).await, Ok(()));
     assert_eq!(rig.user.asked().len(), 1);
     let grants = rig.shared.with(|state, now| state.grants(now)).unwrap();
     assert_eq!(
-        grants.standing(&program("/usr/bin/secret-tool", "aa")),
+        grants.standing(&program("/usr/bin/secret-tool", "aa"), Action::Read),
         Some(Standing::Always)
     );
 }

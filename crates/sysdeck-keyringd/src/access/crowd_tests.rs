@@ -47,10 +47,10 @@ async fn the_list_of_this_time_is_bounded() {
     let rig = rig("bound", true, vec![]);
     for n in 0..MOST_ONCE {
         rig.access
-            .remember_this_time(&format!(":1.{n}"), program("/bin/x", "aa"));
+            .remember_this_time(&format!(":1.{n}"), program("/bin/x", "aa"), Action::Read);
     }
     assert_eq!(rig.access.once().programs.len(), MOST_ONCE);
     rig.access
-        .remember_this_time(":2.1", program("/bin/y", "bb"));
+        .remember_this_time(":2.1", program("/bin/y", "bb"), Action::Read);
     assert_eq!(rig.access.once().programs.len(), 1);
 }
