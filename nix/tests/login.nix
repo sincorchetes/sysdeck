@@ -1,4 +1,4 @@
-{ pkgs, window ? "sysdeck-window", compositor ? "cage", extraScript ? "", outputs ? 1, kernelParams ? [ ] }:
+{ pkgs, window ? "sysdeck-window", compositor ? "cage", extraScript ? "", outputs ? 1, kernelParams ? [ ], card ? null }:
 
 # Boots NixOS with the login manager of sysdeck in a virtual machine, types a user and a
 # password on its screen and checks that the session starts as that user and that the screen
@@ -35,6 +35,7 @@ pkgs.testers.runNixOSTest {
     programs.sysdeck.login.enable = true;
     programs.sysdeck.login.window = window;
     programs.sysdeck.login.compositor = compositor;
+    programs.sysdeck.login.card = card;
     services.displayManager.sessionPackages = [ session ];
     users.users.alice = {
       isNormalUser = true;
