@@ -69,9 +69,24 @@ impl Dispatch<WlSurface, ()> for Compositor {
                 let _ = state.told.send(Told::BufferScale(scale));
             }
             wl_surface::Request::Attach { buffer, .. } => {
-                let at = buffer
-                    .and_then(|buffer| buffer.data::<super::shm::Placed>().map(|placed| placed.0));
-                let _ = state.told.send(Told::Attached(at.unwrap_or(-1)));
+                let placed = buffer
+                    .as_ref()
+                    .and_then(|buffer| buffer.data::<super::shm::Placed>());
+                let _ = state
+                    .told
+                    .send(Told::Attached(placed.map_or(-1, |placed| placed.offset)));
+                // What the compositor sees in the buffer as it is attached.
+                if let Some(placed) = placed {
+                    let _ = state.told.send(Told::Seen(placed.made()));
+                }
+            }
+            wl_surface::Request::DamageBuffer {
+                x,
+                y,
+                width,
+                height,
+            } => {
+                let _ = state.told.send(Told::Damaged(x, y, width, height));
             }
             wl_surface::Request::Commit => {
                 let _ = state.told.send(Told::Committed);

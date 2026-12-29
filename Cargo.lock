@@ -7919,6 +7919,9 @@ version = "0.1.0"
 dependencies = [
  "crossterm",
  "sysdeck-canvas",
+ "sysdeck-cli",
+ "sysdeck-core",
+ "sysdeck-grid",
  "sysdeck-softgrid",
  "sysdeck-terminal",
  "sysdeck-wayland",

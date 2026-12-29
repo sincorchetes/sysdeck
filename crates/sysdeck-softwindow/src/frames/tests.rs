@@ -54,6 +54,16 @@ fn a_new_size_makes_a_clear_copy_and_every_buffer_lacks_all_of_it() {
 }
 
 #[test]
+fn the_copy_is_painted_all_over_with_a_color() {
+    let mut frames = frames();
+    frames.fill([1, 2, 3, 255]);
+    let all: Vec<u8> = [1, 2, 3, 255].repeat(SIZE.0 as usize * SIZE.1 as usize);
+    assert_eq!(frames.shadow(), all);
+    // What buffers lack is not changed by it: it is for a surface that is new.
+    assert_eq!(frames.due(0), []);
+}
+
+#[test]
 fn the_same_size_changes_nothing() {
     let mut frames = frames();
     frames.pixels().0[0] = 9;

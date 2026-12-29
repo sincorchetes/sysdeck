@@ -181,10 +181,12 @@ Decided with the user: the mode with no GPU is a **new client**, not a mode of `
 1. `sysdeck-wayland::xdg_shell`: the window (the one role the kiosk offers). Built.
 2. `sysdeck-grid`, the cells of a terminal screen with no graphics, taken out of `sysdeck-window`. Built.
 3. `sysdeck-softgrid`: that grid drawn with the CPU into the pixels of a surface. **It paints only the rows that changed** (the fingerprint of each row is the grid's) **and tells which, as rectangles**, rows one under another being one. A cursor that moves paints the row it left and the row it came to; a surface of another size is painted whole. This is the answer to the NVIDIA numbers above: a blinking cursor is one row (a few tens of kilobytes), not a screen. The damage is per row, not per cell; if a row of 4K turns out to cost too much it can be cut by cells later. Not there: italic (`Writer` has no italic) and what `sysdeck-window` draws with the GPU that is not text, color or boxes.
-4. The client: a PTY with the greeter in it, the keyboard, `wl_shm` buffers with the damage that `SoftGrid::draw` returns, and the loop. Not built.
+4. The client, `sysdeck-softwindow` (binary `sysdeck-softwindow --greeter`): the keys (`keys.rs`), the frames (`frames.rs`, over `Pool::buffer` and `Pool::write` of `sysdeck-wayland`), the program in a PTY, and the loop that joins them, as written below. Built, tested end to end against the compositor of the test of `sysdeck-wayland`; **nothing starts it yet** and it has not been run on a real compositor (there is none to run it on until step 5), so how it looks, and the fonts the confined greeter can read, are not known.
 5. `sysdeck-kiosk` with the closed list of globals, and the greeter started in it. Not built.
 
-### The loop of the client (decided 2026-12-29, not built)
+### The loop of the client (decided and built 2026-12-29)
+
+**What building it changed.** (1) A channel with a bound (`sync_channel`) of `calloop` does not wake the loop when its sender is dropped, only the one with no bound does, so a greeter that ended after the loop had read its last output would have left the window open for ever. The reader thread now sends a message of its own (`Output::Ended`) when the program ends, and a test covers a program that ends after writing. (2) The pixels are `Xrgb8888`: what `SoftGrid` paints leaves the fourth byte alone, and with alpha the window would be transparent. (3) The shadow copy is filled with the background when the size is set and all of the new surface is owed to the compositor, so the strip that the cells do not reach (less than a cell at the right and at the bottom) is the background and not black. (4) `Release` of a buffer needs no code: the loop draws after every turn, and what is owed stays owed until a buffer is free. The text size is fixed (18 pixels) and the scale of the output is not followed yet.
 
 One thread, one `calloop::EventLoop` (as `sysdeck-bar` runs). Its pieces, and why:
 

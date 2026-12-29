@@ -74,6 +74,15 @@ impl Frames {
         &self.shadow
     }
 
+    /// Paints every pixel of the shadow copy: blue, green, red and the byte that is not looked at.
+    /// What `SoftGrid` does not reach (the strip at the right and at the bottom that is less than a
+    /// cell) is left this color and not black.
+    pub fn fill(&mut self, pixel: [u8; 4]) {
+        for each in self.shadow.as_chunks_mut::<4>().0 {
+            *each = pixel;
+        }
+    }
+
     /// The rows of these rectangles were painted: every buffer lacks them now. What is past the
     /// bottom is left out; a rectangle is taken as the whole of its rows.
     pub fn changed(&mut self, rects: &[Rect]) {

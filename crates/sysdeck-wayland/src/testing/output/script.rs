@@ -108,6 +108,10 @@ pub enum Told {
     /// A buffer was made (and what its memory held), attached to a surface (where it starts), let go.
     Buffer(super::shm::Made),
     Attached(i32),
+    /// What the memory of a buffer held as it was attached, and a part of a surface said to have
+    /// changed (`damage_buffer`).
+    Seen(super::shm::Made),
+    Damaged(i32, i32, i32, i32),
     BufferDestroyed(i32),
     /// A seat, or a pointer, was let go.
     SeatReleased,
