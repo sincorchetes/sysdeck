@@ -77,11 +77,25 @@ fn a_wrong_password_with_a_login_slot_is_remembered_and_opens_nothing() {
 }
 
 #[test]
-fn the_next_opening_writes_the_remembered_password_into_the_login_slot() {
+fn opening_the_vault_alone_writes_nothing() {
+    let (_scratch, mut state, now) = with_login("alone");
+    let _ = state.unlock_with_login(NEW, now);
+    state.unlock(OLD.as_bytes(), now).unwrap();
+    assert!(state.login_changed(now), "still waiting for the user");
+    state.lock();
+    assert!(matches!(
+        state.unlock_with_login(NEW, now),
+        Err(Error::Password)
+    ));
+}
+
+#[test]
+fn the_remembered_password_is_written_when_the_user_types_it_again() {
     let (_scratch, mut state, now) = with_login("adopt");
     let _ = state.unlock_with_login(NEW, now);
-    // The user types the previous password once.
+    // The user types the previous password once, and then the new one.
     state.unlock(OLD.as_bytes(), now).unwrap();
+    assert!(state.adopt_login(NEW, now).unwrap());
     assert!(!state.login_changed(now), "it was used");
     state.lock();
     state.unlock_with_login(NEW, now).unwrap();
@@ -91,6 +105,37 @@ fn the_next_opening_writes_the_remembered_password_into_the_login_slot() {
         state.unlock(OLD.as_bytes(), now),
         Err(Error::Password)
     ));
+}
+
+#[test]
+fn a_password_another_program_gave_is_not_written_and_is_forgotten() {
+    let (_scratch, mut state, now) = with_login("planted");
+    let _ = state.unlock_with_login("planted", now);
+    state.unlock(OLD.as_bytes(), now).unwrap();
+    assert!(!state.adopt_login(NEW, now).unwrap());
+    assert!(!state.login_changed(now));
+    // A second try with the planted one finds nothing remembered.
+    assert!(!state.adopt_login("planted", now).unwrap());
+    state.lock();
+    state.unlock_with_login(OLD, now).unwrap();
+}
+
+#[test]
+fn what_was_not_confirmed_is_forgotten_on_request() {
+    let (_scratch, mut state, now) = with_login("forget");
+    let _ = state.unlock_with_login(NEW, now);
+    state.unlock(OLD.as_bytes(), now).unwrap();
+    state.forget_login();
+    assert!(!state.login_changed(now));
+    assert!(!state.adopt_login(NEW, now).unwrap());
+}
+
+#[test]
+fn passwords_are_the_same_only_when_every_byte_is() {
+    assert!(same_password(NEW, NEW));
+    assert!(!same_password(NEW, OLD));
+    assert!(!same_password(NEW, &NEW[..NEW.len() - 1]));
+    assert!(!same_password("", NEW));
 }
 
 #[test]
@@ -104,9 +149,26 @@ fn it_is_written_when_the_vault_is_opened_with_any_other_way_in_too() {
     state.lock();
     let _ = state.unlock_with_login(NEW, now);
     state.unlock(OWN.as_bytes(), now).unwrap();
+    assert!(state.adopt_login(NEW, now).unwrap());
     state.lock();
     state.unlock_with_login(NEW, now).unwrap();
     assert_eq!(state.slots().unwrap(), [SlotKind::Login, SlotKind::Own]);
+}
+
+#[test]
+fn a_login_slot_taken_away_meanwhile_is_not_made_again() {
+    let (_scratch, mut state) = scratch("gone");
+    let now = Instant::now();
+    state
+        .create_with(SlotKind::Login, OLD.as_bytes(), now)
+        .unwrap();
+    state.set_password(OWN.as_bytes(), now).unwrap();
+    state.lock();
+    let _ = state.unlock_with_login(NEW, now);
+    state.unlock(OWN.as_bytes(), now).unwrap();
+    state.remove_login_slot(now).unwrap();
+    assert!(!state.adopt_login(NEW, now).unwrap());
+    assert_eq!(state.slots().unwrap(), [SlotKind::Own]);
 }
 
 #[test]
@@ -116,6 +178,7 @@ fn a_password_that_waited_too_long_is_forgotten_and_not_written() {
     assert!(state.login_changed(now + REMEMBERED_FOR - MINUTE));
     assert!(!state.login_changed(now + REMEMBERED_FOR));
     state.unlock(OLD.as_bytes(), now + REMEMBERED_FOR).unwrap();
+    assert!(!state.adopt_login(NEW, now + REMEMBERED_FOR).unwrap());
     state.lock();
     assert!(matches!(
         state.unlock_with_login(NEW, now + REMEMBERED_FOR),

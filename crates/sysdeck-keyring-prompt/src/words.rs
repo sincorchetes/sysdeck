@@ -47,10 +47,10 @@ pub(crate) fn words(active: &Active) -> Vec<(String, Role)> {
         return allow_words(active, wants);
     }
     let creating = active.kind == Kind::Create;
-    let (title, what, help) = if creating {
-        (t!("title_create"), t!("what_create"), t!("help_create"))
-    } else {
-        (t!("title_unlock"), t!("what_unlock"), t!("help_unlock"))
+    let (title, what, help) = match active.kind {
+        Kind::Create => (t!("title_create"), t!("what_create"), t!("help_create")),
+        Kind::Login => (t!("title_login"), t!("what_login"), t!("help_login")),
+        Kind::Unlock | Kind::Allow => (t!("title_unlock"), t!("what_unlock"), t!("help_unlock")),
     };
     let mut lines = vec![
         (title.into_owned(), Role::Title),

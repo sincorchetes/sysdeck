@@ -7,10 +7,13 @@ password: "Contraseña: "
 again: "Otra vez: "
 wrong: "Contraseña incorrecta. Intentos que quedan: %{count}"
 mismatch: Las dos contraseñas no son iguales.
-login_changed: "La contraseña de tu inicio de sesión cambió. Escribe la anterior, una vez."
+login_changed: "La contraseña de tu inicio de sesión cambió. Escribe la anterior; la nueva se pide después, o se pone en el panel del llavero."
 no_recovery: Nada puede recuperar esta contraseña.
 help_unlock: "Enter: desbloquear · Esc: cancelar"
 help_create: "Enter: aceptar · Esc: cancelar"
+title_login: Llavero
+what_login: "Para abrir el llavero con tu inicio de sesión a partir de ahora, escribe la contraseña nueva de tu inicio de sesión."
+help_login: "Enter: aceptar · Esc: ahora no"
 title_allow: Un programa pide tus secretos
 wants_read: Quiere leer secretos del llavero.
 wants_write: Quiere guardar un secreto en el llavero.

@@ -159,18 +159,27 @@ async fn the_box_is_told_when_the_password_of_the_login_changed() {
         .await
         .unwrap_err();
     assert!(error_name(&error).ends_with("Password"), "{error:?}");
-    let (_user, asked) = the_user(&fixture, vec![Some(PASSWORD)]).await;
+    let (_user, asked) = the_user(&fixture, vec![Some(PASSWORD), Some(new)]).await;
     fixture
         .client
         .call::<_, _, ()>("UnlockWithPrompt", &())
         .await
         .unwrap();
     assert_eq!(asked.lock().unwrap()[0].1["login_changed"], "1");
-    // And the login password now opens it.
+    // Whoever holds the name of the prompter here is not told to be the installed one, so it is
+    // not asked for the new password, and what the login gave is not written: the slot is the
+    // previous password until the user sets it in the panel.
+    assert_eq!(asked.lock().unwrap().len(), 1);
     fixture.client.call::<_, _, ()>("Lock", &()).await.unwrap();
-    fixture
+    let error = fixture
         .client
         .call::<_, _, ()>("UnlockWithLogin", &(super::tests::fd(new),))
+        .await
+        .unwrap_err();
+    assert!(error_name(&error).ends_with("Password"), "{error:?}");
+    fixture
+        .client
+        .call::<_, _, ()>("UnlockWithLogin", &(super::tests::fd(PASSWORD),))
         .await
         .unwrap();
 }

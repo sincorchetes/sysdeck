@@ -57,11 +57,24 @@ impl Prompter for Script {
             if self.slow {
                 tokio::time::sleep(Duration::from_millis(100)).await;
             }
-            match self.answers.lock().unwrap().pop_front() {
-                Some(Ok(answer)) => Ok(answer.map(|text| Zeroizing::new(text.to_owned()))),
-                _ => Err(Unreachable),
-            }
+            self.answer()
         })
+    }
+
+    fn new_login(&self) -> BoxFuture<'_, Result<Option<Zeroizing<String>>, Unreachable>> {
+        Box::pin(async move {
+            self.asked.lock().unwrap().push((Kind::Login, None));
+            self.answer()
+        })
+    }
+}
+
+impl Script {
+    fn answer(&self) -> Result<Option<Zeroizing<String>>, Unreachable> {
+        match self.answers.lock().unwrap().pop_front() {
+            Some(Ok(answer)) => Ok(answer.map(|text| Zeroizing::new(text.to_owned()))),
+            _ => Err(Unreachable),
+        }
     }
 }
 
@@ -216,39 +229,6 @@ async fn if_somebody_else_opens_it_while_asking_it_stops_asking_and_says_it_did_
     let other = Other(&rig, Script::typing(&["nope", "never asked"]));
     assert_eq!(unlock(&rig.shared, &other).await, Ok(false));
     assert_eq!(other.1.asked().len(), 2);
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_question_says_when_the_password_of_the_login_changed_and_the_answer_mends_the_slot() {
-    use sysdeck_vault::SlotKind;
-    let folder = std::env::temp_dir().join(format!(
-        "sysdeck-keyringd-prompt-login-{}",
-        std::process::id()
-    ));
-    let _ = fs::remove_dir_all(&folder);
-    let state = State::in_folder(&folder).unwrap().with_params(LIGHT);
-    let shared = Arc::new(Shared::new(state, None));
-    shared
-        .with(|state, now| state.create_with(SlotKind::Login, PASSWORD.as_bytes(), now))
-        .unwrap();
-    shared.lock();
-    // The login hands over a new password, which does not open it.
-    let new = "the new password of the login";
-    assert!(
-        shared
-            .with(|state, now| state.unlock_with_login(new, now))
-            .is_err()
-    );
-    let script = Script::typing(&[PASSWORD]);
-    assert_eq!(unlock(&shared, &script).await, Ok(true));
-    assert_eq!(script.changed(), [true]);
-    shared.lock();
-    assert!(
-        shared
-            .with(|state, now| state.unlock_with_login(new, now))
-            .is_ok()
-    );
-    let _ = fs::remove_dir_all(&folder);
 }
 
 #[tokio::test(flavor = "multi_thread")]

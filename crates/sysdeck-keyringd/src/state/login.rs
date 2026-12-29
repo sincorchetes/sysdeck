@@ -3,13 +3,14 @@
 
 use std::time::{Duration, Instant};
 
+use sha2::{Digest, Sha256};
 use sysdeck_vault::{SlotKind, Vault};
 use zeroize::Zeroizing;
 
 use super::{Error, State, store};
 
 /// How long a login password that did not open the vault is remembered, in memory only, to be
-/// written into the `login` slot the next time the vault is opened.
+/// written into the `login` slot once the vault is opened and the user types it again.
 pub const REMEMBERED_FOR: Duration = Duration::from_secs(10 * 60);
 
 /// A login password that did not open the vault, and when it came.
@@ -34,9 +35,10 @@ impl State {
     }
 
     /// Opens the vault with the password of the login. If it does not open it **and the vault
-    /// has a `login` slot** (the user made one), the password is remembered, so that the next
-    /// time the vault is opened the slot is rewritten with it. If it is open already nothing is
-    /// done, and a vault with no `login` slot never remembers anything.
+    /// has a `login` slot** (the user made one), the password is remembered, so that once the
+    /// vault is opened and the user types the same password as the new one of the login, the
+    /// slot is rewritten with it (`adopt_login`). If it is open already nothing is done, and a
+    /// vault with no `login` slot never remembers anything.
     pub fn unlock_with_login(&mut self, password: &str, now: Instant) -> Result<(), Error> {
         if self.open.is_some() {
             return Ok(());
@@ -61,25 +63,31 @@ impl State {
             .is_some_and(|login| now.saturating_duration_since(login.since) < REMEMBERED_FOR)
     }
 
-    /// Called when the vault has just been opened: writes the remembered password into the
-    /// `login` slot, if there is one and it is not too old. Not being able to is no reason to
-    /// fail the opening.
-    pub(super) fn adopt_login(&mut self, now: Instant) {
+    /// Called once the vault is open, with what the user typed as the new password of the login:
+    /// the remembered password is written into the `login` slot **only if the two are the
+    /// same**, the slot is there and it is not too old (finding A-03 of the audit of
+    /// 2026-12-29: whatever program of the user gives the helper a password would otherwise
+    /// choose the slot, and with it a way to open the vault). The remembered password is
+    /// forgotten whatever is typed. `Ok(true)` if the slot was written.
+    pub fn adopt_login(&mut self, typed: &str, now: Instant) -> Result<bool, Error> {
         let Some(login) = self.login.take() else {
-            return;
+            return Ok(false);
         };
-        if now.saturating_duration_since(login.since) >= REMEMBERED_FOR || !self.has_login_slot() {
-            return;
+        let fresh = now.saturating_duration_since(login.since) < REMEMBERED_FOR;
+        if !fresh || !same_password(&login.password, typed) || !self.has_login_slot() {
+            return Ok(false);
         }
-        let Some(open) = &mut self.open else { return };
+        let params = self.params;
+        let open = self.open.as_mut().ok_or(Error::Locked)?;
         let mut next = open.working_copy();
-        let done = next
-            .set_slot(SlotKind::Login, login.password.as_bytes(), self.params)
-            .map_err(Error::from)
-            .and_then(|()| self.save_slots(next));
-        if let Err(error) = done {
-            eprintln!("sysdeck-keyringd: the login slot was not rewritten: {error:?}");
-        }
+        next.set_slot(SlotKind::Login, login.password.as_bytes(), params)?;
+        self.save_slots(next)?;
+        Ok(true)
+    }
+
+    /// Forgets the password of the login that was remembered: the user did not confirm it.
+    pub fn forget_login(&mut self) {
+        self.login = None;
     }
 
     /// Makes the vault open with `password` as the password of the login, or changes it.
@@ -96,6 +104,12 @@ impl State {
         next.remove_slot(SlotKind::Login)?;
         self.save_slots(next)
     }
+}
+
+/// Whether two passwords are the same, compared through their digests so that how long the
+/// comparison takes says nothing of where they differ.
+fn same_password(remembered: &str, typed: &str) -> bool {
+    Sha256::digest(remembered.as_bytes()) == Sha256::digest(typed.as_bytes())
 }
 
 #[cfg(test)]

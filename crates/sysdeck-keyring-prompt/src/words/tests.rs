@@ -104,7 +104,8 @@ fn a_changed_login_password_says_so_when_unlocking_and_only_then() {
     let said = texts(&changed_asking(Kind::Unlock, None, true));
     assert!(
         said.contains(
-            &"The password of your login changed. Type the previous one, once.".to_owned()
+            &"The password of your login changed. Type the previous one; the new one is asked next, or set in the Keyring panel."
+                .to_owned()
         )
     );
     let creating = texts(&changed_asking(Kind::Create, None, true));
@@ -113,5 +114,27 @@ fn a_changed_login_password_says_so_when_unlocking_and_only_then() {
         !texts(&asking(Kind::Unlock, None))
             .iter()
             .any(|line| line.contains("login changed"))
+    );
+}
+
+#[test]
+fn the_new_password_of_the_login_is_asked_once_with_words_of_its_own() {
+    let mut asking = asking(Kind::Login, None);
+    type_in(&mut asking, "new");
+    assert_eq!(
+        texts(&asking),
+        [
+            "Keyring",
+            "To open the keyring with your login from now on, type the new password of your login.",
+            "",
+            "Password: •••▏",
+            "",
+            "Enter: accept · Esc: not now",
+        ]
+    );
+    asking.key(Key::Enter);
+    assert!(
+        asking.lines().is_none(),
+        "one Enter answers it, with no second asking"
     );
 }
