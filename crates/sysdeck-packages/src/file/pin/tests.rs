@@ -18,6 +18,7 @@ fn mode(path: &Path, mode: u32) {
 fn pinned(dir: &TempDir) -> (PathBuf, Pin) {
     let file = dir.path().join("a.deb");
     fs::write(&file, "package").unwrap();
+    mode(&file, 0o644);
     let pin = Pin::take(&file, &trust()).unwrap();
     (file, pin)
 }
@@ -36,6 +37,7 @@ fn the_same_text_gives_the_same_digest_and_another_text_another() {
     let (_, pin) = pinned(&dir);
     let other = dir.path().join("b.deb");
     fs::write(&other, "package").unwrap();
+    mode(&other, 0o644);
     assert_eq!(pin.digest, Pin::take(&other, &trust()).unwrap().digest);
     fs::write(&other, "packagf").unwrap();
     assert_ne!(pin.digest, Pin::take(&other, &trust()).unwrap().digest);
@@ -145,13 +147,17 @@ fn a_file_of_root_is_taken_as_the_users_own_is() {
 }
 
 #[test]
-fn a_file_everyone_can_write_is_refused_and_one_of_the_group_is_not() {
+fn a_file_that_others_can_write_is_refused_group_and_world() {
     let dir = TempDir::new("pin");
     let (file, _) = pinned(&dir);
-    mode(&file, 0o664);
+    // No accounts say that its group is private, so a group that can write is anyone's.
+    for open in [0o664, 0o666, 0o646, 0o620] {
+        mode(&file, open);
+        let taken = Pin::take(&file, &trust()).map(|_| ());
+        assert_eq!(taken, Err(Problem::Unsafe), "{open:o}");
+    }
+    mode(&file, 0o644);
     assert!(Pin::take(&file, &trust()).is_ok());
-    mode(&file, 0o666);
-    assert_eq!(Pin::take(&file, &trust()).map(|_| ()), Err(Problem::Unsafe));
 }
 
 #[test]

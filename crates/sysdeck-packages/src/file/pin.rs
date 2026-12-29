@@ -10,7 +10,10 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-use rustix::fs::{FileType, Mode, OFlags, Stat, fstat, open, openat};
+use rustix::{
+    fs::{FileType, Mode, OFlags, Stat, fgetxattr, fstat, open, openat},
+    io::Errno,
+};
 use sha2::{Digest, Sha256};
 use sysdeck_core::group_file::private::{MAX_BYTES as MAX_ACCOUNT_BYTES, is_private_group_of};
 
@@ -21,6 +24,8 @@ const MAX_BYTES: u64 = 8 << 30;
 const BLOCK: usize = 65_536;
 const GROUP_WRITE: u32 = 0o020;
 const EVERYONE_WRITE: u32 = 0o002;
+/// The extended attribute that holds the POSIX access list of a file.
+const ACCESS_LIST: &str = "system.posix_acl_access";
 
 /// Which folders on the way to a file are not examined, and where the accounts are read from to
 /// tell a private group from a shared one. The default is that every folder is examined and that
@@ -94,12 +99,13 @@ impl Trust {
         is_private_group_of(&passwd, &group, owner, gid)
     }
 
-    /// Whether only the user and root can write the folder: it is theirs, nobody can write it
-    /// but the owner and a group that is the owner's alone.
-    fn folder_is_closed(&self, stat: &Stat, me: u32) -> bool {
+    /// Whether only the user and root can write a folder or the file: it is theirs, and nobody
+    /// can write it but the owner and a group that is the owner's alone, with no access list
+    /// that names anyone else.
+    fn is_closed(&self, opened: &OwnedFd, stat: &Stat, me: u32) -> bool {
         let theirs = stat.st_uid == 0 || stat.st_uid == me;
-        let group_ok =
-            stat.st_mode & GROUP_WRITE == 0 || self.is_private_group(stat.st_uid, stat.st_gid);
+        let group_ok = stat.st_mode & GROUP_WRITE == 0
+            || (!has_access_list(opened) && self.is_private_group(stat.st_uid, stat.st_gid));
         theirs && stat.st_mode & EVERYONE_WRITE == 0 && group_ok
     }
 }
@@ -176,9 +182,16 @@ impl Pin {
     }
 }
 
-/// A file of the user's or root's that everyone cannot write.
-fn owned_and_not_world_writable(stat: &Stat, me: u32) -> bool {
-    (stat.st_uid == 0 || stat.st_uid == me) && stat.st_mode & EVERYONE_WRITE == 0
+/// Whether the access list of `opened` has entries beyond the owner, the group and the others.
+/// With them the group bits of the mode are the mask of the list, so they no longer say that
+/// only the group can write; a list that cannot be read says yes.
+fn has_access_list(opened: &OwnedFd) -> bool {
+    // An empty buffer asks only for the size, which is enough to know the list is there.
+    let mut nothing: [u8; 0] = [];
+    match fgetxattr(opened, ACCESS_LIST, &mut nothing) {
+        Ok(_) => true,
+        Err(error) => error != Errno::NODATA && error != Errno::NOTSUP,
+    }
 }
 
 fn open_directory(from: Option<&OwnedFd>, name: &Path) -> Result<OwnedFd, Problem> {
@@ -194,7 +207,8 @@ fn open_directory(from: Option<&OwnedFd>, name: &Path) -> Result<OwnedFd, Proble
 }
 
 /// Opens the file through its folders, one descriptor at a time and never through a link, and
-/// refuses it if a folder or the file can be changed by others.
+/// refuses it if a folder or the file can be changed by others: one rule for both, so a package
+/// that a shared group can write is refused as its folder would be.
 fn open_examined(path: &Path, trust: &Trust) -> Result<(File, Stat), Problem> {
     let me = me().ok_or(Problem::Unsafe)?;
     let mut walked = PathBuf::new();
@@ -212,7 +226,7 @@ fn open_examined(path: &Path, trust: &Trust) -> Result<(File, Stat), Problem> {
         }
         let next = open_directory(dir.as_ref(), name)?;
         let stat = fstat(&next).map_err(|_| Problem::Unsafe)?;
-        if !trust.skips(&walked) && !trust.folder_is_closed(&stat, me) {
+        if !trust.skips(&walked) && !trust.is_closed(&next, &stat, me) {
             return Err(Problem::Unsafe);
         }
         dir = Some(next);
@@ -228,7 +242,7 @@ fn open_examined(path: &Path, trust: &Trust) -> Result<(File, Stat), Problem> {
     if FileType::from_raw_mode(stat.st_mode) != FileType::RegularFile {
         return Err(Problem::Missing);
     }
-    if !owned_and_not_world_writable(&stat, me) {
+    if !trust.is_closed(&fd, &stat, me) {
         return Err(Problem::Unsafe);
     }
     if stat.st_size.cast_unsigned() > trust.most {

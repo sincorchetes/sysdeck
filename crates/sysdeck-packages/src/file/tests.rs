@@ -21,14 +21,17 @@ fn only_a_package_of_this_system_that_nobody_else_can_change() {
     let trust = Trust::through(&std::env::temp_dir());
     let file = home.path().join("a.deb");
     fs::write(&file, "x").unwrap();
-    mode(&file, 0o664);
+    mode(&file, 0o644);
     let ask = |typed: &str| check(typed, Some(home.path()), &apt(), &trust).map(|(path, _)| path);
     assert_eq!(ask("~/a.deb"), Ok(file.to_str().unwrap().to_owned()));
     assert_eq!(ask("a.deb"), Err(Problem::Path));
     assert_eq!(ask("~/a.rpm"), Err(Problem::Kind));
     assert_eq!(ask("~/b.deb"), Err(Problem::Missing));
-    mode(&file, 0o666);
-    assert_eq!(ask("~/a.deb"), Err(Problem::Unsafe));
+    // A group that no account says is private is anyone's, like everyone.
+    for open in [0o664, 0o666] {
+        mode(&file, open);
+        assert_eq!(ask("~/a.deb"), Err(Problem::Unsafe), "{open:o}");
+    }
 }
 
 #[test]
