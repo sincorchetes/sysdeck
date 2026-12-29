@@ -7918,8 +7918,11 @@ name = "sysdeck-softwindow"
 version = "0.1.0"
 dependencies = [
  "crossterm",
+ "sysdeck-canvas",
+ "sysdeck-softgrid",
  "sysdeck-terminal",
  "sysdeck-wayland",
+ "vt100",
 ]
 
 [[package]]

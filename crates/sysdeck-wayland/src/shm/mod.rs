@@ -11,6 +11,7 @@
 
 mod pool;
 mod slots;
+mod writing;
 
 pub use pool::{Buffer, BufferData, Canvas, Error, MOST_BUFFER, MOST_POOL, PixelFormat, Pool};
 

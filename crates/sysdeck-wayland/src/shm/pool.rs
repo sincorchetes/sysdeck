@@ -36,7 +36,7 @@ pub enum PixelFormat {
 }
 
 impl PixelFormat {
-    fn wire(self) -> Format {
+    pub(super) fn wire(self) -> Format {
         match self {
             Self::Argb8888 => Format::Argb8888,
             Self::Xrgb8888 => Format::Xrgb8888,
@@ -55,6 +55,10 @@ pub enum Error {
     Full,
     /// The memory could not be made or written.
     Memory(std::io::Error),
+    /// The compositor still has the buffer: writing into it would show half of two pictures.
+    Busy,
+    /// The buffer is not of this pool, or the bytes do not fit in it.
+    Outside,
 }
 
 impl std::fmt::Display for Error {
@@ -64,6 +68,8 @@ impl std::fmt::Display for Error {
             Self::TooBig => f.write_str("the picture is bigger than a program draws"),
             Self::Full => f.write_str("the compositor holds too many pictures of this program"),
             Self::Memory(error) => write!(f, "the memory of the picture: {error}"),
+            Self::Busy => f.write_str("the compositor still has the picture"),
+            Self::Outside => f.write_str("what is written is not inside the picture"),
         }
     }
 }
@@ -76,7 +82,7 @@ impl From<std::io::Error> for Error {
     }
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     // What was written whole is still good if the holder panicked.
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -99,12 +105,12 @@ impl Canvas {
 
 /// A pool of memory that pictures are made in.
 pub struct Pool {
-    shared: Arc<Mutex<Slots>>,
-    file: File,
-    object: WlShmPool,
-    size: usize,
+    pub(super) shared: Arc<Mutex<Slots>>,
+    pub(super) file: File,
+    pub(super) object: WlShmPool,
+    pub(super) size: usize,
     /// The most bytes that the memory may have (`MOST_POOL`, or less in a test).
-    most: usize,
+    pub(super) most: usize,
     /// The memory of the last picture, kept so that the next does not ask for more.
     spare: Vec<u8>,
 }
@@ -159,7 +165,7 @@ impl Pool {
         })
     }
 
-    fn len_of(stride: i32, height: i32) -> Result<usize, Error> {
+    pub(super) fn len_of(stride: i32, height: i32) -> Result<usize, Error> {
         let len = usize::try_from(stride)
             .ok()
             .zip(usize::try_from(height).ok())
@@ -208,7 +214,7 @@ impl Pool {
 
     /// A part of the memory of `len` bytes that nobody uses: one that was given back, or a new one at
     /// the end, for which the pool grows.
-    fn room_for(&mut self, len: usize) -> Result<(usize, usize), Error> {
+    pub(super) fn room_for(&mut self, len: usize) -> Result<(usize, usize), Error> {
         let mut slots = lock(&self.shared);
         if let Some(found) = slots.reuse(len) {
             return Ok(found);
@@ -239,16 +245,16 @@ impl Drop for Pool {
 
 /// The user data of a buffer: where its memory is in the pool, and the table that says who uses it.
 pub struct BufferData {
-    shared: Arc<Mutex<Slots>>,
-    place: usize,
+    pub(super) shared: Arc<Mutex<Slots>>,
+    pub(super) place: usize,
 }
 
 /// A picture, made. Dropping it lets go of it; its memory is used again once the compositor, if it
 /// has it, lets it go too.
 pub struct Buffer {
-    object: WlBuffer,
-    shared: Arc<Mutex<Slots>>,
-    place: usize,
+    pub(super) object: WlBuffer,
+    pub(super) shared: Arc<Mutex<Slots>>,
+    pub(super) place: usize,
 }
 
 impl Buffer {
@@ -282,19 +288,5 @@ where
         if matches!(event, wl_buffer::Event::Release) && lock(&data.shared).released(data.place) {
             buffer.destroy();
         }
-    }
-}
-
-#[cfg(test)]
-impl Pool {
-    /// A pool that may have only so many bytes, to try what happens when it is full.
-    pub(super) fn limited(mut self, most: usize) -> Self {
-        self.most = most;
-        self
-    }
-
-    /// How many bytes the memory has.
-    pub(super) fn size(&self) -> usize {
-        self.size
     }
 }

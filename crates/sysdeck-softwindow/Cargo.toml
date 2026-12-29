@@ -7,8 +7,13 @@ description = "A terminal program in a window drawn with the CPU and wl_shm, for
 
 [dependencies]
 crossterm.workspace = true
+sysdeck-softgrid.workspace = true
 sysdeck-terminal.workspace = true
 sysdeck-wayland.workspace = true
+
+[dev-dependencies]
+sysdeck-canvas.workspace = true
+vt100 = "0.18.1"
 
 [lints]
 workspace = true

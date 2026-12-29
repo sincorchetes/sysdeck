@@ -21,6 +21,8 @@ fn each_error_says_what_it_is() {
         (Error::TooBig, "bigger"),
         (Error::Full, "too many"),
         (Error::Memory(io), "no memory"),
+        (Error::Busy, "still has"),
+        (Error::Outside, "not inside"),
     ] {
         assert!(error.to_string().contains(words), "{error}");
     }
