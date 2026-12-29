@@ -226,6 +226,20 @@ Each `unsafe`, and who can break it:
 
 What is not read: `libseat` itself (C, 0.9.3), which is what talks to logind or seatd and is confined with the process; and `errno`, `log` and `pkg-config`, which are small.
 
+## The keys: `input` 0.9.1 and `input-sys` 1.19.0 (read 2026-12-29)
+
+Read: `lib.rs`, `context.rs`, the macros of `event.rs`, `event/keyboard.rs`, `event/device.rs`, and a count of the `unsafe` and the panics of `device.rs` and `seat.rs`. The crate has about 170 `unsafe` sites in three shapes: getters made by the macro `ffi_func!` (a C call on a pointer the wrapper owns), the `from_raw` and ref/unref pairs of the wrappers (`Device`, `Seat`, `Event`), and the trampolines of the context. Features: the kiosk turns `udev` and `log` off, so the crate never touches `libudev` and the devices are added by path.
+
+| id | what | verdict |
+| --- | --- | --- |
+| I1 | `Event::into_event`, `into_keyboard_event` and `into_device_event` make a second owner of the same event pointer and then drop `self`, which calls `libinput_event_destroy`: a use after free or a double free **in the safe API** | **avoided**: the kiosk never calls them; it reads `Event::Keyboard(KeyboardEvent::Key)` by reference and the event dies once, at the end of the loop |
+| I2 | the trampoline `open_restricted` builds a `&mut I` from `Rc::as_ptr(..) as *mut`, which aliases the `Rc` the context keeps; the box of the interface is leaked once per context; `close_restricted` takes the descriptor back with `OwnedFd::from_raw_fd`, which is the right ownership | **note**: the interface is ours (`Opener`) and is only used from the one thread that dispatches, with `try_borrow_mut` so a re-entry is an error and not a second `&mut`; one context lives as long as the process |
+| I3 | panics in the safe API: `path_add_device` on a zero byte in the path, `key_state()` on an invalid state, `Event::from_raw`, `dispatch` on a positive return, `name` and `sysname` on text that is not UTF-8, and the getters of the configuration | **avoided**: the path goes through `session::checked` first, and the kiosk calls none of the others; unknown events are skipped by the iterator (`try_from_raw`), which is safe |
+
+The devices come from the seat, not from `open`: `Opener::open_restricted` asks `Session::open_device`, so the kiosk needs no group `input` and loses them when the seat is disabled. The errors it hands back to libinput are `EBUSY` (the seat is borrowed) and `EIO`. `Libinput` is `AsFd` and the descriptor is polled together with the seat's.
+
+Not read: `libinput` itself (C, 1.31.3 in the shell), which parses what the kernel gives and is confined with the process; and the rest of `input`'s configuration getters, which the kiosk does not call.
+
 ## Not covered
 
 Read first, in this order, before `cage` goes: `smallvec` (83 `unsafe`, a `union` feature), the parts

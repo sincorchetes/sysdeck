@@ -22,6 +22,9 @@ mod cli;
 mod cpu;
 mod describe;
 mod frame;
+mod keys;
+mod libinput;
+mod listen;
 mod output;
 mod scanout;
 mod session;
@@ -42,6 +45,9 @@ fn main() -> ExitCode {
         Ok(request) => request,
         Err(code) => return ExitCode::from(code),
     };
+    if request.keys {
+        return finish(listen::run(request.limit));
+    }
     match run(&request) {
         Ok(report) => {
             print_report(&report);
@@ -129,4 +135,15 @@ fn print_report(report: &Report) {
         micros(report.copy_max)
     );
     println!("{}", describe::cpu_line(report.cpu));
+}
+
+/// The code to end with for a run that has nothing to report but whether it worked.
+fn finish(result: Result<(), String>) -> ExitCode {
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(message) => {
+            eprintln!("sysdeck-kiosk: {message}");
+            ExitCode::FAILURE
+        }
+    }
 }

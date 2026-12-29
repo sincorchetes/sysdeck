@@ -16,6 +16,10 @@ drm = "0.14"
 # when the screen is taken away (a change of console). A safe wrapper of libseat (MIT), with its own `unsafe`
 # for the C library, which is audited, and without its `custom_logger` (a C shim for the log of libseat).
 libseat = { version = "0.2", default-features = false }
+# The keys of the machine: libinput, on the devices that the seat opens (no udev: the devices are listed
+# in `/dev/input`, and the seat is what lets them be opened). Safe wrappers of libinput (MIT) with their own
+# `unsafe`, read in docs/design/kiosk-audit.md; without its `udev` (a second C library) and `log` features.
+input = { version = "0.9", default-features = false, features = ["libinput_1_21"] }
 # The command line of every program: the table of options, -h and --version.
 sysdeck-cli = { path = "../sysdeck-cli" }
 # The Wayland server of the kiosk, and the rectangles of damage that the scanout shares with it.

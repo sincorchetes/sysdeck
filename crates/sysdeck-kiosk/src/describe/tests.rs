@@ -30,3 +30,27 @@ fn the_cpu_line_gives_the_total_and_each_part() {
 fn an_unknown_cpu_is_said() {
     assert_eq!(cpu_line(None), "cpu          unknown");
 }
+
+#[test]
+fn a_key_is_said_with_its_code_its_state_and_its_time() {
+    use crate::keys::Key;
+    let key = |pressed| Key {
+        code: 30,
+        pressed,
+        time: 1234,
+    };
+    assert_eq!(
+        key_line(Outcome::Forward(key(true))),
+        "key          30 pressed at 1234 ms"
+    );
+    assert_eq!(
+        key_line(Outcome::Forward(key(false))),
+        "key          30 released at 1234 ms"
+    );
+}
+
+#[test]
+fn a_request_for_a_console_and_the_end_of_one_are_said_apart_from_the_keys() {
+    assert_eq!(key_line(Outcome::Switch(3)), "console      3 asked for");
+    assert!(key_line(Outcome::Dropped).starts_with("dropped"));
+}

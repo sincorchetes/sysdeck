@@ -4,4 +4,6 @@
 exclude_re = [
     "src/bench.rs:\\d+:\\d+: replace < with <= in run",
 ]
-exclude_globs = ["src/scanout.rs", "src/output.rs", "src/card.rs", "src/main.rs"]
+# The libinput layer and the listener need a device of evdev and a seat: a virtual machine and a real
+# machine try them (`sysdeck-kiosk --keys`), and what can be decided without one is in `keys.rs`.
+exclude_globs = ["src/scanout.rs", "src/output.rs", "src/card.rs", "src/main.rs", "src/libinput.rs", "src/listen.rs"]
