@@ -176,7 +176,6 @@ impl State {
             stamp,
             unsaved: None,
         });
-        self.adopt_login(now);
         Ok(())
     }
 

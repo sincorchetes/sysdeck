@@ -7,10 +7,13 @@ password: "Password: "
 again: "Again: "
 wrong: "Wrong password. Attempts left: %{count}"
 mismatch: The two passwords are not the same.
-login_changed: "The password of your login changed. Type the previous one, once."
+login_changed: "The password of your login changed. Type the previous one; the new one is asked next, or set in the Keyring panel."
 no_recovery: Nothing can recover this password.
 help_unlock: "Enter: unlock · Esc: cancel"
 help_create: "Enter: accept · Esc: cancel"
+title_login: Keyring
+what_login: "To open the keyring with your login from now on, type the new password of your login."
+help_login: "Enter: accept · Esc: not now"
 title_allow: A program asks for your secrets
 wants_read: It wants to read secrets of the keyring.
 wants_write: It wants to save a secret in the keyring.

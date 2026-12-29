@@ -113,4 +113,25 @@ async fn a_prompter_that_does_not_ask_is_a_no_by_default() {
         }
     }
     assert!(Deaf.allow("/bin/x", Action::Read).await.is_err());
+    assert!(Deaf.new_login().await.is_err());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_new_password_of_the_login_is_asked_of_the_told_prompter_and_read() {
+    let (_bus, _user, prompter, asked) = on_the_bus(vec![(true, "new one"), (false, "")]).await;
+    let typed = prompter.new_login().await.unwrap();
+    assert_eq!(typed.as_deref().map(String::as_str), Some("new one"));
+    assert_eq!(asked.lock().unwrap()[0].0, "login");
+    assert!(asked.lock().unwrap()[0].1.is_empty());
+    assert_eq!(prompter.new_login().await.unwrap(), None, "a closed box");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_prompter_that_is_not_told_or_not_the_installed_one_is_never_asked_for_it() {
+    let (bus, _user, _, asked) = on_the_bus(vec![(true, "planted")]).await;
+    let untold = OnTheBus::new(bus.connect().await);
+    assert!(untold.new_login().await.is_err());
+    let other = OnTheBus::telling(bus.connect().await, Arc::new(Says(false)));
+    assert!(other.new_login().await.is_err());
+    assert!(asked.lock().unwrap().is_empty());
 }

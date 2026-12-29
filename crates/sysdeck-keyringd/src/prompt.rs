@@ -62,6 +62,14 @@ pub trait Prompter: Send + Sync {
     ) -> BoxFuture<'_, Result<Option<Verdict>, Unreachable>> {
         Box::pin(async { Err(Unreachable) })
     }
+
+    /// Asks for the new password of the login, once, after the vault was opened with the
+    /// previous one. `None` if the user closed the box. Its answer is believed (it decides what
+    /// is written into the `login` slot), so, as with `allow`, a prompter that does not know how
+    /// to ask, or cannot tell who it asks, is `Unreachable`, and the slot stays as it was.
+    fn new_login(&self) -> BoxFuture<'_, Result<Option<Zeroizing<String>>, Unreachable>> {
+        Box::pin(async { Err(Unreachable) })
+    }
 }
 
 /// There is no prompter to ask.
@@ -89,12 +97,34 @@ pub async fn unlock(shared: &Arc<Shared>, prompter: &dyn Prompter) -> Result<boo
             return Err(Refused::Cancelled);
         };
         match try_password(shared, exists, password).await {
-            Ok(()) => return Ok(true),
+            Ok(()) => {
+                if changed {
+                    mend_login(shared, prompter).await;
+                }
+                return Ok(true);
+            }
             Err(Error::Password) => left = Some(MOST_TRIES - tried - 1),
             Err(other) => return Err(Refused::State(StateFailure(format!("{other:?}")))),
         }
     }
     Err(Refused::TooManyTries)
+}
+
+/// Once the vault opened while a password of the login was waiting: the user is asked for the
+/// new one, and the `login` slot is rewritten only if it is the same. The vault stays open
+/// whatever is answered; what is not confirmed is forgotten.
+async fn mend_login(shared: &Arc<Shared>, prompter: &dyn Prompter) {
+    let Ok(Some(typed)) = prompter.new_login().await else {
+        shared.with(|state, _| state.forget_login());
+        return;
+    };
+    match blocking(shared, move |state, now| state.adopt_login(&typed, now)).await {
+        Ok(true) => {}
+        Ok(false) => eprintln!(
+            "sysdeck-keyringd: the new password of the login is not the one the login gave; the login slot is as it was"
+        ),
+        Err(error) => eprintln!("sysdeck-keyringd: the login slot was not rewritten: {error:?}"),
+    }
 }
 
 async fn try_password(
@@ -209,6 +239,18 @@ impl Prompter for OnTheBus {
             Verdict::parse(&word).map(Some).ok_or(Unreachable)
         })
     }
+
+    fn new_login(&self) -> BoxFuture<'_, Result<Option<Zeroizing<String>>, Unreachable>> {
+        Box::pin(async move {
+            let prompter = self.told_prompter().await?;
+            let (answered, fd) = prompter
+                .ask(Kind::Login.name(), HashMap::new())
+                .await
+                .map_err(|_| Unreachable)?;
+            let typed = pipe::take(fd.into()).map_err(|_| Unreachable)?;
+            Ok(answered.then_some(typed))
+        })
+    }
 }
 
 mod desk;
@@ -219,6 +261,9 @@ pub(crate) mod tests;
 
 #[cfg(test)]
 mod allow_tests;
+
+#[cfg(test)]
+mod login_tests;
 
 #[cfg(test)]
 mod identity_tests;

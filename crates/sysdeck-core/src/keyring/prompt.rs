@@ -18,6 +18,10 @@ pub enum Kind {
     /// Whether a program may read or write the secrets of the keyring (the Secret Service). Not
     /// a password: the answer is a [`Verdict`].
     Allow,
+    /// The new password of the login, once, asked after the vault was opened with the previous
+    /// one: the keyring writes it into the `login` slot only if it is the one the login gave.
+    /// Its answer is believed, so it is asked only of the installed prompter, like `Allow`.
+    Login,
 }
 
 impl Kind {
@@ -26,11 +30,12 @@ impl Kind {
             Self::Unlock => "unlock",
             Self::Create => "create",
             Self::Allow => "allow",
+            Self::Login => "login",
         }
     }
 
     pub fn parse(name: &str) -> Option<Self> {
-        [Self::Unlock, Self::Create, Self::Allow]
+        [Self::Unlock, Self::Create, Self::Allow, Self::Login]
             .into_iter()
             .find(|kind| kind.name() == name)
     }
@@ -119,9 +124,10 @@ mod tests {
 
     #[test]
     fn a_kind_is_said_and_read_by_its_word() {
-        for kind in [Kind::Unlock, Kind::Create, Kind::Allow] {
+        for kind in [Kind::Unlock, Kind::Create, Kind::Allow, Kind::Login] {
             assert_eq!(Kind::parse(kind.name()), Some(kind));
         }
+        assert_eq!(Kind::Login.name(), "login");
         assert_eq!(Kind::parse("Unlock"), None);
         assert_eq!(Kind::parse(""), None);
     }
