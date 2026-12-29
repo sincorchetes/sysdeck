@@ -66,6 +66,18 @@ impl Input {
             .ok_or_else(|| io::Error::other("libinput could not use the device"))
     }
 
+    /// Lets go of every device (libinput closes the descriptors it was given): the console was taken away.
+    pub fn suspend(&mut self) {
+        self.libinput.suspend();
+    }
+
+    /// Opens the devices again, through the seat: the console is back. The seat must not be borrowed.
+    pub fn resume(&mut self) -> io::Result<()> {
+        self.libinput
+            .resume()
+            .map_err(|()| io::Error::other("libinput could not open the devices again"))
+    }
+
     /// The descriptor to wait on for the keys.
     pub fn fd(&self) -> BorrowedFd<'_> {
         self.libinput.as_fd()

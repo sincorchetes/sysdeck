@@ -142,6 +142,16 @@ fn a_limit_too_long_to_add_is_no_limit_and_a_seat_that_fails_ends_the_wait() {
     assert_eq!(seat.waits.len(), 1);
 }
 
+#[test]
+fn a_console_is_one_of_the_twelve_function_keys() {
+    assert_eq!(console_number(1).unwrap(), 1);
+    assert_eq!(console_number(12).unwrap(), 12);
+    for console in [0, 13, 99, u32::MAX] {
+        let error = console_number(console).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidInput, "{console}");
+    }
+}
+
 const INNER: &str = "SYSDECK_KIOSK_INNER_TEST";
 const THE_REAL_SEAT: &str =
     "session::tests::the_real_seat_that_does_nothing_gives_the_console_and_is_waited_on";
@@ -179,6 +189,16 @@ fn the_real_seat_that_does_nothing_gives_the_console_and_is_waited_on() {
     assert!(waited < Duration::from_secs(3), "{waited:?}");
     let device = session.open_device(Path::new("/dev/null")).unwrap();
     assert!(device.as_fd().as_raw_fd() >= 0);
+    // It does not go to the program that the kiosk starts.
+    let flags = rustix::io::fcntl_getfd(device.as_fd()).unwrap();
+    assert!(flags.contains(rustix::io::FdFlags::CLOEXEC));
+    // What was opened is handed back, once; and a console that is not a key is not asked for.
+    assert_eq!(session.records.len(), 1);
+    session.release_devices().unwrap();
+    assert!(session.records.is_empty());
+    session.release_devices().unwrap();
+    let error = session.switch_to(13).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidInput);
     // The descriptor is the kiosk's own: it is good after the seat is let go.
     drop(session);
     let stat = rustix::fs::fstat(device.as_fd()).unwrap();

@@ -24,6 +24,8 @@ xkbcommon = { version = "0.7", default-features = false }
 # The clients of the tests: the protocols as a client, and the real window of the greeter.
 wayland-client = { version = "0.31", default-features = false }
 wayland-protocols = { version = "0.32", default-features = false, features = ["client", "server"] }
+# Waits on the descriptor of the server in a test.
+rustix = { workspace = true, features = ["event"] }
 sysdeck-softwindow.workspace = true
 sysdeck-terminal.workspace = true
 

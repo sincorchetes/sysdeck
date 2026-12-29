@@ -82,6 +82,25 @@ impl Chords {
     }
 }
 
+/// What the loop does with a key, once it knows whether the kiosk has the console.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    /// Give it to the client.
+    Send(Key),
+    /// Ask the seat for console `n`.
+    Console(u32),
+    Nothing,
+}
+
+/// Without the console no key is for the client, but a console may still be asked for (to go back).
+pub fn act(outcome: Outcome, console_is_ours: bool) -> Action {
+    match outcome {
+        Outcome::Forward(key) if console_is_ours => Action::Send(key),
+        Outcome::Switch(console) => Action::Console(console),
+        Outcome::Forward(_) | Outcome::Dropped => Action::Nothing,
+    }
+}
+
 /// The devices of input in `dir` (`/dev/input`), `event0`, `event1`... in the order of their numbers.
 pub fn event_nodes(dir: &Path) -> io::Result<Vec<PathBuf>> {
     let mut found: Vec<(u32, PathBuf)> = Vec::new();

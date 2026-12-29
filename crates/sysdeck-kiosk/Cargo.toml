@@ -37,3 +37,8 @@ expect_used = "deny"
 indexing_slicing = "deny"
 panic = "deny"
 unwrap_used = "deny"
+
+# A panic ends the process (docs/design/kiosk-audit.md, F4): the server of Wayland holds a lock while it works,
+# and one that panicked would poison it and make every later request panic. The unit restarts the kiosk.
+[profile.release]
+panic = "abort"
