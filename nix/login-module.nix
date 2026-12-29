@@ -51,6 +51,17 @@ in
       It needs a review by someone other than its author before it runs on a real machine
     '';
 
+    compositor = lib.mkOption {
+      type = lib.types.enum [ "cage" "sysdeck-kiosk" ];
+      default = "cage";
+      description = ''
+        The compositor that shows the greeter. `cage` is the one that works. `sysdeck-kiosk` is the one
+        that is to replace it (docs/design/kiosk.md) and is so far only the prototype of its scanout,
+        which cannot show the greeter: choosing it fails the build with a message, so that the option
+        is where the switch will be and nobody is left with a login screen that does not start.
+      '';
+    };
+
     package = lib.mkOption {
       type = lib.types.package;
       default = pkgs.callPackage ./login-package.nix { };
@@ -61,6 +72,14 @@ in
 
   config = lib.mkIf cfg.enable {
     assertions = [{
+      assertion = cfg.compositor == "cage";
+      message = ''
+        programs.sysdeck.login.compositor = "sysdeck-kiosk" is not possible yet: sysdeck-kiosk is the
+        prototype of the scanout of the compositor, which measures what a picture costs on a card and
+        cannot show the greeter (docs/design/kiosk.md). Keep "cage", and use programs.sysdeck.kiosk.enable
+        to take the measurements.
+      '';
+    } {
       assertion = !(config.services.displayManager.gdm.enable
         || config.services.displayManager.sddm.enable
         || config.services.xserver.displayManager.lightdm.enable

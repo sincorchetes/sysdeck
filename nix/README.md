@@ -250,6 +250,16 @@ Test: `nix-build nix/tests/settings-eval.nix` (an evaluation, no virtual machine
   (`printing.discovery.enable`).
 - `programs.sysdeck.machines.enable` (off, the panel is not built): libvirt, `libvirt-dbus` and
   `virt-viewer`; `machines.tpm.enable`, `machines.anyUserMayCall`.
+- `programs.sysdeck.kiosk.enable` (off): `sysdeck-kiosk` and `sysdeck-kiosk-measure`
+  (`kiosk-module.nix`). The kiosk is so far the prototype of the scanout of the compositor that is to
+  replace `cage` on the login screen (`docs/design/kiosk.md`): it measures what a picture costs on a
+  card, it shows no login screen and starts nothing. From a console (Ctrl+Alt+F3, no graphical
+  session open) run `sysdeck-kiosk-measure [/dev/dri/cardN [seconds]]`: the three scenarios, each
+  with and without `--keep-mapping`, saved in `kiosk-cardN.txt` in the folder where it is run.
+  `nix-build nix/tests/kiosk-eval.nix` checks it.
+- `programs.sysdeck.login.compositor` (`cage`): the compositor of the greeter. `sysdeck-kiosk` is
+  accepted by the type and refused with a message by an assertion, until the kiosk can show the
+  greeter.
 
 Tests that evaluate and build no program: `nix-build nix/tests/options-eval.nix` and
 `nix-build nix/tests/settings-eval.nix`.

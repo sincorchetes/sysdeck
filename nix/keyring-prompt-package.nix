@@ -16,7 +16,7 @@ rustPlatform.buildRustPackage {
       ../LICENSE
       ../THIRD-PARTY
       # Not the compositor: a workspace of its own, with a large `target/` where it was built.
-      (lib.fileset.difference ../crates (lib.fileset.maybeMissing ../crates/sysdeck-wm))
+      (lib.fileset.difference ../crates (import ./own-workspaces.nix lib))
       ../vendor
     ];
   };
