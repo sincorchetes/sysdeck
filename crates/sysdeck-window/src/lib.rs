@@ -2,7 +2,7 @@
 
 mod boxes;
 pub mod clipboard;
-pub mod grid;
+pub use sysdeck_grid as grid;
 pub mod input;
 pub mod mode;
 mod program;

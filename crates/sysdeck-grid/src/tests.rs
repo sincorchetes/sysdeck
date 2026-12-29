@@ -80,3 +80,67 @@ fn a_hidden_cursor_is_not_drawn() {
     assert_eq!(cursor(screen(b"ab").screen()), Some((0, 2)));
     assert_eq!(cursor(screen(b"ab\x1b[?25l").screen()), None);
 }
+
+#[test]
+fn the_cube_of_the_256_colors_steps_by_each_of_its_three_digits() {
+    assert_eq!(indexed(22), [0, 95, 0]);
+    assert_eq!(indexed(17), [0, 0, 95]);
+    assert_eq!(indexed(52), [95, 0, 0]);
+}
+
+#[test]
+fn a_dim_cell_is_halfway_between_its_two_colors() {
+    let parser = screen(b"\x1b[2mx");
+    let found = cells(parser.screen());
+    assert_eq!(found[0].foreground, [117, 122, 145]);
+}
+
+fn print_of(bytes: &[u8]) -> u64 {
+    fingerprint(screen(bytes).screen(), 0, 1)
+}
+
+#[test]
+fn the_fingerprint_tells_apart_every_color_of_a_cell() {
+    let prints = [
+        print_of(b"x"),
+        print_of(b"\x1b[31mx"),
+        print_of(b"\x1b[32mx"),
+        print_of(b"\x1b[38;2;1;2;3mx"),
+        print_of(b"\x1b[38;2;3;2;1mx"),
+        print_of(b"\x1b[38;2;1;2;4mx"),
+        print_of(b"\x1b[38;2;0;0;1mx"),
+        print_of(b"\x1b[41mx"),
+        print_of(b"\x1b[42mx"),
+        print_of(b"\x1b[48;2;1;2;3mx"),
+        print_of(b"\x1b[48;2;3;2;1mx"),
+    ];
+    let mut sorted = prints.to_vec();
+    sorted.sort_unstable();
+    sorted.dedup();
+    assert_eq!(sorted.len(), prints.len());
+}
+
+#[test]
+fn the_fingerprint_tells_apart_the_look_of_a_cell() {
+    let plain = print_of(b"x");
+    for look in [
+        &b"\x1b[1m"[..],
+        b"\x1b[3m",
+        b"\x1b[4m",
+        b"\x1b[7m",
+        b"\x1b[2m",
+    ] {
+        let mut bytes = look.to_vec();
+        bytes.push(b'x');
+        assert_ne!(print_of(&bytes), plain, "{look:?}");
+    }
+}
+
+#[test]
+fn a_row_that_did_not_change_is_not_read_again() {
+    let parser = screen(b"one\r\ntwo");
+    let mut kept = Grid::default();
+    let first = kept.update(parser.screen())[0].cells[0].text.clone();
+    let second = kept.update(parser.screen())[0].cells[0].text.clone();
+    assert!(Arc::ptr_eq(&first, &second));
+}

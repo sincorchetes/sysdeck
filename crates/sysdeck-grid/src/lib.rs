@@ -120,10 +120,8 @@ fn row_cells(screen: &vt100::Screen, row: u16, cols: u16) -> Vec<Cell> {
 fn color_key(color: vt100::Color) -> u32 {
     match color {
         vt100::Color::Default => 0,
-        vt100::Color::Idx(index) => 1 << 24 | u32::from(index),
-        vt100::Color::Rgb(r, g, b) => {
-            2 << 24 | u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b)
-        }
+        vt100::Color::Idx(index) => u32::from_be_bytes([1, 0, 0, index]),
+        vt100::Color::Rgb(r, g, b) => u32::from_be_bytes([2, r, g, b]),
     }
 }
 
