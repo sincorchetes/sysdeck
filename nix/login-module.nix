@@ -35,9 +35,9 @@ let
     name = "sysdeck-greeter-compositor";
     executable = true;
     text = builtins.replaceStrings
-      ([ "/usr/bin/cage" "@LIBEXEC@/sysdeck-window" "@LIBEXEC@" ]
+      ([ "/usr/bin/cage" "@LIBEXEC@/sysdeck-window" "@LIBEXEC@/sysdeck-kiosk" "@LIBEXEC@" ]
         ++ lib.optional kiosk cageLine)
-      ([ "${cage}/bin/cage" "${libexec}/${cfg.window}" libexec ]
+      ([ "${cage}/bin/cage" "${libexec}/${cfg.window}" "${config.programs.sysdeck.kiosk.package}/bin/sysdeck-kiosk" libexec ]
         ++ lib.optional kiosk kioskLine)
       (builtins.readFile ../packaging/login/greeter-compositor);
   };

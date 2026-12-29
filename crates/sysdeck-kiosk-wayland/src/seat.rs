@@ -2,9 +2,9 @@
 //! keymap is the one that the machine has, and the window that is shown has the focus.
 
 use std::io::Write;
-use std::os::fd::AsFd;
+use std::os::fd::{AsFd, AsRawFd};
 
-use rustix::fs::{MemfdFlags, memfd_create};
+use rustix::fs::{MemfdFlags, SealFlags, fcntl_add_seals, memfd_create};
 use wayland_server::protocol::{
     wl_keyboard::{self, KeyState, KeymapFormat, WlKeyboard},
     wl_seat::{self, Capability, WlSeat},
@@ -21,6 +21,34 @@ const REPEAT_DELAY: i32 = 600;
 
 /// The most that a keymap may be.
 const MOST_KEYMAP: usize = 1 << 20;
+
+/// A file in memory with `bytes` in it that nobody can change, and that is open for reading only: what the
+/// client is given. The seals stop a change of the file for as long as it exists, and the descriptor that is
+/// reopened with no right to write is what a mandatory access control reads when a descriptor arrives (a
+/// descriptor that could write needs the right to write the file to be received at all).
+pub(crate) fn sealed_copy(bytes: &[u8]) -> std::io::Result<std::fs::File> {
+    let mut file = std::fs::File::from(
+        memfd_create(
+            "sysdeck-keymap",
+            MemfdFlags::CLOEXEC.union(MemfdFlags::ALLOW_SEALING),
+        )
+        .map_err(std::io::Error::from)?,
+    );
+    file.write_all(bytes)?;
+    // Written as a union of flags that are named, not as `|` between them: the bits are disjoint, so a `^` would
+    // be the same thing, and the check of the seals (in the tests) is what says that each one is there.
+    let seals = [
+        SealFlags::SEAL,
+        SealFlags::SHRINK,
+        SealFlags::GROW,
+        SealFlags::WRITE,
+    ]
+    .into_iter()
+    .fold(SealFlags::empty(), SealFlags::union);
+    fcntl_add_seals(&file, seals).map_err(std::io::Error::from)?;
+    // The same file, open for reading: the descriptor with the right to write is dropped on return.
+    std::fs::File::open(format!("/proc/self/fd/{}", file.as_raw_fd()))
+}
 
 /// The keymap of the machine, as the file that the client reads and as the state that follows the
 /// keys.
@@ -47,13 +75,9 @@ impl Keys {
             xkb::KEYMAP_COMPILE_NO_FLAGS,
         )
         .ok_or(Refused::Keymap)?;
-        let mut file = std::fs::File::from(
-            memfd_create("sysdeck-keymap", MemfdFlags::CLOEXEC)
-                .map_err(|error| Refused::Io(std::io::Error::from(error)))?,
-        );
         let mut bytes = text.as_bytes().to_vec();
         bytes.push(0);
-        file.write_all(&bytes).map_err(Refused::Io)?;
+        let file = sealed_copy(&bytes).map_err(Refused::Io)?;
         Ok(Self {
             file,
             size: u32::try_from(bytes.len()).map_err(|_| Refused::Keymap)?,

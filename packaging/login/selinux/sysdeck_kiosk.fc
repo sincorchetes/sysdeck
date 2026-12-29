@@ -1,0 +1,6 @@
+/usr/libexec/sysdeck-login/sysdeck-kiosk	--	gen_context(system_u:object_r:sysdeck_kiosk_exec_t,s0)
+/usr/lib/sysdeck-login/sysdeck-kiosk	--	gen_context(system_u:object_r:sysdeck_kiosk_exec_t,s0)
+/usr/libexec/sysdeck-login/sysdeck-softwindow	--	gen_context(system_u:object_r:sysdeck_kiosk_client_exec_t,s0)
+/usr/lib/sysdeck-login/sysdeck-softwindow	--	gen_context(system_u:object_r:sysdeck_kiosk_client_exec_t,s0)
+/usr/local/libexec/sysdeck-login/sysdeck-kiosk	--	gen_context(system_u:object_r:sysdeck_kiosk_exec_t,s0)
+/usr/local/libexec/sysdeck-login/sysdeck-softwindow	--	gen_context(system_u:object_r:sysdeck_kiosk_client_exec_t,s0)

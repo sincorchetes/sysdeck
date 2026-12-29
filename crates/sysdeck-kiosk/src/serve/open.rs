@@ -93,7 +93,9 @@ pub fn open_input(seat: &Seat) -> Result<Input, String> {
     for node in &nodes {
         match input.add(node) {
             Ok(()) => taken = taken.saturating_add(1),
-            Err(error) => eprintln!("sysdeck-kiosk: skipped {}: {error}", node.display()),
+            // Most of what is in `/dev/input` is no keyboard (the power button, the speaker, the mouse): libinput
+            // says no to those, and it is not a warning.
+            Err(error) => eprintln!("sysdeck-kiosk info: skipped {}: {error}", node.display()),
         }
     }
     if taken == 0 {

@@ -1,0 +1,128 @@
+policy_module(sysdeck_kiosk, 0.1.0)
+
+require {
+	type init_t;
+	type init_var_run_t;
+	type sysdeck_greeter_t;
+	type sysdeck_greeter_state_t;
+	type sysdeck_entryd_t;
+	type sysdeck_entry_run_t;
+	type dri_device_t;
+	type tty_device_t;
+	type sysfs_t;
+	type udev_var_run_t;
+	type user_tmp_t;
+	type passwd_file_t;
+}
+
+########################################
+#
+# The kiosk compositor of the login screen (`docs/design/kiosk.md`) and the window that it shows. Two
+# domains, so that the one that draws and runs the greeter has no device: the kiosk has the card and the
+# keys (logind hands them over), and the client has a socket to the kiosk and a terminal.
+#
+
+type sysdeck_kiosk_t;
+type sysdeck_kiosk_exec_t;
+domain_type(sysdeck_kiosk_t)
+domain_entry_file(sysdeck_kiosk_t, sysdeck_kiosk_exec_t)
+role system_r types sysdeck_kiosk_t;
+
+type sysdeck_kiosk_client_t;
+type sysdeck_kiosk_client_exec_t;
+domain_type(sysdeck_kiosk_client_t)
+domain_entry_file(sysdeck_kiosk_client_t, sysdeck_kiosk_client_exec_t)
+role system_r types sysdeck_kiosk_client_t;
+
+# `greeter-compositor` (in the domain of the unit) starts the kiosk, and the kiosk starts the window. The
+# unit has `NoNewPrivileges=`, which is inherited, so each change of domain needs this permission.
+domtrans_pattern(sysdeck_greeter_t, sysdeck_kiosk_exec_t, sysdeck_kiosk_t)
+domtrans_pattern(sysdeck_kiosk_t, sysdeck_kiosk_client_exec_t, sysdeck_kiosk_client_t)
+allow sysdeck_greeter_t sysdeck_kiosk_t:process2 { nnp_transition nosuid_transition };
+allow sysdeck_kiosk_t sysdeck_kiosk_client_t:process2 { nnp_transition nosuid_transition };
+
+# What each one makes in memory: the keymap that the kiosk gives (a file in memory, read by the client) and the
+# pictures that the client gives (read by the kiosk with `pread`, never mapped). A type of its own for each, so
+# that neither can read the other's memory files but the one that is passed.
+type sysdeck_kiosk_tmpfs_t;
+files_tmpfs_file(sysdeck_kiosk_tmpfs_t)
+fs_tmpfs_filetrans(sysdeck_kiosk_t, sysdeck_kiosk_tmpfs_t, file)
+type sysdeck_kiosk_client_tmpfs_t;
+files_tmpfs_file(sysdeck_kiosk_client_tmpfs_t)
+fs_tmpfs_filetrans(sysdeck_kiosk_client_t, sysdeck_kiosk_client_tmpfs_t, file)
+allow sysdeck_kiosk_t sysdeck_kiosk_tmpfs_t:file { create open read write getattr setattr map };
+allow sysdeck_kiosk_client_t sysdeck_kiosk_tmpfs_t:file { read getattr map };
+allow sysdeck_kiosk_client_t sysdeck_kiosk_client_tmpfs_t:file { create open read write getattr setattr map };
+# The pictures come in a descriptor that is open for reading and writing (the client made it so), and a descriptor
+# is received only by one that may do what it was opened to do. The kiosk only reads it (`pread`).
+allow sysdeck_kiosk_t sysdeck_kiosk_client_tmpfs_t:file { read write getattr };
+
+########################################
+#
+# The kiosk: the card, the keys, the seat.
+#
+
+# The card and the keys come from logind as descriptors; it asks which devices there are through the
+# database of udev (libinput does, on a path), and which session it is in.
+dev_rw_dri(sysdeck_kiosk_t)
+allow sysdeck_kiosk_t dri_device_t:chr_file map;
+dev_rw_input_dev(sysdeck_kiosk_t)
+dev_read_sysfs(sysdeck_kiosk_t)
+allow sysdeck_kiosk_t sysfs_t:lnk_file { read getattr };
+allow sysdeck_kiosk_t udev_var_run_t:dir search;
+allow sysdeck_kiosk_t udev_var_run_t:file { open read getattr };
+dbus_system_bus_client(sysdeck_kiosk_t)
+systemd_dbus_chat_logind(sysdeck_kiosk_t)
+systemd_read_logind_sessions_files(sysdeck_kiosk_t)
+allow sysdeck_kiosk_t init_var_run_t:dir search;
+allow sysdeck_kiosk_t user_tmp_t:dir search;
+allow sysdeck_kiosk_t sysdeck_greeter_state_t:dir search;
+
+# What the unit gave it: the console, and the journal as its output.
+allow sysdeck_kiosk_t tty_device_t:chr_file { read write };
+allow sysdeck_kiosk_t init_t:unix_stream_socket { read write getattr ioctl };
+# When it ends, the kernel hangs up the terminal and signals the group of the console, where the helper of
+# the session that systemd made for the unit is: it ends with the unit all the same.
+dontaudit sysdeck_kiosk_t init_t:process signal;
+
+# It starts the window, ends it if it does not end, and hears it end; and what the window sends over their
+# socket, and the descriptors of its memory files that come with it.
+allow sysdeck_kiosk_t sysdeck_kiosk_client_t:process { signal sigkill signull };
+allow sysdeck_kiosk_t sysdeck_kiosk_client_t:fd use;
+
+########################################
+#
+# The client: the window that draws with the processor and the terminal where the greeter runs. It has
+# no device: its picture goes to the kiosk through a file in memory.
+#
+
+term_use_ptmx(sysdeck_kiosk_client_t)
+term_use_generic_ptys(sysdeck_kiosk_client_t)
+# Who it runs as, to start the terminal (the local file only: no directory service, which the interface of
+# the policy for reading it would also give).
+allow sysdeck_kiosk_client_t passwd_file_t:file read_file_perms;
+corecmd_exec_bin(sysdeck_kiosk_client_t)
+miscfiles_read_fonts(sysdeck_kiosk_client_t)
+miscfiles_read_localization(sysdeck_kiosk_client_t)
+files_read_etc_files(sysdeck_kiosk_client_t)
+dev_read_urand(sysdeck_kiosk_client_t)
+allow sysdeck_kiosk_client_t self:process { getrlimit setrlimit };
+allow sysdeck_kiosk_client_t self:fifo_file rw_fifo_file_perms;
+allow sysdeck_kiosk_client_t self:unix_dgram_socket create_socket_perms;
+allow sysdeck_kiosk_client_t self:unix_stream_socket create_stream_socket_perms;
+allow sysdeck_kiosk_client_t sysdeck_greeter_state_t:dir search;
+
+# The socket of the kiosk, which the client holds the other end of, and what the unit gave it.
+allow sysdeck_kiosk_client_t sysdeck_kiosk_t:unix_stream_socket { read write getattr getopt setopt shutdown };
+allow sysdeck_kiosk_client_t sysdeck_kiosk_t:fd use;
+allow sysdeck_kiosk_client_t init_t:unix_stream_socket { read write getattr ioctl };
+
+# The one thing the greeter says to the supervisor is a login, over its socket.
+allow sysdeck_kiosk_client_t sysdeck_entry_run_t:dir search;
+allow sysdeck_kiosk_client_t sysdeck_entry_run_t:sock_file write;
+allow sysdeck_kiosk_client_t sysdeck_entryd_t:unix_stream_socket connectto;
+
+# The console is the terminal that the kiosk has, and the window is started in it: SELinux takes the terminal
+# away from a process that changes domain and may not use it (the window does not need one: its terminal is the
+# one it makes for the greeter, and `Stdio::null()` is what it reads), and says so every time.
+dontaudit sysdeck_kiosk_client_t tty_device_t:chr_file { read write };

@@ -22,6 +22,11 @@ apparmor_profile=/etc/apparmor.d/sysdeck-entryd
 # Written by earlier versions of this script; the launcher of the compositor does it now.
 old_dropin=$units/sysdeck-greeter.service.d/10-virtio-gpu.conf
 programs=(sysdeck-entryd sysdeck-entry-worker sysdeck-session-exec sysdeck-greeter sysdeck-window)
+# The kiosk (docs/design/kiosk.md) in place of cage, if asked for: `COMPOSITOR=kiosk bash install.sh install`. It is
+# built in its own workspace (`crates/sysdeck-kiosk`), and the window it shows is the one that draws with the processor.
+compositor=${COMPOSITOR:-cage}
+kiosk_target=${KIOSK_TARGET:-$here/../../crates/sysdeck-kiosk/target/release}
+choice=/etc/sysdeck/greeter-compositor
 
 die() { echo "install.sh: $*" >&2; exit 1; }
 say() { echo "== $*"; }
@@ -46,9 +51,18 @@ apparmor_active() {
 }
 
 check() {
-  [ -x /usr/bin/cage ] || die "cage is not installed (on AlmaLinux it is in EPEL)"
+  case "$compositor" in
+    cage) [ -x /usr/bin/cage ] || die "cage is not installed (on AlmaLinux it is in EPEL)" ;;
+    kiosk)
+      [ -x "$kiosk_target/sysdeck-kiosk" ] || die "$kiosk_target/sysdeck-kiosk is not built (cargo build --release in crates/sysdeck-kiosk)"
+      [ -x "$target/sysdeck-softwindow" ] || die "$target/sysdeck-softwindow is not built (cargo build --release -p sysdeck-softwindow)"
+      ;;
+    *) die "COMPOSITOR is cage or kiosk" ;;
+  esac
   local program
   for program in "${programs[@]}"; do
+    # The window of the GPU is cage's: the kiosk shows the one that draws with the processor.
+    [ "$compositor" = kiosk ] && [ "$program" = sysdeck-window ] && continue
     [ -x "$target/$program" ] || die "$target/$program is not built (see README.md)"
   done
   if selinux_active; then
@@ -64,12 +78,14 @@ label_selinux() {
   # files, so there is nothing to label by hand.
   local build
   build=$(mktemp -d)
-  cp "$here"/selinux/sysdeck_login.te "$here"/selinux/sysdeck_login.fc "$here"/selinux/sysdeck_login.if "$build"/
-  make -C "$build" -f /usr/share/selinux/devel/Makefile sysdeck_login.pp >/dev/null ||
-    { rm -rf "$build"; die "the SELinux module did not build"; }
+  # The second module is the kiosk's two domains (the kiosk, which has the card and the keys, and the window,
+  # which has none); it needs the first, and is loaded with it whether or not the kiosk is the compositor.
+  cp "$here"/selinux/sysdeck_login.{te,fc,if} "$here"/selinux/sysdeck_kiosk.{te,fc,if} "$build"/
+  make -C "$build" -f /usr/share/selinux/devel/Makefile sysdeck_login.pp sysdeck_kiosk.pp >/dev/null ||
+    { rm -rf "$build"; die "the SELinux modules did not build"; }
   # The two modules of earlier versions, which only patched the domain of display managers.
   semodule -r sysdeck_login_files 2>/dev/null || true
-  semodule -i "$build/sysdeck_login.pp" || { rm -rf "$build"; die "the SELinux module did not load"; }
+  semodule -i "$build/sysdeck_login.pp" -i "$build/sysdeck_kiosk.pp" || { rm -rf "$build"; die "the SELinux modules did not load"; }
   rm -rf "$build"
   # The login screen runs in the domain of the module (see the file for why it is a drop-in).
   install -Dm0644 "$here/selinux/greeter-context.conf" "$units/sysdeck-greeter.service.d/10-selinux.conf"
@@ -93,9 +109,18 @@ do_install() {
   say "programs into $libexec"
   install -d -m0755 "$libexec" "$state"
   for program in "${programs[@]}"; do
+    [ "$compositor" = kiosk ] && [ "$program" = sysdeck-window ] && continue
     install -m0755 "$target/$program" "$libexec/$program"
   done
   place "$here/greeter-compositor" "$libexec/greeter-compositor" 0755
+  if [ "$compositor" = kiosk ]; then
+    say "the kiosk, and the window that draws with the processor"
+    install -m0755 "$kiosk_target/sysdeck-kiosk" "$libexec/sysdeck-kiosk"
+    install -m0755 "$target/sysdeck-softwindow" "$libexec/sysdeck-softwindow"
+    install -Dm0644 /dev/stdin "$choice" <<<"kiosk"
+  else
+    rm -f "$choice"
+  fi
   say "user of the login screen"
   install -Dm0644 "$here/sysusers.conf" /etc/sysusers.d/sysdeck-login.conf
   systemd-sysusers /etc/sysusers.d/sysdeck-login.conf
@@ -168,9 +193,12 @@ do_uninstall() {
   remove_old_dropin
   rm -f /etc/pam.d/sysdeck-entry /etc/pam.d/sysdeck-greeter /etc/sysusers.d/sysdeck-login.conf
   rm -rf "$libexec" "$state" /var/lib/sysdeck-greeter /run/sysdeck
+  rm -f "$choice"
   userdel sysdeck-greeter 2>/dev/null || true
   # Last: a module cannot go while a file or a rule still names its type.
   if selinux_active; then
+    # The kiosk's first: it needs the types of the other.
+    semodule -r sysdeck_kiosk 2>/dev/null || true
     semodule -r sysdeck_login 2>/dev/null || true
   fi
   systemctl daemon-reload
