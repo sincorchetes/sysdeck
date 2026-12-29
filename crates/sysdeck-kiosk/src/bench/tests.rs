@@ -142,13 +142,6 @@ fn a_card_that_fails_ends_the_run_with_the_error() {
 }
 
 #[test]
-fn the_cpu_share_is_ticks_over_wall_time() {
-    assert!((cpu_percent(100, Duration::from_secs(10)) - 10.0).abs() < 1e-9);
-    assert!((cpu_percent(50, Duration::from_secs(1)) - 50.0).abs() < 1e-9);
-    assert!(cpu_percent(0, Duration::from_secs(1)).abs() < 1e-9);
-}
-
-#[test]
 fn the_summary_orders_and_counts() {
     let screen = Fake::new((10, 10));
     let copies: Vec<Duration> = (1..=100u64).rev().map(Duration::from_micros).collect();

@@ -50,7 +50,7 @@ pub struct Report {
     pub copy_p99: Duration,
     pub copy_max: Duration,
     pub wall: Duration,
-    pub cpu_percent: Option<f64>,
+    pub cpu: Option<cpu::Share>,
 }
 
 /// Presents frames of `scenario` for `limit`, waiting `pause` after each one that is a blink.
@@ -83,16 +83,10 @@ pub fn run<S: Screen>(
         }
     }
     let wall = started.elapsed();
-    let cpu_percent = cpu::ticks()
+    let cpu = cpu::ticks()
         .zip(cpu_before)
-        .map(|(after, before)| cpu_percent(after.saturating_sub(before), wall));
-    Ok(summary(scenario, screen, copies, wall, cpu_percent))
-}
-
-/// The share of one core that `ticks` of processor time are, in `wall`.
-fn cpu_percent(ticks: u64, wall: Duration) -> f64 {
-    let used = ticks as f64 / cpu::TICKS_PER_SECOND;
-    used / wall.as_secs_f64().max(f64::EPSILON) * 100.0
+        .map(|(after, before)| cpu::share(after.since(before), wall));
+    Ok(summary(scenario, screen, copies, wall, cpu))
 }
 
 fn rect_for(scenario: Scenario, size: (u32, u32), frame: u8) -> Rect {
@@ -138,7 +132,7 @@ fn summary<S: Screen>(
     screen: &S,
     mut copies: Vec<Duration>,
     wall: Duration,
-    cpu_percent: Option<f64>,
+    cpu: Option<cpu::Share>,
 ) -> Report {
     copies.sort();
     let frames = copies.len();
@@ -162,7 +156,7 @@ fn summary<S: Screen>(
         copy_p99: copies.get(p99).copied().unwrap_or_default(),
         copy_max: copies.last().copied().unwrap_or_default(),
         wall,
-        cpu_percent,
+        cpu,
     }
 }
 
