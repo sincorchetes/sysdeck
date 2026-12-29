@@ -12,7 +12,7 @@ use wayland_server::protocol::{
 use wayland_server::{Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, New, Resource};
 use xkbcommon::xkb;
 
-use super::{Refused, State};
+use super::{Kiosk, Refused, State};
 
 /// How a key that is held is repeated, which the client does itself: keys a second, and the wait
 /// in milliseconds before the first.
@@ -27,7 +27,10 @@ const MOST_KEYMAP: usize = 1 << 20;
 pub struct Keys {
     file: std::fs::File,
     size: u32,
+    keymap: xkb::Keymap,
     state: xkb::State,
+    /// The console is another's: no key is for the window, and the window holds none.
+    blurred: bool,
 }
 
 impl Keys {
@@ -55,7 +58,32 @@ impl Keys {
             file,
             size: u32::try_from(bytes.len()).map_err(|_| Refused::Keymap)?,
             state: xkb::State::new(&keymap),
+            keymap,
+            blurred: false,
         })
+    }
+
+    /// No key is held and no modifier is on: the state of a keyboard that nobody has touched.
+    fn release_all(&mut self) {
+        self.state = xkb::State::new(&self.keymap);
+    }
+}
+
+impl Kiosk {
+    /// The console went to another: the window is told that the keyboard left it (a client lets go of the keys
+    /// that it holds and stops repeating them when it hears that), and what the machine keeps of the keys
+    /// that were down is forgotten. Nothing the keys do from now on reaches the window until `focus_keyboard`.
+    /// Without it, a modifier that was down when the console went (`Ctrl+Alt+F2` is typed with two) would stay
+    /// down for the client, whose release goes to the console that has the keyboard now.
+    pub fn blur_keyboard(&mut self) {
+        self.state.blur();
+        let _ = self.display.flush_clients();
+    }
+
+    /// The console is back: the keyboard enters the window again, with no key down.
+    pub fn focus_keyboard(&mut self) {
+        self.state.refocus();
+        let _ = self.display.flush_clients();
     }
 }
 
@@ -130,10 +158,37 @@ impl Dispatch<WlKeyboard, ()> for State {
 impl State {
     /// The window has the keyboard of this one: it is told, with the keys that are held (none).
     fn focus(&mut self, keyboard: &WlKeyboard) {
+        if self.keys.blurred {
+            return;
+        }
         let serial = self.next_serial();
         if let Some(window) = &self.window {
             keyboard.enter(serial, &window.surface, Vec::new());
         }
+    }
+
+    /// The keyboard leaves the window, and what was held is forgotten (see `Kiosk::blur_keyboard`).
+    pub(crate) fn blur(&mut self) {
+        if self.keys.blurred {
+            return;
+        }
+        self.keys.blurred = true;
+        self.keys.release_all();
+        let serial = self.next_serial();
+        if let Some(window) = &self.window {
+            for keyboard in &self.keyboards {
+                keyboard.leave(serial, &window.surface);
+            }
+        }
+    }
+
+    /// The keyboard enters the window again, with no key down.
+    pub(crate) fn refocus(&mut self) {
+        if !self.keys.blurred {
+            return;
+        }
+        self.keys.blurred = false;
+        self.focus_keyboards();
     }
 
     /// A window appeared: every keyboard that was asked for is on it.
@@ -145,7 +200,7 @@ impl State {
 
     /// A key of the machine. It is given to the window that is shown; with none, it is dropped.
     pub(crate) fn key(&mut self, time: u32, code: u32, pressed: bool) {
-        if self.window.is_none() || self.keyboards.is_empty() {
+        if self.window.is_none() || self.keyboards.is_empty() || self.keys.blurred {
             return;
         }
         let Some(keycode) = code.checked_add(8) else {

@@ -46,7 +46,8 @@ pkgs.testers.runNixOSTest {
     machine.wait_for_text("typed-in-the-window", timeout=60)
     machine.screenshot("window")
     machine.wait_for_file("/tmp/try/summary.txt", timeout=180)
-    machine.wait_until_succeeds("test -f /tmp/try.tar.gz")
+    # The file is there as soon as `tar` starts writing it: it is looked at when it can be read to its end.
+    machine.wait_until_succeeds("tar tzf /tmp/try.tar.gz > /dev/null")
 
     summary = machine.succeed("cat /tmp/try/summary.txt")
     print(summary)
