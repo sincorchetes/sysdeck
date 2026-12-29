@@ -9,6 +9,9 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
+use wayland_protocols::xdg::shell::server::{
+    xdg_surface::XdgSurface, xdg_toplevel::XdgToplevel, xdg_wm_base::XdgWmBase,
+};
 use wayland_protocols_wlr::layer_shell::v1::server::{
     zwlr_layer_shell_v1::ZwlrLayerShellV1, zwlr_layer_surface_v1::ZwlrLayerSurfaceV1,
 };
@@ -33,6 +36,8 @@ struct Compositor {
     surfaces: Vec<WlSurface>,
     callbacks: Vec<(WlSurface, WlCallback)>,
     layers: Vec<ZwlrLayerSurfaceV1>,
+    bases: Vec<XdgWmBase>,
+    toplevels: Vec<(XdgSurface, XdgToplevel)>,
     buffers: Vec<WlBuffer>,
     seats: Vec<(usize, WlSeat)>,
     seat_ids: Vec<Option<GlobalId>>,
@@ -48,11 +53,13 @@ mod script;
 mod seat;
 mod shm;
 mod surfaces;
+mod xdg;
 
 pub use layer::Asked;
 pub use script::{Command, Control, Spec, Told};
 pub use seat::{KeyMove, Move};
 pub use shm::Made;
+pub use xdg::XdgAsked;
 
 struct Named(String);
 
@@ -138,6 +145,7 @@ pub fn start_at(screens: Vec<Spec>, compositor: u32) -> (UnixStream, Control, Re
     handle.set_default_max_buffer_size(crate::testing::ROOM);
     handle.create_global::<Compositor, WlCompositor, _>(compositor, ());
     handle.create_global::<Compositor, ZwlrLayerShellV1, _>(4, ());
+    handle.create_global::<Compositor, XdgWmBase, _>(6, ());
     handle.create_global::<Compositor, wayland_server::protocol::wl_shm::WlShm, _>(1, ());
     let mut state = {
         let (told, _) = mpsc::channel();
@@ -149,6 +157,8 @@ pub fn start_at(screens: Vec<Spec>, compositor: u32) -> (UnixStream, Control, Re
             surfaces: Vec::new(),
             callbacks: Vec::new(),
             layers: Vec::new(),
+            bases: Vec::new(),
+            toplevels: Vec::new(),
             buffers: Vec::new(),
             seats: Vec::new(),
             seat_ids: Vec::new(),
@@ -190,6 +200,13 @@ fn apply(state: &mut Compositor, handle: &DisplayHandle, command: Command) {
         Command::Add(spec) => add(state, handle, spec),
         Command::Configure(layer, width, height) => state.layer_configure(layer, width, height),
         Command::Close(layer) => state.layer_close(layer),
+        Command::XdgConfigure(window, size, states) => {
+            state.xdg_configure(window, size, &states);
+        }
+        Command::XdgSays(window, size, states) => state.xdg_says(window, size, &states),
+        Command::XdgComplete(window) => state.xdg_complete(window),
+        Command::XdgClose(window) => state.xdg_close(window),
+        Command::XdgPing(serial) => state.xdg_ping(serial),
         Command::Release(buffer) => state.buffer_released(buffer),
         Command::AddSeat(version) => state.add_seat(handle, version),
         Command::RemoveSeat(index) => state.remove_seat(handle, index),
