@@ -141,3 +141,33 @@ The panel of the laptop, `xe` driver, 1920x1200 at 60 Hz (frame 16.7 ms), consol
 - **The 7 % of `cursor` is the kernel, not the copy.** The program's own code takes 0.05 %; the rest is `system`, about 1.1 to 1.3 ms of kernel for each page flip (`blink` gives the same figure: 2 flips a second, 0.20 %). It does not depend on what was damaged, and any path that presents a frame has to flip once per frame; that the GL path would cost the same was not measured. A login screen changes at a few frames a second when someone types, which at that cost is about 1 % of a core.
 - **Not explained:** `system` is lower in `full` (4 to 5 %) than in `cursor` (7 to 8 %) with the same 60 flips a second.
 - **Still to measure:** the 4K monitor on this card (the connector list shows it when plugged in), and the RTX 4060 Ti on its own, later. The mapping that is kept is leaked for the life of the process and must be freed on hot-unplug before this is more than a prototype.
+
+## Measured on a card passed through: NVIDIA RTX 4060 Ti (2026-12-29)
+
+The guest `sysdeck-nvidia` (`nix/vm/`, NixOS, the open kernel modules, `nvidia-drm.modeset=1`) has the card by VFIO. The binary was built on the host and run in the guest with the loader of the guest's glibc; nothing else was on the card. The output is `HDMI-A-1` with a made-up EDID, 1920x1080 at 60 Hz (frame 16.7 ms), 20 s a run.
+
+| Scenario | Mapping | Frames | Copy mean (max) | CPU: user + system |
+| --- | --- | --- | --- | --- |
+| blink | each frame | 40 | 276 µs | 0.00 + 0.10 = 0.10 % |
+| blink | kept | 40 | 162 µs | 0.00 + 0.10 = 0.10 % |
+| cursor | each frame | 1202 | 78 µs (6.1 ms) | 0.15 + 1.10 = 1.25 % |
+| cursor | kept | 1202 | 14 µs (6.1 ms) | 0.15 + 0.75 = 0.90 % |
+| full | each frame | 1201 | 12.2 ms (12.5 ms) | 47.7 + 26.9 = 74.6 % |
+| full | kept | 1201 | 12.1 ms (12.5 ms) | 73.3 + 0.8 = 74.1 % |
+
+- **The blink and a small rectangle are cheap**, as on the Arc: 0.10 % and about 1 %.
+- **A page flip is cheaper here than on `xe`**: `cursor` gives 0.75 to 1.10 % of kernel time for 60 flips a second, about 0.12 to 0.18 ms each, against 1.1 to 1.3 ms on the Arc. So the cost seen on the Arc belongs to its driver, not to the dumb path.
+- **A change of every pixel is slow.** 8.3 MB in 12.1 ms is about 0.7 GB/s, a tenth of the Arc. That is the speed of memory that is written without cache (write-combined or uncached); it is what the speed points to, not something that was checked in the driver. At 1080p it still fits in a frame (12.5 ms of 16.7, 74 % of a core), but the copy grows with the pixels: **at 3840x2160 it would be about 49 ms, three frames. That is an extrapolation, not a measurement.**
+- **Keeping the mapping does not help here.** It only moves the time from `system` to `user`: the copy takes the same 12 ms, so the cost is the memory and not the mapping.
+
+**What this does not say.** It is a guest with the card by VFIO, so the copy may cost more than on the host (the writes cross the passthrough); that is not known. There was no real monitor, so nothing was seen: no tearing, no color, no check that the picture is right. The numbers of the host, with the monitor and at 4K, are still to be taken.
+
+### Open design decision: the full repaint on NVIDIA
+
+What is cheap on both cards is what a login screen does most (a blink, a few characters, a small rectangle). What is slow on NVIDIA is to write every pixel of a large output, which happens when the screen appears, when the mode changes and if the greeter animates over the whole screen.
+
+1. **Accept it, with the dumb path everywhere.** No GL, no EGL, nothing more to audit. The cost is a visible stutter of about three frames at 4K when the whole screen is repainted. It can be reduced without GL by what the greeter does in its mode with no GPU (the second step): no animation that touches the whole screen, and a first picture that is already whole.
+2. **A second path with GL, for NVIDIA or for large outputs only.** Full speed whatever the repaint, at the price of what `kiosk.md` set out to remove: the `unsafe` of GL and EGL to audit, a second renderer to keep and more to package.
+3. **Measure before choosing**: the card on the host (no VFIO) with a monitor, at 1080p and at 4K, to see whether the 0.7 GB/s is the card or the guest, and whether the picture is clean. Not tried: wider or non-temporal stores for the copy, which write-combined memory may favor.
+
+The recommendation, until the host numbers exist, is (1): the dumb path with a greeter that never repaints everything, keeping (2) for the day the host confirms that a whole repaint at 4K is too slow to accept. Nothing is built for (2).
