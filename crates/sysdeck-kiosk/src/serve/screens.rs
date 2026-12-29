@@ -10,6 +10,7 @@ use super::Machine;
 use super::open::{borrowed, build_wall, open_card, step};
 use crate::bench::Screen;
 use crate::comeback::Verdict;
+use crate::keys::Chords;
 use crate::output::{self, Output};
 use crate::wall::Wall;
 
@@ -24,31 +25,58 @@ impl Machine {
     /// The console was taken: the card and the keys are let go, in this order, and the seat is told.
     pub(super) fn suspend(&mut self) {
         self.comeback.done();
+        self.let_go();
+    }
+
+    /// Everything is let go, in this order: the screens and the card, the keys, and the seat is told. The
+    /// keyboard leaves the window, and what the machine knew of the keys that were down is forgotten: the
+    /// ones that are pressed now may be let go on another console, and the kiosk would never see it.
+    fn let_go(&mut self) {
         self.let_go_of_the_card();
         self.input.suspend();
         self.hand_back();
+        self.kiosk.blur_keyboard();
+        self.chords = Chords::default();
     }
 
     /// The console is back: the card is waited for, up to the limit of `comeback`. The first try is at once,
     /// and one that fails is tried again at each tick (`serve`) until it works or the limit is over, when the
-    /// kiosk ends with why, and is started again.
+    /// kiosk ends with why, and is started again. A console that says `Enabled` when it was already ours
+    /// changes nothing.
     pub(super) fn resume(&mut self) -> Result<(), String> {
+        if self.enabled {
+            return Ok(());
+        }
         match self.reopen() {
-            Ok(()) => {
-                self.comeback.done();
-                Ok(())
-            }
+            // The wait is not over until a turn of the loop has gone with no picture lost (`replug`): a card
+            // that opens and loses the first picture over and over is not back.
+            Ok(()) => Ok(()),
             Err(error) => {
                 self.abandon();
-                match self.comeback.failed(Instant::now()) {
-                    Verdict::Retry => {
-                        eprintln!("sysdeck-kiosk: the card is not back yet: {error}");
-                        Ok(())
-                    }
-                    Verdict::GiveUp => Err(format!("the card did not come back: {error}")),
-                }
+                self.retry_or_give_up(&error)
             }
         }
+    }
+
+    /// A card that is not there: tried again at the next tick, or, past the limit, the end.
+    fn retry_or_give_up(&mut self, error: &str) -> Result<(), String> {
+        match self.comeback.failed(Instant::now()) {
+            Verdict::Retry => {
+                eprintln!("sysdeck-kiosk: the card is not back yet: {error}");
+                Ok(())
+            }
+            Verdict::GiveUp => Err(format!("the card did not come back: {error}")),
+        }
+    }
+
+    /// The card does not answer as it should (a picture that could not be shown, a connector that could not
+    /// be read, a wall that could not be made) while the console is ours: it is let go and opened again, as
+    /// if the console had gone and come back, and waited for for as long as the limit says. It is not the end
+    /// of the login screen, which would be the end of what the user was typing.
+    pub(super) fn lose_the_card(&mut self, why: &str) -> Result<(), String> {
+        eprintln!("sysdeck-kiosk: {why}: the card is let go and opened again");
+        self.let_go();
+        self.retry_or_give_up(why)
     }
 
     /// One try to have the card again: opened, the screens that are there asked, the whole picture shown,
@@ -63,6 +91,7 @@ impl Machine {
             eprintln!("sysdeck-kiosk: the keys: {error}");
         }
         self.enabled = true;
+        self.kiosk.focus_keyboard();
         self.kiosk.repaint();
         Ok(())
     }
@@ -99,18 +128,31 @@ impl Machine {
     /// a screen came or went. A wall that cannot be made is said and left for the next change: the login
     /// goes on, with no screen to show it on, and does not try again every tick.
     pub(super) fn replug(&mut self) -> Result<(), String> {
+        // A picture that could not be shown is a card to let go and open again, whatever the outputs say.
+        if self.lost.replace(false) && self.enabled {
+            return self.lose_the_card("a picture could not be shown");
+        }
+        if self.enabled {
+            // A tick with the card ours and nothing lost: whatever was being waited for is over.
+            self.comeback.done();
+        }
         let Some(card) = self.device.as_ref().filter(|_| self.enabled) else {
             return Ok(());
         };
-        let outputs = step("look at the outputs", output::find_all(card, false))?;
+        let outputs = match step("look at the outputs", output::find_all(card, false)) {
+            Ok(outputs) => outputs,
+            Err(error) => return self.lose_the_card(&error),
+        };
         if !self.plug.changed(keys_of(&outputs)) {
             return Ok(());
         }
         match self.show(outputs) {
-            Ok(()) => self.kiosk.repaint(),
-            Err(error) => eprintln!("sysdeck-kiosk: the screens: {error}"),
+            Ok(()) => {
+                self.kiosk.repaint();
+                Ok(())
+            }
+            Err(error) => self.lose_the_card(&format!("the screens: {error}")),
         }
-        Ok(())
     }
 
     /// Makes the wall of `outputs` and shows it. The old one goes first: a CRTC drives one connector, and the

@@ -55,7 +55,10 @@ import ./login.nix {
     # A change of console and back. The kiosk hands the devices back when the seat takes them away and
     # opens them again when it returns, shows the whole screen again, and is the same process.
     assert machine.succeed("fgconsole").strip() == "1"
-    machine.send_key("ctrl-alt-f2")
+    # The keys are held for a second and a half, as a person holds them: the console goes while they are down,
+    # and their release goes to the console that has the keyboard then. The login that is typed after all this
+    # (below) is what shows that the kiosk did not keep Control and Alt down for the greeter.
+    machine.send_monitor_command("sendkey ctrl-alt-f2 1500")
     machine.wait_until_succeeds("test $(fgconsole) = 2", timeout=30)
     machine.sleep(3)
     machine.succeed("systemctl is-active sysdeck-greeter.service")

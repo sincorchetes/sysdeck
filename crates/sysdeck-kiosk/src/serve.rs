@@ -30,7 +30,7 @@ use crate::keys::{self, Action, Chords};
 use crate::libinput::Input;
 use crate::output;
 use crate::plug::Plug;
-use crate::screen::{Shared, Slot};
+use crate::screen::{Lost, Shared, Slot};
 use crate::session::{Change, Session};
 use crate::wall::Wall;
 use open::{Scanout, Seat, borrowed, build_wall, open_card, open_input, start_client, step};
@@ -57,6 +57,8 @@ struct Machine {
     kiosk: Kiosk,
     input: Input,
     screen: Slot<Wall<Scanout>>,
+    /// Set by the presenter when a picture could not be shown.
+    lost: Lost,
     chords: Chords,
     /// Which outputs are shown, to know when they are not.
     plug: Plug,
@@ -93,8 +95,12 @@ impl Machine {
             .try_borrow_mut()
             .map_err(|_| "the screen is in use".to_owned())? = Some(wall);
         let text = keymap::machine().map_err(|e| e.to_string())?;
-        let mut kiosk = Kiosk::new(mode, &text, Box::new(Shared(Rc::clone(&screen))))
-            .map_err(|e| e.to_string())?;
+        let lost = Lost::default();
+        let shared = Shared {
+            slot: Rc::clone(&screen),
+            lost: Rc::clone(&lost),
+        };
+        let mut kiosk = Kiosk::new(mode, &text, Box::new(shared)).map_err(|e| e.to_string())?;
         let input = open_input(&seat)?;
         let (client, stream) = start_client(&request.client)?;
         step("give the client its socket", kiosk.connect(stream))?;
@@ -103,6 +109,7 @@ impl Machine {
             kiosk,
             input,
             screen,
+            lost,
             chords: Chords::default(),
             plug,
             comeback: Comeback::new(CARD_WAIT),
@@ -122,11 +129,12 @@ impl Machine {
     /// kiosk is to end.
     fn turn(&mut self) -> Result<bool, String> {
         self.wait()?;
+        // What the seat said first, so that a console that went again is not tried for a card it has not.
         // A card that was not back at the console's return is tried again at each tick.
-        if self.waiting_for_the_card() {
+        let tried = self.take_seat()?;
+        if !tried && self.waiting_for_the_card() {
             self.resume()?;
         }
-        self.take_seat()?;
         self.take_keys()?;
         let running = self.take_client()?;
         if !running || self.client_gone()? {
@@ -159,15 +167,20 @@ impl Machine {
         )
     }
 
-    fn take_seat(&mut self) -> Result<(), String> {
+    /// What the seat said, in order. Whether the card was tried for.
+    fn take_seat(&mut self) -> Result<bool, String> {
         let changes = step("read the seat", borrowed(&self.seat)?.dispatch())?;
+        let mut tried = false;
         for change in changes {
             match change {
                 Change::Disabled => self.suspend(),
-                Change::Enabled => self.resume()?,
+                Change::Enabled => {
+                    tried = true;
+                    self.resume()?;
+                }
             }
         }
-        Ok(())
+        Ok(tried)
     }
 
     fn take_keys(&mut self) -> Result<(), String> {

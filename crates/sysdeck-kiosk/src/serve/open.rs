@@ -53,6 +53,11 @@ pub fn build_wall(card: &Card, outputs: Vec<Output>) -> Result<Option<Wall<Scano
     for (index, output) in outputs.into_iter().enumerate() {
         let name = output.name.clone();
         let (width, height) = output.mode.size();
+        // A mode with no pixels would be the smallest, and so the size of the picture, which cannot be.
+        if width == 0 || height == 0 {
+            eprintln!("sysdeck-kiosk: output {name} left out: its mode has no size");
+            continue;
+        }
         let made = card
             .duplicate()
             .and_then(|own| DumbScanout::new(own, output, false));

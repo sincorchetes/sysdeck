@@ -248,6 +248,31 @@ Not read: `libinput` itself (C, 1.31.3 in the shell), which parses what the kern
 - **F4, mitigated.** `panic = "abort"` in the release profile.
 - **F2 and F3, in the unit** (`nix/login-module.nix`, with the kiosk): `LimitNOFILE=1024`, `MemoryMax=1G`, `TasksMax=64`, checked in the virtual machine. The units of the other distributions have them when they start the kiosk.
 
+## Review of the loop by its author (2026-12-29)
+
+A cold read of `serve` (with `open` and `screens`), `child`, `wall`, `scale`, `plug` and `comeback`, after they were built and before a second reviewer or a real machine. It is not the independent review that the gate asks for: the reviewer is the author. Method: each function for what it holds, what it can leave held when it fails halfway, what happens if the seat or a screen changes in the middle of it, and every arithmetic and index.
+
+**Found and fixed in this change**
+
+- **K1. A key that was down when the console went stayed down for the client.** `Ctrl+Alt+F2` is typed with two modifiers that the kiosk forwards; the console goes; the release of those keys goes to the console that has the keyboard now, and the kiosk, with libinput suspended, never sees it. On return, the keyboard state that the server keeps still had `Control` and `Alt` down, so every key typed in the password field would have been `Ctrl+Alt+letter`; and `Chords` of the kiosk still counted both as held, so a lone `F1` would have been taken for a console. The virtual machine did not see it: it reads the screen after the return but does not type. Fixed: when the console goes the keyboard **leaves** the window (`wl_keyboard.leave`, after which a client lets go of what it holds and stops repeating), the state of `xkbcommon` is made again, `Chords` is cleared, and nothing of the keys reaches the window until the keyboard **enters** again on the return. Tests in the server (`tests/blur.rs`): a modifier that was down is not down after (a second press of `Control` is told as a change of modifiers only if the state forgot the first), leaving twice or entering without leaving says nothing more, keys while it is away are not heard.
+- **K2. A picture that could not be shown ended the login screen.** The presenter returned its error to the server, which ends with a failure, and the kiosk ends: the user loses what they were typing. It can happen on a real machine in the second between a monitor being unplugged and the next tick (a page flip on a connector that is gone, or the timeout of the flip), or on the first frame after a resume. Now `Shared` says it and sets a flag (`lost`), and the loop **lets the card go and opens it again** as if the console had gone and come back, waiting for it as long as the limit of `comeback.rs` says (ten seconds from the first failure), and only then ends. The same for a connector that cannot be read and for a wall that cannot be made, which before were fatal or were left for ever with no screen.
+- **K3. A card that opens and loses its first picture, over and over, would have been waited for for ever.** The wait ended when the card opened, so each cycle of K2 started a new ten seconds. It now ends at the first turn of the loop with the card ours and no picture lost.
+- **K4. Smaller.** An `Enabled` of the seat when the console was already ours reopened the card, which logind refuses and which would have let go of a good screen: it is now nothing. The retry of the wait went before what the seat had said in the same turn, so a console that went again was tried for a card; it now goes after. A mode with no pixels would have been the smallest and so the size of the picture: it is left out.
+
+**Read and found fine** (the reason is what makes it worth writing)
+
+- **`child.rs`**: `leaks()` is called before `spawn` makes the socket pair, so the end that is kept across the `exec` is not among what it looks at, and nothing else is opened between the two (one thread). The child is killed with `SIGKILL`; what it started in its terminal gets a hangup when the master descriptor closes with the process. `stdin` is closed, `stdout` and `stderr` are the journal's. `WAYLAND_DISPLAY` is removed so that a client cannot find another socket. Nothing is read from the child except its status.
+- **`wall.rs` and `scale.rs`**: no index or product that is not checked; `span` is in 64 bits and cut to the size of the screen; the buffer of a scaled screen is `height * stride` of a mode (at most 65,535 on a side, as the card says it), made once and kept. Scaling is only up (the picture is the smallest screen), so a pixel of the picture is never skipped. A screen that fails in the middle of a frame leaves the ones after it with the old picture for that frame, and the failure is K2, which makes all of them again. The picture of a different aspect ratio is stretched, as written.
+- **`plug.rs` and `comeback.rs`**: pure, and their edge cases (the order of the outputs, none, a clock that goes back, no limit) have tests.
+- **Order of let go** in `Machine`: the client first, then the server, the keys, the screens (which destroy their framebuffers with their own descriptor of the card) and the card, the seat last; the records of the seat are handed back before the card is opened again, and a failed try hands them back too.
+
+**Noted and not changed**
+
+- The loop looks at the connectors once a second and at the descriptors after each dispatch. A plug is seen within a second; a connector with no hotplug line is seen when the kernel polls it. A uevent over netlink would make it instant at the price of a socket and a parser of what the kernel sends.
+- Every output is made again when one comes or goes: the screens flicker once.
+- A full repaint of a 5K screen scaled by the nearest pixel is tens of milliseconds, on the first picture and after a plug, not per frame.
+- `serve.rs` is not mutated and its retry has never run on a card that fails: K2 and K3 are the paths that no test of this crate reaches. The virtual machine does not make the card fail, and what could (unbinding the driver) is not something to do in a test of the login. They are for the first try on a machine and for the second reviewer.
+
 ## Not covered
 
 Read first, in this order, before `cage` goes: `smallvec` (83 `unsafe`, a `union` feature), the parts
