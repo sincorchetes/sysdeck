@@ -41,8 +41,11 @@ in
       default = true;
       description = ''
         Avahi with `.local` name resolution, to find the printers of the network (mDNS and
-        DNS-SD). Turn it off on a machine that has only printers it was told about. It opens no
-        port of the firewall.
+        DNS-SD). Turn it off on a machine that has only printers it was told about. It opens
+        UDP 5353 in the firewall, through which the answers of the printers come
+        (`services.avahi.openFirewall`), and announces nothing of this machine. `cups-browsed`,
+        which would make a queue of every printer that the network announces, stays off: the
+        panel finds printers by itself, and a queue is added only when the user adds it.
       '';
     };
   };
@@ -50,6 +53,8 @@ in
   config = lib.mkIf cfg.enable (lib.mkMerge [
     {
       services.printing.enable = true;
+      # It follows Avahi by default, and makes queues of what anyone on the network announces.
+      services.printing.browsed.enable = lib.mkDefault false;
       # Administration for a user goes through polkit (`org.opensuse.cupspkhelper.mechanism.*`).
       security.polkit.enable = true;
       services.dbus.packages = [ pkgs.cups-pk-helper ];
@@ -69,6 +74,10 @@ in
       services.avahi = {
         enable = lib.mkDefault true;
         nssmdns4 = lib.mkDefault true;
+        # Said here, and not left to the default of nixpkgs: the answers of mDNS come to 5353.
+        openFirewall = lib.mkDefault true;
+        # Finding printers needs nothing of this machine to be announced.
+        publish.enable = lib.mkDefault false;
       };
     })
   ]);
