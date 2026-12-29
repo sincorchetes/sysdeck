@@ -7914,6 +7914,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-softwindow"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "sysdeck-terminal",
+ "sysdeck-wayland",
+]
+
+[[package]]
 name = "sysdeck-sound"
 version = "0.1.0"
 dependencies = [
