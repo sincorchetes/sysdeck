@@ -1,5 +1,8 @@
 use super::*;
 
+const READ: Action = Action::Read;
+const WRITE: Action = Action::Write;
+
 fn program(exe: &str, hash: &str) -> Program {
     Program {
         exe: exe.to_owned(),
@@ -8,46 +11,75 @@ fn program(exe: &str, hash: &str) -> Program {
 }
 
 #[test]
-fn what_was_said_of_a_program_is_found_by_its_path_and_its_hash_together() {
+fn what_was_said_of_a_program_is_found_by_its_path_its_hash_and_the_action_together() {
     let mut grants = Grants::default();
     assert!(grants.is_empty());
     grants
-        .set(program("/bin/a", "11"), Standing::Always)
+        .set(program("/bin/a", "11"), READ, Standing::Always)
         .unwrap();
     assert_eq!(
-        grants.standing(&program("/bin/a", "11")),
+        grants.standing(&program("/bin/a", "11"), READ),
         Some(Standing::Always)
     );
-    assert_eq!(grants.standing(&program("/bin/a", "22")), None, "replaced");
-    assert_eq!(grants.standing(&program("/bin/b", "11")), None, "elsewhere");
+    assert_eq!(
+        grants.standing(&program("/bin/a", "11"), WRITE),
+        None,
+        "not written"
+    );
+    assert_eq!(
+        grants.standing(&program("/bin/a", "22"), READ),
+        None,
+        "replaced"
+    );
+    assert_eq!(
+        grants.standing(&program("/bin/b", "11"), READ),
+        None,
+        "elsewhere"
+    );
     assert_eq!(grants.len(), 1);
     assert!(!grants.is_empty());
 }
 
 #[test]
-fn saying_it_again_replaces_and_does_not_add() {
+fn the_two_actions_are_kept_apart_for_one_program() {
     let mut grants = Grants::default();
-    grants
-        .set(program("/bin/a", "11"), Standing::Always)
-        .unwrap();
-    grants
-        .set(program("/bin/a", "11"), Standing::Never)
-        .unwrap();
+    let a = program("/bin/a", "11");
+    grants.set(a.clone(), READ, Standing::Always).unwrap();
+    grants.set(a.clone(), WRITE, Standing::Never).unwrap();
     assert_eq!(grants.len(), 1);
+    assert_eq!(grants.standing(&a, READ), Some(Standing::Always));
+    assert_eq!(grants.standing(&a, WRITE), Some(Standing::Never));
     assert_eq!(
-        grants.standing(&program("/bin/a", "11")),
-        Some(Standing::Never)
+        grants.programs().next().unwrap().1,
+        Standings {
+            read: Some(Standing::Always),
+            write: Some(Standing::Never)
+        }
     );
 }
 
 #[test]
-fn a_program_is_forgotten_and_only_that_one() {
+fn saying_it_again_replaces_that_action_and_does_not_add() {
+    let mut grants = Grants::default();
+    let a = program("/bin/a", "11");
+    grants.set(a.clone(), WRITE, Standing::Always).unwrap();
+    grants.set(a.clone(), WRITE, Standing::Never).unwrap();
+    assert_eq!(grants.len(), 1);
+    assert_eq!(grants.standing(&a, WRITE), Some(Standing::Never));
+    assert_eq!(grants.standing(&a, READ), None);
+}
+
+#[test]
+fn a_program_is_forgotten_for_both_actions_and_only_that_one() {
     let mut grants = Grants::default();
     grants
-        .set(program("/bin/a", "11"), Standing::Always)
+        .set(program("/bin/a", "11"), READ, Standing::Always)
         .unwrap();
     grants
-        .set(program("/bin/b", "11"), Standing::Never)
+        .set(program("/bin/a", "11"), WRITE, Standing::Always)
+        .unwrap();
+    grants
+        .set(program("/bin/b", "11"), READ, Standing::Never)
         .unwrap();
     assert!(grants.forget(&program("/bin/a", "11")));
     assert!(!grants.forget(&program("/bin/a", "11")));
@@ -60,15 +92,15 @@ fn the_list_is_as_long_as_the_most_and_no_longer_but_a_known_program_still_chang
     let mut grants = Grants::default();
     for n in 0..MOST_PROGRAMS {
         grants
-            .set(program(&format!("/bin/{n}"), "aa"), Standing::Always)
+            .set(program(&format!("/bin/{n}"), "aa"), READ, Standing::Always)
             .unwrap();
     }
     assert_eq!(
-        grants.set(program("/bin/one-more", "aa"), Standing::Always),
+        grants.set(program("/bin/one-more", "aa"), READ, Standing::Always),
         Err(Error::Full)
     );
     grants
-        .set(program("/bin/0", "aa"), Standing::Never)
+        .set(program("/bin/0", "aa"), WRITE, Standing::Never)
         .unwrap();
     assert_eq!(grants.len(), MOST_PROGRAMS);
 }
@@ -77,13 +109,53 @@ fn the_list_is_as_long_as_the_most_and_no_longer_but_a_known_program_still_chang
 fn the_text_goes_out_and_comes_back_the_same() {
     let mut grants = Grants::default();
     grants
-        .set(program("/bin/a b", "11"), Standing::Always)
+        .set(program("/bin/a b", "11"), READ, Standing::Always)
         .unwrap();
     grants
-        .set(program("/bin/\"c\"", "22"), Standing::Never)
+        .set(program("/bin/a b", "11"), WRITE, Standing::Never)
+        .unwrap();
+    grants
+        .set(program("/bin/\"c\"", "22"), WRITE, Standing::Always)
         .unwrap();
     assert_eq!(Grants::from_text(&grants.to_text()), Ok(grants));
     assert_eq!(Grants::default().to_text(), "[]");
+}
+
+#[test]
+fn an_old_always_is_for_reading_only_and_an_old_never_is_for_both() {
+    let text = r#"[{"exe":"/a","hash":"1","standing":"always"},{"exe":"/b","hash":"2","standing":"never"}]"#;
+    let grants = Grants::from_text(text).unwrap();
+    assert_eq!(
+        grants.standing(&program("/a", "1"), READ),
+        Some(Standing::Always)
+    );
+    assert_eq!(grants.standing(&program("/a", "1"), WRITE), None);
+    assert_eq!(
+        grants.standing(&program("/b", "2"), READ),
+        Some(Standing::Never)
+    );
+    assert_eq!(
+        grants.standing(&program("/b", "2"), WRITE),
+        Some(Standing::Never)
+    );
+    // Written again, the list says each action and no longer the old word.
+    let again = grants.to_text();
+    assert!(!again.contains("standing"), "{again}");
+    assert_eq!(Grants::from_text(&again), Ok(grants));
+}
+
+#[test]
+fn what_an_action_says_wins_over_the_old_word_of_the_same_line() {
+    let text = r#"[{"exe":"/a","hash":"1","standing":"never","read":"always"}]"#;
+    let grants = Grants::from_text(text).unwrap();
+    assert_eq!(
+        grants.standing(&program("/a", "1"), READ),
+        Some(Standing::Always)
+    );
+    assert_eq!(
+        grants.standing(&program("/a", "1"), WRITE),
+        Some(Standing::Never)
+    );
 }
 
 #[test]
@@ -94,7 +166,9 @@ fn what_is_not_a_list_is_refused() {
         "null",
         "[1]",
         r#"[{"exe":"/a"}]"#,
+        r#"[{"exe":"/a","hash":"1"}]"#,
         r#"[{"exe":"/a","hash":"1","standing":"maybe"}]"#,
+        r#"[{"exe":"/a","hash":"1","write":"perhaps"}]"#,
         r#"[{"exe":"/a","hash":"1","standing":"always"}"#,
     ] {
         assert_eq!(Grants::from_text(text), Err(Error::Unreadable), "{text:?}");
@@ -104,7 +178,7 @@ fn what_is_not_a_list_is_refused() {
 #[test]
 fn a_list_that_is_too_long_is_refused_before_it_is_read() {
     let too_many: Vec<String> = (0..=MOST_PROGRAMS)
-        .map(|n| format!(r#"{{"exe":"/bin/{n}","hash":"aa","standing":"always"}}"#))
+        .map(|n| format!(r#"{{"exe":"/bin/{n}","hash":"aa","read":"always"}}"#))
         .collect();
     let text = format!("[{}]", too_many.join(","));
     assert_eq!(Grants::from_text(&text), Err(Error::Unreadable));
@@ -117,7 +191,7 @@ fn a_list_that_is_too_long_is_refused_before_it_is_read() {
 
 #[test]
 fn a_list_of_exactly_the_most_programs_and_the_most_bytes_is_read() {
-    let line = |n: usize| format!(r#"{{"exe":"/bin/{n}","hash":"aa","standing":"always"}}"#);
+    let line = |n: usize| format!(r#"{{"exe":"/bin/{n}","hash":"aa","write":"always"}}"#);
     let full: Vec<String> = (0..MOST_PROGRAMS).map(line).collect();
     let text = format!("[{}]", full.join(","));
     assert_eq!(Grants::from_text(&text).unwrap().len(), MOST_PROGRAMS);
@@ -128,21 +202,18 @@ fn a_list_of_exactly_the_most_programs_and_the_most_bytes_is_read() {
 }
 
 #[test]
-fn a_list_with_one_program_more_than_the_most_is_refused() {
-    let lines: Vec<String> = (0..=MOST_PROGRAMS)
-        .map(|n| format!(r#"{{"exe":"/bin/{n}","hash":"aa","standing":"never"}}"#))
-        .collect();
-    let text = format!("[{}]", lines.join(","));
-    assert!(text.len() < MOST_TEXT);
-    assert_eq!(Grants::from_text(&text), Err(Error::Unreadable));
-}
-
-#[test]
-fn a_list_that_names_a_program_twice_keeps_the_last_word() {
-    let text = r#"[{"exe":"/a","hash":"1","standing":"always"},{"exe":"/a","hash":"1","standing":"never"}]"#;
+fn a_list_that_names_a_program_twice_keeps_the_last_word_for_each_action() {
+    let text = r#"[{"exe":"/a","hash":"1","read":"always","write":"always"},{"exe":"/a","hash":"1","write":"never"}]"#;
     let grants = Grants::from_text(text).unwrap();
     assert_eq!(grants.len(), 1);
-    assert_eq!(grants.standing(&program("/a", "1")), Some(Standing::Never));
+    assert_eq!(
+        grants.standing(&program("/a", "1"), READ),
+        Some(Standing::Always)
+    );
+    assert_eq!(
+        grants.standing(&program("/a", "1"), WRITE),
+        Some(Standing::Never)
+    );
 }
 
 #[test]
@@ -150,9 +221,9 @@ fn the_longest_list_fits_what_the_vault_holds_for_a_secret() {
     let mut grants = Grants::default();
     for n in 0..MOST_PROGRAMS {
         let exe = format!("/{}{n:04}", "x".repeat(crate::peer::MOST_PATH - 5));
-        grants
-            .set(program(&exe, &"f".repeat(64)), Standing::Always)
-            .unwrap();
+        let longest = program(&exe, &"f".repeat(64));
+        grants.set(longest.clone(), READ, Standing::Always).unwrap();
+        grants.set(longest, WRITE, Standing::Always).unwrap();
     }
     assert!(grants.to_text().len() <= MOST_TEXT);
     assert!(grants.to_text().len() <= sysdeck_vault::limits::MAX_SECRET);

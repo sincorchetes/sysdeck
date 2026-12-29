@@ -68,8 +68,9 @@ impl Verdict {
     }
 }
 
-/// What a program wants to do, as the box of an `allow` question says it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// What a program wants to do, as the box of an `allow` question says it; what the user answers
+/// is kept for that action only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Action {
     Read,
     Write,

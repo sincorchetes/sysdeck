@@ -10,7 +10,7 @@ const NO_SESSION: &str = "org.freedesktop.Secret.Error.NoSession";
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_first_use_asks_with_the_program_and_what_it_wants() {
-    let rig = rig("first", true, vec![Some(Verdict::Once)]).await;
+    let rig = rig("first", true, vec![Some(Verdict::Once); 2]).await;
     let session = rig.open_session(&rig.client).await;
     assert_eq!(
         rig.asked(),
@@ -24,8 +24,20 @@ async fn the_first_use_asks_with_the_program_and_what_it_wants() {
         *rig.user.asked.lock().unwrap(),
         [("/usr/bin/secret-tool".to_owned(), Action::Write)]
     );
+    rig.store(&rig.client, &session, "B", &[("u", "b")], b"2", false)
+        .await
+        .unwrap();
+    assert_eq!(
+        rig.asked(),
+        1,
+        "this time holds for the connection and the action"
+    );
+    // Reading is another action: it is asked of its own.
     rig.search(&rig.client, &[]).await.unwrap();
-    assert_eq!(rig.asked(), 1, "this time holds for the connection");
+    assert_eq!(
+        rig.user.asked.lock().unwrap()[1],
+        ("/usr/bin/secret-tool".to_owned(), Action::Read)
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -45,7 +57,8 @@ async fn another_connection_of_the_same_program_is_asked_for_this_time_only() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn never_denies_every_call_and_nothing_more_is_asked() {
-    let rig = rig("never", true, vec![Some(Verdict::Never)]).await;
+    // Never to reading, and never to writing: each is said once and then holds.
+    let rig = rig("never", true, vec![Some(Verdict::Never); 2]).await;
     let session = rig.open_session(&rig.client).await;
     let denied = rig.search(&rig.client, &[]).await.unwrap_err();
     assert_eq!(error_name(&denied), DENIED);
@@ -59,7 +72,7 @@ async fn never_denies_every_call_and_nothing_more_is_asked() {
         .call::<_, _, ()>("GetSecrets", &(items, session))
         .await;
     assert_eq!(error_name(&secrets.unwrap_err()), DENIED);
-    assert_eq!(rig.asked(), 1);
+    assert_eq!(rig.asked(), 2);
     assert!(
         rig.shared
             .with(|state, _| state.shared_entries().unwrap().is_empty())
@@ -104,12 +117,7 @@ async fn a_replaced_binary_is_a_new_program_and_asks_again() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_session_is_only_for_the_connection_that_opened_it() {
-    let rig = rig(
-        "owner",
-        true,
-        vec![Some(Verdict::Always), Some(Verdict::Always)],
-    )
-    .await;
+    let rig = rig("owner", true, vec![Some(Verdict::Always); 3]).await;
     let session = rig.open_session(&rig.client).await;
     let item = rig
         .store(&rig.client, &session, "A", &[("u", "a")], b"1", false)
@@ -127,7 +135,7 @@ async fn a_session_is_only_for_the_connection_that_opened_it() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_closed_session_is_no_session_and_its_object_is_gone() {
-    let rig = rig("closed-session", true, vec![Some(Verdict::Always)]).await;
+    let rig = rig("closed-session", true, vec![Some(Verdict::Always); 2]).await;
     let session = rig.open_session(&rig.client).await;
     let item = rig
         .store(&rig.client, &session, "A", &[("u", "a")], b"1", false)

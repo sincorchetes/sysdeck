@@ -13,7 +13,7 @@ use crate::state::Fields;
 const SCHEMA: &str = "org.example.Mail";
 
 async fn open(label: &str) -> Rig {
-    rig(label, true, vec![Some(Verdict::Always)]).await
+    rig(label, true, vec![Some(Verdict::Always); 2]).await
 }
 
 #[tokio::test(flavor = "multi_thread")]

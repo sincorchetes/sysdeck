@@ -3,6 +3,8 @@ use std::{fs, path::PathBuf, time::Instant};
 use sysdeck_vault::crypto::Params;
 
 use super::*;
+use sysdeck_core::keyring::prompt::Action;
+
 use crate::{grants::Standing, peer::Program};
 
 const LIGHT: Params = Params {
@@ -45,12 +47,17 @@ fn what_is_granted_is_there_after_the_vault_is_locked_and_opened_again() {
     let (mut state, _scratch) = open("kept");
     let now = Instant::now();
     let mut grants = state.grants(now).unwrap();
-    grants.set(program(), Standing::Always).unwrap();
+    grants
+        .set(program(), Action::Read, Standing::Always)
+        .unwrap();
     state.set_grants(&grants, 1_700_000_000, now).unwrap();
     state.lock();
     state.unlock(b"correct horse", now).unwrap();
     let grants = state.grants(now).unwrap();
-    assert_eq!(grants.standing(&program()), Some(Standing::Always));
+    assert_eq!(
+        grants.standing(&program(), Action::Read),
+        Some(Standing::Always)
+    );
 }
 
 #[test]
@@ -59,7 +66,7 @@ fn keeping_the_list_again_changes_the_one_entry_and_does_not_add_another() {
     let now = Instant::now();
     let mut grants = Grants::default();
     for standing in [Standing::Always, Standing::Never] {
-        grants.set(program(), standing).unwrap();
+        grants.set(program(), Action::Read, standing).unwrap();
         state.set_grants(&grants, 1, now).unwrap();
     }
     let held = state
@@ -71,7 +78,10 @@ fn keeping_the_list_again_changes_the_one_entry_and_does_not_add_another() {
         .count();
     assert_eq!(held, 1);
     assert_eq!(
-        state.grants(now).unwrap().standing(&program()),
+        state
+            .grants(now)
+            .unwrap()
+            .standing(&program(), Action::Read),
         Some(Standing::Never)
     );
 }
@@ -104,7 +114,9 @@ fn an_entry_of_another_kind_with_the_same_mark_is_not_the_list() {
     let (mut state, _scratch) = open("kind");
     let now = Instant::now();
     let mut forged = Grants::default();
-    forged.set(program(), Standing::Always).unwrap();
+    forged
+        .set(program(), Action::Read, Standing::Always)
+        .unwrap();
     let fields = Fields {
         name: NAME.to_owned(),
         attributes: BTreeMap::from([(INTERNAL.to_owned(), GRANTS.to_owned())]),
