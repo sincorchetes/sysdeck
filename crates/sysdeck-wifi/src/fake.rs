@@ -187,7 +187,8 @@ impl Wireless {
 pub struct Fake {
     pub bus: PrivateBus,
     calls: Calls,
-    server: Connection,
+    /// Holds the name of NetworkManager: it calls the agents.
+    pub server: Connection,
 }
 
 impl Fake {

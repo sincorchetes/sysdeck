@@ -169,7 +169,8 @@ impl Active {
 pub struct Fake {
     pub bus: PrivateBus,
     calls: Calls,
-    _server: Connection,
+    /// Holds the name of NetworkManager: it calls the agents.
+    pub server: Connection,
 }
 
 impl Fake {
@@ -278,16 +279,12 @@ impl Fake {
             .build()
             .await
             .expect("serve the fake NetworkManager");
-        Self {
-            bus,
-            calls,
-            _server: server,
-        }
+        Self { bus, calls, server }
     }
 
     /// Announces that a property of `interface` changed on the object at `path`.
     pub async fn announce(&self, path: &str, interface: &str) {
-        sysdeck_testutil::announce_change(&self._server, path, interface).await;
+        sysdeck_testutil::announce_change(&self.server, path, interface).await;
     }
 
     /// What it has been asked, so far.

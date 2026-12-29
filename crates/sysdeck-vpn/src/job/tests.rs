@@ -202,7 +202,7 @@ mod agent {
         fake: &Fake,
         name: String,
     ) -> tokio::task::JoinHandle<zbus::Result<HashMap<String, HashMap<String, OwnedVariant>>>> {
-        let caller = fake.bus.connect().await;
+        let caller = fake.server.clone();
         tokio::spawn(async move {
             let proxy = Proxy::new(
                 &caller,
