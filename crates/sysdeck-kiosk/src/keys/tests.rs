@@ -148,3 +148,18 @@ fn the_nodes_of_input_are_in_the_order_of_their_numbers_and_nothing_else_is_one(
 fn a_folder_that_is_not_there_is_an_error() {
     assert!(event_nodes(Path::new("/no/such/folder")).is_err());
 }
+
+#[test]
+fn a_key_is_for_the_client_only_while_the_console_is_ours_and_a_console_may_always_be_asked_for() {
+    let key = Key {
+        code: 30,
+        pressed: true,
+        time: 7,
+    };
+    assert_eq!(act(Outcome::Forward(key), true), Action::Send(key));
+    assert_eq!(act(Outcome::Forward(key), false), Action::Nothing);
+    assert_eq!(act(Outcome::Switch(3), true), Action::Console(3));
+    assert_eq!(act(Outcome::Switch(3), false), Action::Console(3));
+    assert_eq!(act(Outcome::Dropped, true), Action::Nothing);
+    assert_eq!(act(Outcome::Dropped, false), Action::Nothing);
+}

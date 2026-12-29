@@ -23,6 +23,7 @@
 mod compositor;
 pub mod damage;
 mod globals;
+pub mod keymap;
 mod output;
 mod seat;
 mod shm;
@@ -31,6 +32,7 @@ mod tests;
 mod xdg;
 
 use std::io;
+use std::os::fd::{AsFd, BorrowedFd};
 use std::os::unix::net::UnixStream;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -191,6 +193,26 @@ impl Kiosk {
     pub fn key(&mut self, time: u32, code: u32, pressed: bool) {
         self.state.key(time, code, pressed);
         let _ = self.display.flush_clients();
+    }
+
+    /// The descriptor to wait on for what the client sends: readable when `dispatch` has something to take.
+    pub fn fd(&self) -> BorrowedFd<'_> {
+        self.display.as_fd()
+    }
+
+    /// Shows the whole picture again, for a screen that was given back: the one that was taken away
+    /// may have kept nothing.
+    pub fn repaint(&mut self) {
+        let damage = [Rect::full((self.state.mode.width, self.state.mode.height))];
+        let stride = self.state.stride();
+        let shown = self
+            .state
+            .presenter
+            .present(&self.state.picture, stride, &damage);
+        if let Err(error) = shown {
+            self.state
+                .fail(format!("the screen could not be shown again: {error}"));
+        }
     }
 
     /// The handle of the display, for what makes a descriptor of the socket of the client.

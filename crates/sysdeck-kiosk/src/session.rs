@@ -16,9 +16,9 @@ use std::path::{Component, Path};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use libseat::{Seat, SeatEvent};
+use libseat::{Device as Record, Seat, SeatEvent};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
-use rustix::io::dup;
+use rustix::io::fcntl_dupfd_cloexec;
 
 /// What the seat says of the screen and the devices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,6 +55,23 @@ impl Device {
 pub struct Session {
     seat: Seat,
     changes: Rc<RefCell<Vec<Change>>>,
+    /// What the seat opened and has not been told to close: the seat refuses to open a device that
+    /// it still has, so what is let go is closed (`release_devices`) before it is opened again.
+    records: Vec<Record>,
+}
+
+/// The consoles that a key may ask for: `F1` to `F12`.
+const CONSOLES: std::ops::RangeInclusive<u32> = 1..=12;
+
+/// The number of a console that the seat is asked for, if it is one of the twelve.
+fn console_number(console: u32) -> io::Result<i32> {
+    if !CONSOLES.contains(&console) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "a console is F1 to F12",
+        ));
+    }
+    i32::try_from(console).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))
 }
 
 fn io_error(error: impl Into<i32>) -> io::Error {
@@ -102,7 +119,35 @@ impl Session {
             }
         })
         .map_err(|error| io_error(error.0))?;
-        Ok(Self { seat, changes })
+        Ok(Self {
+            seat,
+            changes,
+            records: Vec::new(),
+        })
+    }
+
+    /// Asks the seat for the console `F<console>`. It does not follow that it happens: the answer is the
+    /// seat saying `Disabled`, if it does.
+    pub fn switch_to(&mut self, console: u32) -> io::Result<()> {
+        let number = console_number(console)?;
+        self.seat
+            .switch_session(number)
+            .map_err(|error| io_error(error.0))
+    }
+
+    /// Tells the seat that every device it opened is let go. What was opened is to be dropped first: the
+    /// descriptors are the kiosk's and the seat closes only its own. It tries every one, and says the first
+    /// that failed.
+    pub fn release_devices(&mut self) -> io::Result<()> {
+        let mut first = Ok(());
+        for record in std::mem::take(&mut self.records) {
+            if let Err(error) = self.seat.close_device(record)
+                && first.is_ok()
+            {
+                first = Err(io_error(error.0));
+            }
+        }
+        first
     }
 
     /// The descriptor to wait on for what the seat has to say.
@@ -134,11 +179,11 @@ impl Session {
             .seat
             .open_device(&path)
             .map_err(|error| io_error(error.0))?;
-        // The record of the device stays in the seat until the seat is closed, which lets it go: handing it
-        // back before then, and opening it again when the console returns, is for the loop that handles
-        // `Disabled` and `Enabled`.
-        let fd = dup(opened.as_fd()).map_err(io::Error::from)?;
-        Ok(Device { fd })
+        // Closed on `exec`: the client that the kiosk starts is not given the card or the keys.
+        let copy = fcntl_dupfd_cloexec(opened.as_fd(), 0).map_err(io::Error::from);
+        // The record is kept, so that `release_devices` can hand the device back when the console goes.
+        self.records.push(opened);
+        Ok(Device { fd: copy? })
     }
 }
 

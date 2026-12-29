@@ -53,14 +53,20 @@ const OPTIONS: &[Opt<'static>] = &[
         value: None,
         help: "print the keys of the machine as the kiosk takes them, for --seconds, and end",
     },
+    Opt {
+        long: "serve",
+        short: None,
+        value: None,
+        help: "run the login screen: show what the program that follows draws, and give it the keys",
+    },
 ];
 
 const SPEC: Spec<'static> = Spec {
     name: NAME,
     about: "The compositor of the login screen. So far: shows a picture on the first connected output through dumb buffers only and says what it cost. It needs the card to itself.",
-    usage: "[OPTION]...",
+    usage: "[OPTION]... [--serve [--card PATH] -- PROGRAM [ARGUMENT]...]",
     options: OPTIONS,
-    rest: Rest::Refuse,
+    rest: Rest::Verbatim,
     words: Words::EN,
     version: Version::HERE,
 };
@@ -77,6 +83,10 @@ pub struct Bench {
     pub through_seat: bool,
     /// Print the keys instead of running the benchmark.
     pub keys: bool,
+    /// Run the login screen: the program of `client` draws, the kiosk shows it and gives it the keys.
+    pub serve: bool,
+    /// The program that `serve` starts, and its arguments. Empty unless `serve`.
+    pub client: Vec<OsString>,
 }
 
 /// Reads the arguments of the process. `Err` is the code to end with, after the help, the version
@@ -117,6 +127,17 @@ fn bench(parsed: &Parsed<'_>) -> Result<Bench, String> {
     if seconds == 0 || seconds > MAX_SECONDS {
         return Err(format!("the seconds are 1 to {MAX_SECONDS}"));
     }
+    let serve = parsed.has("serve");
+    if serve && parsed.has("keys") {
+        return Err("--serve and --keys are two different runs".to_owned());
+    }
+    match (serve, parsed.rest.first()) {
+        (true, None) => return Err("--serve needs the program to run, after --".to_owned()),
+        (false, Some(extra)) => {
+            return Err(format!("unexpected argument '{}'", extra.to_string_lossy()));
+        }
+        _ => {}
+    }
     Ok(Bench {
         card: PathBuf::from(card),
         scenario,
@@ -124,6 +145,8 @@ fn bench(parsed: &Parsed<'_>) -> Result<Bench, String> {
         keep_mapping: parsed.has("keep-mapping"),
         through_seat: parsed.has("through-seat"),
         keys: parsed.has("keys"),
+        serve,
+        client: parsed.rest.clone(),
     })
 }
 

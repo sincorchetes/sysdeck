@@ -23,6 +23,8 @@ fn no_arguments_are_the_defaults() {
             keep_mapping: false,
             through_seat: false,
             keys: false,
+            serve: false,
+            client: Vec::new(),
         })
     );
 }
@@ -48,6 +50,8 @@ fn the_options_are_read() {
             keep_mapping: true,
             through_seat: true,
             keys: false,
+            serve: false,
+            client: Vec::new(),
         })
     );
 }
@@ -100,4 +104,38 @@ fn the_keys_are_asked_for_alone_and_for_as_long_as_the_seconds_say() {
     assert_eq!(keys.limit, Duration::from_secs(2));
     let (none, _, _) = read_args(&[]);
     assert!(!none.unwrap().keys);
+}
+
+#[test]
+fn the_login_screen_is_the_program_that_follows_the_dashes_with_its_arguments_as_they_came() {
+    let (serve, _, _) = read_args(&[
+        "--serve",
+        "--card",
+        "/dev/dri/card1",
+        "--",
+        "sysdeck-softwindow",
+        "--greeter",
+        "-x",
+    ]);
+    let serve = serve.unwrap();
+    assert!(serve.serve && !serve.keys);
+    assert_eq!(serve.card, PathBuf::from("/dev/dri/card1"));
+    let words: Vec<_> = ["sysdeck-softwindow", "--greeter", "-x"]
+        .into_iter()
+        .map(OsString::from)
+        .collect();
+    assert_eq!(serve.client, words);
+}
+
+#[test]
+fn a_program_with_no_serve_or_serve_with_no_program_is_refused_with_the_reason() {
+    let (result, _, err) = read_args(&["--serve"]);
+    assert_eq!(result, Err(USAGE));
+    assert!(err.contains("needs the program"), "{err}");
+    let (result, _, err) = read_args(&["--", "greeter"]);
+    assert_eq!(result, Err(USAGE));
+    assert!(err.contains("unexpected argument 'greeter'"), "{err}");
+    let (result, _, err) = read_args(&["--serve", "--keys", "--", "greeter"]);
+    assert_eq!(result, Err(USAGE));
+    assert!(err.contains("two different runs"), "{err}");
 }

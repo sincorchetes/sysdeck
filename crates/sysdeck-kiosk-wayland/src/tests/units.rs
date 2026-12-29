@@ -115,3 +115,79 @@ fn a_serial_was_never_sent_when_it_is_ahead_of_the_last_by_less_than_half_the_ra
     assert!(never_sent(u32::MAX - 1, 1));
     assert!(!never_sent(0, u32::MAX));
 }
+
+#[test]
+fn the_keymap_of_the_machine_is_one_that_the_server_takes() {
+    let text = crate::keymap::machine().unwrap();
+    assert!(text.contains("xkb_keymap"));
+    assert!(Kiosk::new(super::harness::MODE, &text, Box::new(Nothing)).is_ok());
+}
+
+#[test]
+fn the_descriptor_of_the_server_is_readable_when_the_client_has_said_something() {
+    use rustix::event::{PollFd, PollFlags, Timespec, poll};
+    use std::io::Write;
+    let ready = |kiosk: &Kiosk| {
+        let fd = kiosk.fd();
+        let mut fds = [PollFd::new(&fd, PollFlags::IN)];
+        let none = Timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        poll(&mut fds, Some(&none)).unwrap()
+    };
+    let mut kiosk = Kiosk::new(
+        super::harness::MODE,
+        super::harness::KEYMAP,
+        Box::new(Nothing),
+    )
+    .unwrap();
+    let (mut client, theirs) = UnixStream::pair().unwrap();
+    kiosk.connect(theirs).unwrap();
+    assert_eq!(ready(&kiosk), 0, "nothing was said");
+    client.write_all(&[0; 8]).unwrap();
+    for _ in 0..50 {
+        if ready(&kiosk) > 0 {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    panic!("the server never became readable");
+}
+
+#[test]
+fn a_screen_that_comes_back_is_shown_the_whole_picture() {
+    use std::sync::{Arc, Mutex};
+    let shown = Arc::new(Mutex::new(super::harness::Shown::default()));
+    let mut kiosk = Kiosk::new(
+        super::harness::MODE,
+        super::harness::KEYMAP,
+        Box::new(super::harness::Collect(Arc::clone(&shown))),
+    )
+    .unwrap();
+    kiosk.repaint();
+    let shown = shown.lock().unwrap();
+    assert_eq!(shown.damage, vec![vec![Rect::full((800, 400))]]);
+    assert_eq!(shown.stride, 800 * 4);
+    assert_eq!(shown.picture.len(), 800 * 400 * 4);
+    assert_eq!(kiosk.failure(), None);
+}
+
+#[test]
+fn a_screen_that_cannot_be_shown_again_ends_the_server() {
+    struct Broken;
+    impl Presenter for Broken {
+        fn present(&mut self, _: &[u8], _: usize, _: &[Rect]) -> std::io::Result<()> {
+            Err(std::io::Error::other("the card went"))
+        }
+    }
+    let mut kiosk = Kiosk::new(
+        super::harness::MODE,
+        super::harness::KEYMAP,
+        Box::new(Broken),
+    )
+    .unwrap();
+    kiosk.repaint();
+    assert!(kiosk.failure().unwrap().contains("the card went"));
+    assert!(kiosk.ended());
+}

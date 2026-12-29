@@ -1,6 +1,6 @@
 # The kiosk compositor of the login screen
 
-Design, **partly built**: the scanout and the Wayland server exist; the loop that joins them is still to do (see "Order of work"). Decided 2026-12-28 by the user: the login screen stops using `cage` and runs on a compositor of ours. The reasons and the list of what to study are in `docs/design/login.md` ("A kiosk compositor of our own"); this file is the design that follows from them, and the plan for the audit that `unsafe` code in the way requires.
+Design, **partly built**: the scanout and the Wayland server exist; the loop that joins them is built and not yet tried on a seat (see "Order of work"). Decided 2026-12-28 by the user: the login screen stops using `cage` and runs on a compositor of ours. The reasons and the list of what to study are in `docs/design/login.md` ("A kiosk compositor of our own"); this file is the design that follows from them, and the plan for the audit that `unsafe` code in the way requires.
 
 ## What it is
 
@@ -78,10 +78,11 @@ The user's rule (2026-12-29): if there is a risk from `unsafe`, **all** the code
 3. **Done 2026-12-29:** the Wayland server, `sysdeck-kiosk-wayland`: the closed list of five globals, one window, the pictures read with `pread`, the keyboard, damage; with tests that list the registry, refuse what is refused, check the pixels that land, and run the real window of the greeter (`sysdeck-softwindow`) against it.
 4. **Done 2026-12-29:** the seat. `Session` opens the seat through `libseat` (logind or seatd), waits for the console, opens the card as a descriptor of its own, and says `Enabled` and `Disabled`. `sysdeck-kiosk --through-seat` runs the benchmark of the scanout on a card opened that way, as the login screen will, from a console and with no `sudo`. The binding was read whole (`kiosk-audit.md`, "The seat"), and the test of the real seat uses the `noop` backend of libseat.
 5. **Done 2026-12-29:** the keys. `keys.rs` (pure: `Ctrl+Alt+F1` to `F12` ask for a console and are not forwarded, the rest goes to the client as it came) and `libinput.rs` (the thin adapter over the crate `input`, on the devices the seat opens; audit in `kiosk-audit.md`, I1 to I3). `sysdeck-kiosk --keys` prints what arrives, to try it on a real machine.
-6. **Next, each its own pull request:** the loop that joins the seat, the keys, the server and the scanout (it handles `Disabled` and `Enabled`, hands the devices back and opens them again, takes `Ctrl+Alt+F1` to `F12`), and starts the client with `WAYLAND_SOCKET`. Then the unit and an option of the NixOS module, tried in the virtual machine.
-7. Several outputs, hot-plug, suspend and resume.
-8. The audit of what is left (see "Unsafe code"), with a second reviewer.
-9. Try on Debian 13 and AlmaLinux 10 and on real hardware, re-do the SELinux domain and AppArmor profile for the kiosk, and only then let go of `cage`.
+6. **Done 2026-12-29, not yet tried on a seat:** the loop. `sysdeck-kiosk --serve [--card PATH] -- PROGRAM [ARGUMENT]...` (`serve.rs`) opens the seat, the card and the keys, starts the program with `WAYLAND_SOCKET`, and joins them in one `poll` (the seat, the keys, the server, a tick of a second to look at the client). See "The loop" below.
+7. **Next, each its own pull request:** the unit and an option of the NixOS module, tried in the virtual machine with the greeter; then the SELinux domain and AppArmor profile for the kiosk.
+8. Several outputs, hot-plug, suspend and resume.
+9. The audit of what is left (see "Unsafe code"), with a second reviewer.
+10. Try on Debian 13 and AlmaLinux 10 and on real hardware, and only then let go of `cage`.
 
 ## Open
 
@@ -226,3 +227,16 @@ One thread, one `calloop::EventLoop` (as `sysdeck-bar` runs). Its pieces, and wh
 **Order of the pull requests,** each with mutation at zero missed: 1. `keys.rs`. 2. The frames (shadow copy, age of the buffers, damage). 3. The loop, the binary with the table of `sysdeck-cli` and the tests above. 4. Nix, and an option, dormant, that starts it in place of `sysdeck-window --greeter`.
 
 **Risks.** The confined greeter has to read the fonts of the system (`FontSystem::new()` looks for them): the SELinux domain and the AppArmor profile of the kiosk, when they are redone, must allow it, and the `checkPhase` of Nix needs a minimal font for the tests of `sysdeck-softgrid` that check ink (without one they return early). There is no italic (`Writer` has none) and no scale yet (`set_buffer_scale`, a later step).
+
+## The loop (built 2026-12-29)
+
+`sysdeck-kiosk --serve -- PROGRAM` is the login screen. It ends when the client does: well if the client ended well, with the reason if the client or the server failed.
+
+- **The screen.** The card is opened through the seat and made a `DumbScanout`. The server keeps one presenter for its whole life, a `Shared` that points at a slot: with a scanout in it, what the client draws is shown; with none (the console is another's), nothing is shown and the client goes on drawing.
+- **`Disabled`.** The scanout is dropped, libinput is suspended (it closes the devices it was given) and every device that the seat opened is handed back (`Session::release_devices`). Nothing is used from then on, and no key goes to the client. A console may still be asked for.
+- **`Enabled`.** The card is opened again, the scanout is made again (a screen that comes back with another size ends the run), libinput is resumed, and the server shows the whole picture (`Kiosk::repaint`). The devices are handed back and opened again, and are not kept across, because logind refuses to give a device that the session still has, and gives a new descriptor (which is also not master) when it resumes one.
+- **Keys.** `keys::act` decides: `Ctrl+Alt+F1` to `F12` ask the seat for the console (`Session::switch_to`, 1 to 12 and nothing else), everything else goes to the client while the kiosk has the console. The seat may not do what it is asked, and that is a line on `stderr`, not the end.
+- **The client.** `child::spawn` makes a socket pair, clears `CLOEXEC` on the client's end only, sets `WAYLAND_SOCKET` (and removes `WAYLAND_DISPLAY`), and closes its own copy of that end. There is no `pre_exec` and no `fork` of ours. Before it starts, `child::leaks` reads `/proc/self/fdinfo` and **refuses to start the client if any descriptor of the kiosk would cross the `exec`**: the card, the seat and the devices of input are the kiosk's. The descriptor that the kiosk makes with `dup` of what libseat gives is made with `F_DUPFD_CLOEXEC` for that reason (it was a plain `dup` in the seat step, and the client would have inherited the card: found writing this step).
+- **What the client may cost** (`kiosk-audit.md`, F2 and F4). After each dispatch the kiosk counts `/proc/self/fd` and ends over 256 (`fds::MOST`); release builds are `panic = "abort"`. `LimitNOFILE=` and `MemoryMax=` are for the unit.
+- **Keymap.** The one that `xkbcommon` makes with no names, which reads `XKB_DEFAULT_LAYOUT`, `XKB_DEFAULT_VARIANT` and `XKB_DEFAULT_OPTIONS`, and is `us` with none. The unit says the layout of the machine.
+- **Not read from the machine yet:** the behavior of logind on `Disabled` and `Enabled` (descriptor given back, master of the card), which is what the first try on a seat is for.

@@ -18,18 +18,20 @@
 
 mod bench;
 mod card;
+mod child;
 mod cli;
 mod cpu;
 mod describe;
+mod fds;
 mod frame;
 mod keys;
 mod libinput;
 mod listen;
 mod output;
 mod scanout;
+mod screen;
+mod serve;
 mod session;
-#[allow(dead_code)]
-// Used by the loop of the next step, which joins it to the card and the session.
 mod step;
 
 use std::process::ExitCode;
@@ -47,6 +49,9 @@ fn main() -> ExitCode {
     };
     if request.keys {
         return finish(listen::run(request.limit));
+    }
+    if request.serve {
+        return finish(serve::run(&request));
     }
     match run(&request) {
         Ok(report) => {

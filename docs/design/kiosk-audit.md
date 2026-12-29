@@ -240,6 +240,14 @@ The devices come from the seat, not from `open`: `Opener::open_restricted` asks 
 
 Not read: `libinput` itself (C, 1.31.3 in the shell), which parses what the kernel gives and is confined with the process; and the rest of `input`'s configuration getters, which the kiosk does not call.
 
+
+## Found writing the loop (2026-12-29)
+
+- **S3. The copy of S1 crossed the `exec`.** The `dup` that fixed S1 was a plain `dup`, which does not set `CLOEXEC`: a client started by the kiosk would have inherited the card and every device of input. Fixed with `F_DUPFD_CLOEXEC` (a test checks the flag), and as defence in depth the kiosk reads `/proc/self/fdinfo` before it starts the client and refuses to start it if any descriptor but the console's would cross the `exec` (`child::leaks`). The descriptors of libseat's own and of libinput's are covered by the same check, which is how the C libraries are confined without reading them.
+- **F2, mitigated.** The kiosk counts `/proc/self/fd` after each dispatch and ends over 256 (`fds::MOST`).
+- **F4, mitigated.** `panic = "abort"` in the release profile.
+- **Not mitigated yet:** `LimitNOFILE=` and `MemoryMax=` (F2, F3) are for the unit, which is the next step.
+
 ## Not covered
 
 Read first, in this order, before `cage` goes: `smallvec` (83 `unsafe`, a `union` feature), the parts
