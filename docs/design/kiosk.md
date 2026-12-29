@@ -76,10 +76,11 @@ The user's rule (2026-12-29): if there is a risk from `unsafe`, **all** the code
 1. This design, and the audit's graph and scope (no code).
 2. The audit of the wayland server side (2.1), which does not depend on the kiosk existing and which `sysdeck-wm` already benefits from.
 3. **Done 2026-12-29:** the Wayland server, `sysdeck-kiosk-wayland`: the closed list of five globals, one window, the pictures read with `pread`, the keyboard, damage; with tests that list the registry, refuse what is refused, check the pixels that land, and run the real window of the greeter (`sysdeck-softwindow`) against it.
-4. **Next, each its own pull request:** the card and the session (`libseat` through logind, the VT switch), the keys of the machine (`libinput`), the loop that joins them to the server and to the scanout, and the client started by the kiosk with `WAYLAND_SOCKET`. Then the unit and an option of the NixOS module, tried in the virtual machine.
-5. Several outputs, hot-plug, suspend and resume.
-6. The audit of what is left (see "Unsafe code"), with a second reviewer.
-7. Try on Debian 13 and AlmaLinux 10 and on real hardware, re-do the SELinux domain and AppArmor profile for the kiosk, and only then let go of `cage`.
+4. **Done 2026-12-29:** the seat. `Session` opens the seat through `libseat` (logind or seatd), waits for the console, opens the card as a descriptor of its own, and says `Enabled` and `Disabled`. `sysdeck-kiosk --through-seat` runs the benchmark of the scanout on a card opened that way, as the login screen will, from a console and with no `sudo`. The binding was read whole (`kiosk-audit.md`, "The seat"), and the test of the real seat uses the `noop` backend of libseat.
+5. **Next, each its own pull request:** the keys of the machine (`libinput`, on the devices the seat opens), then the loop that joins the seat, the keys, the server and the scanout (it handles `Disabled` and `Enabled`, hands the devices back and opens them again, takes `Ctrl+Alt+F1` to `F12`), and starts the client with `WAYLAND_SOCKET`. Then the unit and an option of the NixOS module, tried in the virtual machine.
+6. Several outputs, hot-plug, suspend and resume.
+7. The audit of what is left (see "Unsafe code"), with a second reviewer.
+8. Try on Debian 13 and AlmaLinux 10 and on real hardware, re-do the SELinux domain and AppArmor profile for the kiosk, and only then let go of `cage`.
 
 ## Open
 

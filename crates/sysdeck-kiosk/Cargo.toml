@@ -12,6 +12,10 @@ publish = false
 [dependencies]
 # Dumb buffers, the modes and the page flip, with a safe mapping of the buffer: MIT.
 drm = "0.14"
+# The seat: logind (or seatd) opens the card and the input devices for a user with no privilege, and says
+# when the screen is taken away (a change of console). A safe wrapper of libseat (MIT), with its own `unsafe`
+# for the C library, which is audited, and without its `custom_logger` (a C shim for the log of libseat).
+libseat = { version = "0.2", default-features = false }
 # The command line of every program: the table of options, -h and --version.
 sysdeck-cli = { path = "../sysdeck-cli" }
 # The Wayland server of the kiosk, and the rectangles of damage that the scanout shares with it.

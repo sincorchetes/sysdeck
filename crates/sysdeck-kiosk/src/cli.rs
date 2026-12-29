@@ -41,6 +41,12 @@ const OPTIONS: &[Opt<'static>] = &[
         value: None,
         help: "map each buffer once and keep it, instead of at every frame",
     },
+    Opt {
+        long: "through-seat",
+        short: None,
+        value: None,
+        help: "open the card through the seat (logind or seatd), as the login screen does, and not as a file",
+    },
 ];
 
 const SPEC: Spec<'static> = Spec {
@@ -61,6 +67,8 @@ pub struct Bench {
     pub limit: Duration,
     /// Map each buffer once and keep it, instead of at every frame.
     pub keep_mapping: bool,
+    /// Open the card through the seat, as the login screen does, and not as a file.
+    pub through_seat: bool,
 }
 
 /// Reads the arguments of the process. `Err` is the code to end with, after the help, the version
@@ -106,6 +114,7 @@ fn bench(parsed: &Parsed<'_>) -> Result<Bench, String> {
         scenario,
         limit: Duration::from_secs(seconds),
         keep_mapping: parsed.has("keep-mapping"),
+        through_seat: parsed.has("through-seat"),
     })
 }
 
