@@ -34,13 +34,38 @@ let
       echo "saved in $out" >&2
     '';
   };
+
+  # The first try on a machine: `tools/kiosk-try.sh`, with the programs that this configuration has. The
+  # window is the one of the login package, which is where the greeter that the kiosk is to show comes from.
+  try = pkgs.writeShellApplication {
+    name = "sysdeck-kiosk-try";
+    runtimeInputs = [
+      cfg.package
+      pkgs.coreutils
+      pkgs.findutils
+      pkgs.gawk
+      pkgs.gnugrep
+      pkgs.gnused
+      pkgs.gnutar
+      pkgs.gzip
+      pkgs.procps
+      pkgs.systemd
+      pkgs.util-linux
+    ];
+    text = ''
+      export SYSDECK_KIOSK=${cfg.package}/bin/sysdeck-kiosk
+      export SYSDECK_SOFTWINDOW=${config.programs.sysdeck.login.package}/libexec/sysdeck-login/sysdeck-softwindow
+      ${builtins.readFile ../tools/kiosk-try.sh}
+    '';
+  };
 in
 {
   options.programs.sysdeck.kiosk = {
     enable = lib.mkEnableOption ''
-      `sysdeck-kiosk` and `sysdeck-kiosk-measure` for every user. It is the prototype of the
-      scanout of the compositor of the login screen, not yet a compositor: it measures, it does not
-      show a login screen (docs/design/kiosk.md)
+      `sysdeck-kiosk`, `sysdeck-kiosk-measure` and `sysdeck-kiosk-try` for every user. The first measures
+      what a picture costs on a card; the second is the first try of the compositor of the login screen on
+      a machine, from a text console, which keeps what it says in a folder to send back
+      (docs/design/kiosk.md). Neither is a login screen
     '';
 
     package = lib.mkOption {
@@ -52,6 +77,6 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    environment.systemPackages = [ cfg.package measure ];
+    environment.systemPackages = [ cfg.package measure try ];
   };
 }

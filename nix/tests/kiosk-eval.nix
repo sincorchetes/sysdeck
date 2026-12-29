@@ -56,6 +56,8 @@ let
     config.systemd.services.sysdeck-greeter.serviceConfig;
 
   measure = measureOf on;
+  tryOf = config: lib.findFirst (p: (p.name or "") == "sysdeck-kiosk-try") null
+    config.environment.systemPackages;
   run = pkgs.runCommand "sysdeck-kiosk-measure-run" { } ''
     ${lib.optionalString (measure == null) "exit 1"}
     mkdir work && cd work
@@ -78,6 +80,8 @@ let
     touch $out
   '';
 in
+assert lib.assertMsg (tryOf off == null && tryOf on != null)
+  "the command of the first try is not installed with the kiosk, or is installed without it";
 assert lib.assertMsg (!(builtins.elem "sysdeck-kiosk-fake" (installed off)) && measureOf off == null)
   "the kiosk installs something although it is off";
 assert lib.assertMsg (builtins.elem "sysdeck-kiosk-fake" (installed on) && measure != null)
@@ -94,6 +98,14 @@ assert lib.assertMsg (limitsOf byDefault == { })
   "the unit of cage got limits that are for the kiosk";
 pkgs.runCommand "sysdeck-kiosk-eval" { } ''
   ls ${run} > /dev/null
+  # The command of the first try is installed with the kiosk (building it is what shellchecks it), runs the
+  # programs of this configuration, and refuses to run where it should not.
+  try=${tryOf on}/bin/sysdeck-kiosk-try
+  test -x $try
+  grep -q 'SYSDECK_KIOSK=.*/bin/sysdeck-kiosk' $try
+  grep -q 'SYSDECK_SOFTWINDOW=.*/libexec/sysdeck-login/sysdeck-softwindow' $try
+  if WAYLAND_DISPLAY=wayland-1 $try 2> refused-try; then exit 1; fi
+  grep -q 'text console' refused-try
   # The script starts the kiosk with the window, and not cage; with cage it is the other way round.
   script=${withKioskSoft.systemd.services.sysdeck-greeter.serviceConfig.ExecStart}
   grep -q 'sysdeck-kiosk --serve -- env -u DISPLAY .*/sysdeck-softwindow --greeter$' $script
