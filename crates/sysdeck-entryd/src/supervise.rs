@@ -28,22 +28,30 @@ pub trait Host {
 }
 
 /// Serves a connection of the user `greeter`. Any other user is hung up on, and does not count
-/// for the limit. Nothing here stops the supervisor: failures are written down.
+/// for the limit. Nothing here stops the supervisor: failures are written down. Says how the
+/// conversation ended, `None` for a connection that was hung up on: the watch needs to know that
+/// a session ran, since the worker stops the greeter before it.
 pub fn handle(
     host: &mut impl Host,
     limit: &mut Limit,
     greeter: u32,
     connection: UnixStream,
     journal: &mut impl Write,
-) {
+) -> Option<Ended> {
     let mut note = |line: String| {
         // A journal that cannot be written to must not stop the login.
         let _ = writeln!(journal, "{line}");
     };
     match peer_uid(&connection) {
         Ok(uid) if uid == greeter => {}
-        Ok(uid) => return note(format!("refused a connection of the user {uid}")),
-        Err(error) => return note(format!("refused a connection of nobody known: {error}")),
+        Ok(uid) => {
+            note(format!("refused a connection of the user {uid}"));
+            return None;
+        }
+        Err(error) => {
+            note(format!("refused a connection of nobody known: {error}"));
+            return None;
+        }
     }
     let wait = limit.admit(Instant::now());
     if !wait.is_zero() {
@@ -69,6 +77,7 @@ pub fn handle(
         }
     };
     limit.ended(Instant::now(), how);
+    Some(how)
 }
 
 #[cfg(test)]
