@@ -12,6 +12,7 @@ use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use crate::damage::{Rect, copy_rect};
 use crate::frame::History;
 use crate::output::Output;
+use crate::step::during;
 
 /// How long the card has to answer a page flip.
 const FLIP_TIMEOUT: Duration = Duration::from_secs(1);
@@ -47,13 +48,20 @@ impl<D: ControlDevice> DumbScanout<D> {
         let size = (u32::from(w), u32::from(h));
         let mut slots = Vec::with_capacity(2);
         for _ in 0..2 {
-            let buffer = card.create_dumb_buffer(size, DrmFourcc::Xrgb8888, BITS_PER_PIXEL)?;
-            let framebuffer = card.add_framebuffer(&buffer, DEPTH, BITS_PER_PIXEL)?;
+            let buffer = card
+                .create_dumb_buffer(size, DrmFourcc::Xrgb8888, BITS_PER_PIXEL)
+                .map_err(during("create a dumb buffer"))?;
+            let framebuffer = card
+                .add_framebuffer(&buffer, DEPTH, BITS_PER_PIXEL)
+                .map_err(during("add a framebuffer"))?;
             let pitch =
                 usize::try_from(drm::buffer::Buffer::pitch(&buffer)).map_err(|_| missing())?;
             let (buffer, kept) = if keep_mapping {
                 let leaked: &'static mut DumbBuffer = Box::leak(Box::new(buffer));
-                (None, Some(card.map_dumb_buffer(leaked)?))
+                let kept = card
+                    .map_dumb_buffer(leaked)
+                    .map_err(during("map a dumb buffer"))?;
+                (None, Some(kept))
             } else {
                 (Some(buffer), None)
             };
@@ -92,7 +100,10 @@ impl<D: ControlDevice> DumbScanout<D> {
             copy_all(src, stride, kept, pitch, size, &rects)?;
         } else {
             let buffer = slot.buffer.as_mut().ok_or_else(missing)?;
-            let mut mapping = self.card.map_dumb_buffer(buffer)?;
+            let mut mapping = self
+                .card
+                .map_dumb_buffer(buffer)
+                .map_err(during("map a dumb buffer"))?;
             copy_all(src, stride, &mut mapping, pitch, size, &rects)?;
         }
         let copied = copy_started.elapsed();
@@ -109,11 +120,15 @@ impl<D: ControlDevice> DumbScanout<D> {
         } = &self.output;
         if self.modeset {
             self.card
-                .page_flip(*crtc, framebuffer, PageFlipFlags::EVENT, None)?;
+                .page_flip(*crtc, framebuffer, PageFlipFlags::EVENT, None)
+                .map_err(during("page flip"))?;
             self.flip_pending = true;
         } else {
             self.card
-                .set_crtc(*crtc, Some(framebuffer), (0, 0), &[*connector], Some(*mode))?;
+                .set_crtc(*crtc, Some(framebuffer), (0, 0), &[*connector], Some(*mode))
+                .map_err(during(
+                    "set the mode (the card must be free: no other program may be showing on it)",
+                ))?;
             self.modeset = true;
         }
         self.front = back;
@@ -138,10 +153,18 @@ impl<D: ControlDevice> DumbScanout<D> {
             };
             let fd = self.card.as_fd();
             let mut fds = [PollFd::new(&fd, PollFlags::IN)];
-            if poll(&mut fds, Some(&timeout))? == 0 {
+            if poll(&mut fds, Some(&timeout))
+                .map_err(io::Error::from)
+                .map_err(during("wait for the page flip"))?
+                == 0
+            {
                 continue;
             }
-            for event in self.card.receive_events()? {
+            let events = self
+                .card
+                .receive_events()
+                .map_err(during("read the events of the card"))?;
+            for event in events {
                 if matches!(event, Event::PageFlip(_)) {
                     self.flip_pending = false;
                     return Ok(());

@@ -10,13 +10,16 @@ mod card;
 mod cli;
 mod cpu;
 mod damage;
+mod describe;
 mod frame;
 mod output;
 mod scanout;
+mod step;
 
 use std::process::ExitCode;
 
 use bench::Report;
+use step::during;
 
 fn main() -> ExitCode {
     let request = match cli::from_env() {
@@ -37,8 +40,16 @@ fn main() -> ExitCode {
 
 fn run(request: &cli::Bench) -> Result<Report, String> {
     let path = &request.card;
-    let card = card::Card::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let output = output::find(&card).map_err(|e| e.to_string())?;
+    let card = card::Card::open(path)
+        .map_err(during("open the card"))
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    print_card(&card, path);
+    let found = output::find(&card);
+    let used = found.as_ref().ok().map(|output| output.connector);
+    for line in output::list(&card, used).map_err(|e| e.to_string())? {
+        println!("{line}");
+    }
+    let output = found.map_err(|e| e.to_string())?;
     let mut scanout =
         scanout::DumbScanout::new(card, output, request.keep_mapping).map_err(|e| e.to_string())?;
     bench::run(
@@ -48,6 +59,19 @@ fn run(request: &cli::Bench) -> Result<Report, String> {
         bench::BLINK_PERIOD,
     )
     .map_err(|e| e.to_string())
+}
+
+/// The card and the driver behind it, so a measurement says which hardware it was made on.
+fn print_card(card: &card::Card, path: &std::path::Path) {
+    use drm::Device as _;
+    match card.get_driver() {
+        Ok(driver) => println!(
+            "card         {} ({})",
+            path.display(),
+            driver.name.to_string_lossy()
+        ),
+        Err(error) => println!("card         {} (driver unknown: {error})", path.display()),
+    }
 }
 
 fn print_report(report: &Report) {
@@ -69,8 +93,5 @@ fn print_report(report: &Report) {
         "copy max     {:.0} us   (a frame is {budget:.0} us)",
         micros(report.copy_max)
     );
-    match report.cpu_percent {
-        Some(cpu) => println!("cpu          {cpu:.2} % of one core"),
-        None => println!("cpu          unknown"),
-    }
+    println!("{}", describe::cpu_line(report.cpu));
 }
