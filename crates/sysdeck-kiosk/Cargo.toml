@@ -1,0 +1,29 @@
+[package]
+name = "sysdeck-kiosk"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "The compositor of the login screen: one client, one picture on every output (prototype of the scanout)"
+publish = false
+
+# A workspace of its own, like sysdeck-wm: docs/design/kiosk.md.
+[workspace]
+
+[dependencies]
+# Dumb buffers, the modes and the page flip, with a safe mapping of the buffer: MIT.
+drm = "0.14"
+# The command line of every program: the table of options, -h and --version.
+sysdeck-cli = { path = "../sysdeck-cli" }
+# Waits for the page flip with a limit, so a card that never answers is an error: MIT or Apache-2.0,
+# already in the build through drm.
+rustix = { version = "1.1", default-features = false, features = ["std", "event"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+arithmetic_side_effects = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+unwrap_used = "deny"

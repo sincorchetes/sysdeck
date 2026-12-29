@@ -1,0 +1,164 @@
+//! The picture of the client on the screen: two dumb buffers, the damaged part copied into the
+//! one that is not shown, and a page flip. No GL, no EGL, no GBM.
+
+use std::io;
+use std::time::{Duration, Instant};
+
+use drm::buffer::DrmFourcc;
+use drm::control::dumbbuffer::DumbBuffer;
+use drm::control::{Device as ControlDevice, Event, PageFlipFlags, framebuffer};
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
+
+use crate::damage::{Rect, copy_rect};
+use crate::frame::History;
+use crate::output::Output;
+
+/// How long the card has to answer a page flip.
+const FLIP_TIMEOUT: Duration = Duration::from_secs(1);
+const BITS_PER_PIXEL: u32 = 32;
+const DEPTH: u32 = 24;
+
+struct Slot {
+    buffer: Option<DumbBuffer>,
+    framebuffer: framebuffer::Handle,
+}
+
+pub struct DumbScanout<D: ControlDevice> {
+    card: D,
+    output: Output,
+    size: (u32, u32),
+    slots: Vec<Slot>,
+    front: usize,
+    flip_pending: bool,
+    modeset: bool,
+    history: History,
+}
+
+impl<D: ControlDevice> DumbScanout<D> {
+    pub fn new(card: D, output: Output) -> io::Result<Self> {
+        let (w, h) = output.mode.size();
+        let size = (u32::from(w), u32::from(h));
+        let mut slots = Vec::with_capacity(2);
+        for _ in 0..2 {
+            let buffer = card.create_dumb_buffer(size, DrmFourcc::Xrgb8888, BITS_PER_PIXEL)?;
+            let framebuffer = card.add_framebuffer(&buffer, DEPTH, BITS_PER_PIXEL)?;
+            slots.push(Slot {
+                buffer: Some(buffer),
+                framebuffer,
+            });
+        }
+        Ok(Self {
+            card,
+            output,
+            size,
+            slots,
+            front: 0,
+            flip_pending: false,
+            modeset: false,
+            history: History::default(),
+        })
+    }
+
+    /// Shows `src` (XRGB8888, `stride` bytes a row) with `damage` changed since the last call, and
+    /// says how long the copy took (the wait for the page flip of the frame before is not in it).
+    pub fn present(&mut self, src: &[u8], stride: usize, damage: &[Rect]) -> io::Result<Duration> {
+        if self.flip_pending {
+            self.wait_for_flip()?;
+        }
+        let copy_started = Instant::now();
+        let back = self.front ^ 1;
+        let rects = self.history.next(damage, self.size);
+        let size = self.size;
+        let slot = self.slots.get_mut(back).ok_or_else(missing)?;
+        let buffer = slot.buffer.as_mut().ok_or_else(missing)?;
+        let pitch = usize::try_from(drm::buffer::Buffer::pitch(buffer)).map_err(|_| missing())?;
+        let mut mapping = self.card.map_dumb_buffer(buffer)?;
+        for rect in rects {
+            copy_rect(src, stride, &mut mapping, pitch, size, rect)
+                .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "buffer too small"))?;
+        }
+        drop(mapping);
+        let copied = copy_started.elapsed();
+        self.show(back)?;
+        Ok(copied)
+    }
+
+    fn show(&mut self, back: usize) -> io::Result<()> {
+        let framebuffer = self.slots.get(back).ok_or_else(missing)?.framebuffer;
+        let Output {
+            connector,
+            crtc,
+            mode,
+        } = &self.output;
+        if self.modeset {
+            self.card
+                .page_flip(*crtc, framebuffer, PageFlipFlags::EVENT, None)?;
+            self.flip_pending = true;
+        } else {
+            self.card
+                .set_crtc(*crtc, Some(framebuffer), (0, 0), &[*connector], Some(*mode))?;
+            self.modeset = true;
+        }
+        self.front = back;
+        Ok(())
+    }
+
+    fn wait_for_flip(&mut self) -> io::Result<()> {
+        let deadline = Instant::now()
+            .checked_add(FLIP_TIMEOUT)
+            .ok_or_else(missing)?;
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "the page flip never came",
+                ));
+            }
+            let timeout = Timespec {
+                tv_sec: i64::try_from(left.as_secs()).unwrap_or(0),
+                tv_nsec: i64::from(left.subsec_nanos()),
+            };
+            let fd = self.card.as_fd();
+            let mut fds = [PollFd::new(&fd, PollFlags::IN)];
+            if poll(&mut fds, Some(&timeout))? == 0 {
+                continue;
+            }
+            for event in self.card.receive_events()? {
+                if matches!(event, Event::PageFlip(_)) {
+                    self.flip_pending = false;
+                    return Ok(());
+                }
+            }
+        }
+    }
+}
+
+impl<D: ControlDevice> Drop for DumbScanout<D> {
+    fn drop(&mut self) {
+        for slot in &mut self.slots {
+            let _ = self.card.destroy_framebuffer(slot.framebuffer);
+            if let Some(buffer) = slot.buffer.take() {
+                let _ = self.card.destroy_dumb_buffer(buffer);
+            }
+        }
+    }
+}
+
+fn missing() -> io::Error {
+    io::Error::new(io::ErrorKind::NotFound, "no buffer for the scanout")
+}
+
+impl<D: ControlDevice> crate::bench::Screen for DumbScanout<D> {
+    fn size(&self) -> (u32, u32) {
+        self.size
+    }
+
+    fn refresh_hz(&self) -> u32 {
+        self.output.mode.vrefresh()
+    }
+
+    fn present(&mut self, src: &[u8], stride: usize, damage: &[Rect]) -> io::Result<Duration> {
+        Self::present(self, src, stride, damage)
+    }
+}
