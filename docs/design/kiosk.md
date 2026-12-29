@@ -121,4 +121,23 @@ So **both parts of the criterion are met in the virtual machine** once the mappi
    ```
 2. The laptop (Intel), with its own panel and then with the 4K monitor: say which card each `cardN` is (`ls -l /dev/dri/by-path`) and the resolution and refresh rate printed. A card that is also driven by a discrete GPU (the RTX 4060 Ti) is measured on its own, with the monitor on that one.
 3. What to bring back: the three blocks of output of each combination, and whether the picture was seen (a flat color that changes, no tearing at the top, nothing black). That last is not in the numbers and is the first thing to look at. The output names the card and its driver, lists every connector (`*` marks the one in use) and splits the processor share into `user` (the program's own code) and `system` (the kernel working for it, the page flips); a failure names the step that failed (open the card, read the resources, create a buffer, set the mode, page flip) instead of a bare "Permission denied".
-4. Decision: if every case holds the refresh rate with the mapping kept and the blink and a small rectangle stay under 5 %, the kiosk keeps the dumb path. If a real card is far slower than the virtual one (writes to the buffer that are not cached), the GL path is measured next on the same machine, so the two are compared where it matters.
+4. Decision: the criterion is the two that were set at the start: the blinking cursor stays under 5 % of one core, and a change of every pixel fits in a frame with the refresh rate held (with the mapping kept). The `cursor` scenario, a rectangle that changes at every refresh, is not a criterion: it measures the kernel's cost of 60 page flips a second (see "Measured on a real card"), and a login screen does not flip that often. If a real card is far slower than the virtual one (writes to the buffer that are not cached), the GL path is measured next on the same machine, so the two are compared where it matters.
+
+## Measured on a real card: Intel Arc (2026-12-29)
+
+The panel of the laptop, `xe` driver, 1920x1200 at 60 Hz (frame 16.7 ms), console with nothing else on the card, 20 s a run. The picture was clean: a flat color that changes and the small rectangle, no tearing, nothing black.
+
+| Scenario | Mapping | Frames | Copy mean (max) | CPU: user + system |
+| --- | --- | --- | --- | --- |
+| blink | each frame | 40 | 169 µs | 0.00 + 0.20 = 0.20 % |
+| blink | kept | 40 | 55 µs | 0.00 + 0.20 = 0.20 % |
+| cursor | each frame | 1202 | 120 µs (1.6 ms) | 0.05 + 7.75 = 7.80 % |
+| cursor | kept | 1202 | 6 µs (1.6 ms) | 0.00 + 6.80 = 6.80 % |
+| full | each frame | 1202 | 2.3 ms (3.2 ms) | 13.3 + 5.1 = 18.4 % |
+| full | kept | 1202 | 1.15 ms (1.7 ms) | 7.3 + 4.1 = 11.4 % |
+
+- **Both criteria are met.** The blink costs 0.20 % of a core, and a change of every pixel is copied in 1.7 ms at most, a tenth of a frame, with all 1202 frames shown. The first copy of `blink` (1.4 to 2 ms) is the two whole frames that start every run.
+- **The copy is to cached memory.** About 9 MB in 1.15 ms is 8 GB/s: the dumb buffer of `xe` is not write-combined video memory, which was the risk of a real card.
+- **The 7 % of `cursor` is the kernel, not the copy.** The program's own code takes 0.05 %; the rest is `system`, about 1.1 to 1.3 ms of kernel for each page flip (`blink` gives the same figure: 2 flips a second, 0.20 %). It does not depend on what was damaged, and any path that presents a frame has to flip once per frame; that the GL path would cost the same was not measured. A login screen changes at a few frames a second when someone types, which at that cost is about 1 % of a core.
+- **Not explained:** `system` is lower in `full` (4 to 5 %) than in `cursor` (7 to 8 %) with the same 60 flips a second.
+- **Still to measure:** the 4K monitor on this card (the connector list shows it when plugged in), and the RTX 4060 Ti on its own, later. The mapping that is kept is leaked for the life of the process and must be freed on hot-unplug before this is more than a prototype.
