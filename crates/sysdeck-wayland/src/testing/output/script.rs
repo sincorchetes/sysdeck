@@ -57,6 +57,14 @@ pub enum Command {
     /// That layer (counting from 0) is told how big it is to be; and that layer is closed.
     Configure(usize, u32, u32),
     Close(usize),
+    /// That window (counting from 0) is told its size and states (numbers of the protocol), and then
+    /// the serial that completes it; only the size and states; only the serial; asked to close; and
+    /// every window base is pinged with this serial.
+    XdgConfigure(usize, (i32, i32), Vec<u32>),
+    XdgSays(usize, (i32, i32), Vec<u32>),
+    XdgComplete(usize),
+    XdgClose(usize),
+    XdgPing(u32),
     /// A seat comes, at this version of `wl_seat`; the seat (counting from 0) goes.
     AddSeat(u32),
     RemoveSeat(usize),
@@ -86,6 +94,8 @@ pub enum Told {
     Layer(layer::Asked),
     /// The layer shell itself was let go.
     LayerShellDestroyed,
+    /// What was asked of a window, or answered to its base.
+    Xdg(super::xdg::XdgAsked),
     /// A surface was committed, or let go.
     Committed,
     /// A surface was given an input region (or the whole of it again).

@@ -40,6 +40,7 @@ pub mod session_lock;
 pub mod shm;
 mod text;
 pub mod workspace;
+pub mod xdg_shell;
 
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
