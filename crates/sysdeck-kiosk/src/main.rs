@@ -20,6 +20,7 @@ mod bench;
 mod card;
 mod child;
 mod cli;
+mod comeback;
 mod cpu;
 mod describe;
 mod fds;

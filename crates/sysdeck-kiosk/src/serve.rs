@@ -24,6 +24,7 @@ use crate::bench::Screen;
 use crate::card::Card;
 use crate::child::Client;
 use crate::cli::Bench;
+use crate::comeback::Comeback;
 use crate::fds;
 use crate::keys::{self, Action, Chords};
 use crate::libinput::Input;
@@ -37,6 +38,10 @@ use screens::keys_of;
 
 /// How long the seat has to give the console before the run is given up.
 const SEAT_WAIT: Duration = Duration::from_secs(3);
+
+/// How long the card is waited for when the console returns and it is not back (a resume that is slow):
+/// past it the kiosk ends, and is started again.
+const CARD_WAIT: Duration = Duration::from_secs(10);
 
 /// How long the loop waits for something to happen before it looks at the client again.
 const TICK: Duration = Duration::from_secs(1);
@@ -55,6 +60,8 @@ struct Machine {
     chords: Chords,
     /// Which outputs are shown, to know when they are not.
     plug: Plug,
+    /// How long the card is waited for when the console returns and it is not back.
+    comeback: Comeback,
     /// The card, while the kiosk has the console: it is kept open while the wall is made again.
     device: Option<Card>,
     path: PathBuf,
@@ -98,6 +105,7 @@ impl Machine {
             screen,
             chords: Chords::default(),
             plug,
+            comeback: Comeback::new(CARD_WAIT),
             device: Some(card),
             path: request.card.clone(),
             enabled: true,
@@ -106,16 +114,26 @@ impl Machine {
     }
 
     fn serve(&mut self) -> Result<(), String> {
-        loop {
-            self.wait()?;
-            self.take_seat()?;
-            self.take_keys()?;
-            let running = self.take_client()?;
-            if !running || self.client_gone()? {
-                return self.finish();
-            }
-            self.replug()?;
+        while self.turn()? {}
+        self.finish()
+    }
+
+    /// One turn of the loop: wait, and take what the seat, the keys and the client said. `false` when the
+    /// kiosk is to end.
+    fn turn(&mut self) -> Result<bool, String> {
+        self.wait()?;
+        // A card that was not back at the console's return is tried again at each tick.
+        if self.waiting_for_the_card() {
+            self.resume()?;
         }
+        self.take_seat()?;
+        self.take_keys()?;
+        let running = self.take_client()?;
+        if !running || self.client_gone()? {
+            return Ok(false);
+        }
+        self.replug()?;
+        Ok(true)
     }
 
     /// Waits for up to a tick for the seat, the keys or the client to have something to say.
