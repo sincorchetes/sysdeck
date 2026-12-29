@@ -58,6 +58,9 @@ fn a_filled_form_sends_the_login_for_the_access_point_and_closes() {
     typed(&mut panel, "ana");
     press(&mut panel, &[KeyCode::Tab, KeyCode::Tab]);
     typed(&mut panel, "hunter2");
+    // Past the file of an authority, left empty, to the domain.
+    press(&mut panel, &[KeyCode::Tab, KeyCode::Tab]);
+    typed(&mut panel, "corp.example.org");
     press(&mut panel, &[KeyCode::Enter]);
     assert!(panel.login.is_none());
     let commands = sent(&mut panel);
@@ -105,6 +108,8 @@ fn a_hidden_network_that_logs_in_goes_from_its_form_to_the_login() {
     typed(&mut panel, "ana");
     press(&mut panel, &[KeyCode::Tab, KeyCode::Tab]);
     typed(&mut panel, "pw");
+    press(&mut panel, &[KeyCode::Tab, KeyCode::Tab]);
+    typed(&mut panel, "corp.example.org");
     press(&mut panel, &[KeyCode::Enter]);
     let commands = sent(&mut panel);
     let [Command::JoinEnterprise { target, .. }] = &commands[..] else {

@@ -158,6 +158,7 @@ fn refusal_text(invalid: Invalid) -> String {
         Invalid::Inner => t!("login_bad_inner"),
         Invalid::CaPath | Invalid::ClientCert | Invalid::PrivateKey => t!("login_bad_path"),
         Invalid::Domain => t!("login_bad_text"),
+        Invalid::NoDomain => t!("login_needs_domain"),
     }
     .into_owned()
 }

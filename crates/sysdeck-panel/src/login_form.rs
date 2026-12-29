@@ -60,7 +60,7 @@ impl Field {
             Invalid::Password => Self::Password,
             Invalid::Inner => Self::Inner,
             Invalid::CaPath => Self::CaCertificate,
-            Invalid::Domain => Self::Domain,
+            Invalid::Domain | Invalid::NoDomain => Self::Domain,
             Invalid::ClientCert => Self::ClientCertificate,
             Invalid::PrivateKey => Self::PrivateKey,
         }
