@@ -3,7 +3,7 @@ Third-party software in sysdeck
 
 sysdeck is GPL-3.0-or-later (see LICENSE). It is built from the crates below, each under its own
 license, which is kept here with its notice. This file is written by `tools/third-party.sh`
-(cargo-about) from the lock files of the two workspaces; do not edit it by hand.
+(cargo-about) from the lock files of the workspaces; do not edit it by hand.
 
 Not listed: the crates of sysdeck itself (GPL-3.0-or-later), and `vendor/rustables`, a patched copy
 of a GPL-3.0-or-later crate (see vendor/README.md). The git dependencies are listed with the license
