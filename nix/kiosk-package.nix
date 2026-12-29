@@ -35,6 +35,8 @@ rustPlatform.buildRustPackage {
   # logind or seatd. `libinput` gives the keys; the crate `input` links it, with no udev.
   buildInputs = [ libxkbcommon seatd libinput ];
   doCheck = false;
+  # The license of sysdeck and the notices of the crates of its own lock file (docs/design/third-party.md).
+  postInstall = (import ./notices.nix).installFrom "sysdeck-kiosk" ../crates/sysdeck-kiosk/THIRD-PARTY;
 
   meta = {
     description = "The compositor of the login screen of sysdeck (the prototype of its scanout)";

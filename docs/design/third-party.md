@@ -4,13 +4,13 @@
 
 ## What is where
 
-- `THIRD-PARTY` (root): the crates of the main workspace (`Cargo.lock`), grouped by license, each with the crates that use it and the full text. `crates/sysdeck-wm/THIRD-PARTY`: the same for the compositor, a workspace of its own with its own lock.
+- `THIRD-PARTY` (root): the crates of the main workspace (`Cargo.lock`), grouped by license, each with the crates that use it and the full text. `crates/sysdeck-wm/THIRD-PARTY`: the same for the compositor, a workspace of its own with its own lock. `crates/sysdeck-kiosk/THIRD-PARTY`: the same for the kiosk of the login screen (a third workspace, with its own lock: `drm`, `libseat`, `input` and what they stand on, all MIT but one Unicode license), installed by `nix/kiosk-package.nix` in `share/licenses/sysdeck-kiosk/`. The packagings of the other distributions do not carry the kiosk yet, so they carry no notice for it.
 - Not listed: the crates of sysdeck itself, and `vendor/rustables`, a patched copy of a GPL-3.0-or-later crate (`vendor/README.md`). Listed, on purpose: the fork of Smithay `sysdeck-compositor`, which is MIT for what comes from Smithay and GPL-3.0-or-later for what was written for it. The other fork, `sysdeck-client-toolkit`, is retired: no client stands on it (`wayland-client.md`).
 - `about.toml` (the licenses it accepts, the same as `deny.toml`; build and test dependencies are not distributed, so they are left out), `about.hbs` (the template) and `tools/third-party.sh` (writes both files, or with `--check` says whether they are current).
 
 ## How to keep it current
 
-1. After a change of `Cargo.lock` or of `crates/sysdeck-wm/Cargo.lock` (a new dependency, a version that moved, the pin of a fork): `tools/third-party.sh`, inside `devenv shell` with `cargo-about` (`nix shell nixpkgs#cargo-about`), and commit both files with the change.
+1. After a change of `Cargo.lock`, of `crates/sysdeck-wm/Cargo.lock` or of `crates/sysdeck-kiosk/Cargo.lock` (a new dependency, a version that moved, the pin of a fork): `tools/third-party.sh`, inside `devenv shell` with `cargo-about` (`nix shell nixpkgs#cargo-about`), and commit both files with the change.
 2. **`cargo test -p sysdeck-core --test third_party`** says it is stale when `THIRD-PARTY` lists a crate or a version that the lock file does not have (a version that moved, a crate that left). It needs no tool, so it runs with every `cargo test`.
 3. **`tools/third-party.sh --check`** is the exact check: it also catches a crate that **came** and is not listed, which the test cannot tell (the test does not know which crates of the lock are only for building or testing). **There is no CI service in this repository**, so this is run by hand, or from a hook if the user wants one: `devenv.nix` was not touched for it (it has changes of the user that are not committed).
 

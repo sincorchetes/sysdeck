@@ -43,11 +43,14 @@ fn listed(text: &str) -> Vec<String> {
         .collect()
 }
 
-fn check(notices: &str, lock: &str) {
+fn check(notices: &str, lock: &str, at_least: usize) {
     let notices = fs::read_to_string(root().join(notices)).unwrap();
     let lock = locked(&fs::read_to_string(root().join(lock)).unwrap());
     let listed = listed(&notices);
-    assert!(listed.len() > 50, "a list of notices that is not empty");
+    assert!(
+        listed.len() > at_least,
+        "a list of notices that is not empty"
+    );
     let stale: Vec<_> = listed
         .iter()
         .filter(|entry| !lock.contains(*entry))
@@ -60,7 +63,7 @@ fn check(notices: &str, lock: &str) {
 
 #[test]
 fn the_notices_of_the_workspace_are_of_what_its_lock_has() {
-    check("THIRD-PARTY", "Cargo.lock");
+    check("THIRD-PARTY", "Cargo.lock", 50);
 }
 
 #[test]
@@ -68,12 +71,26 @@ fn the_notices_of_the_compositor_are_of_what_its_lock_has() {
     check(
         "crates/sysdeck-wm/THIRD-PARTY",
         "crates/sysdeck-wm/Cargo.lock",
+        50,
+    );
+}
+
+#[test]
+fn the_notices_of_the_kiosk_are_of_what_its_lock_has() {
+    check(
+        "crates/sysdeck-kiosk/THIRD-PARTY",
+        "crates/sysdeck-kiosk/Cargo.lock",
+        20,
     );
 }
 
 #[test]
 fn the_crates_of_sysdeck_are_not_listed_as_third_party_but_for_its_fork_of_smithay() {
-    for path in ["THIRD-PARTY", "crates/sysdeck-wm/THIRD-PARTY"] {
+    for path in [
+        "THIRD-PARTY",
+        "crates/sysdeck-wm/THIRD-PARTY",
+        "crates/sysdeck-kiosk/THIRD-PARTY",
+    ] {
         let notices = fs::read_to_string(root().join(path)).unwrap();
         let ours: Vec<_> = listed(&notices)
             .into_iter()
