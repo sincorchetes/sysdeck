@@ -11,7 +11,7 @@ use sysdeck_core::keyring::prompt::{Action, Verdict};
 use crate::{
     grants::Standing,
     peer::{Peers, Program},
-    prompt::{self, Prompter},
+    prompt::Prompter,
     shared::{Shared, unix_now},
 };
 
@@ -78,7 +78,7 @@ impl Access {
         if self.shared.with(|state, _| state.is_unlocked()) {
             return Ok(());
         }
-        prompt::unlock(&self.shared, self.prompter.as_ref())
+        crate::calm::unlock_for_a_program(&self.shared, self.prompter.as_ref())
             .await
             .map(|_| ())
             .map_err(|_| Refusal::Locked)

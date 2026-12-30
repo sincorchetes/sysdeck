@@ -13,7 +13,6 @@ use zbus::{
 };
 
 use super::{Context, announce_unlocked, error::Failure, object};
-use crate::prompt;
 
 /// Prompts that wait for a client to call them; the oldest goes when there are more.
 pub const MOST_WAITING: usize = 16;
@@ -84,7 +83,7 @@ async fn run(
     dismissed: Arc<AtomicBool>,
     connection: Connection,
 ) {
-    let opened = prompt::unlock(&ctx.shared, ctx.prompter.as_ref()).await;
+    let opened = crate::calm::unlock_for_a_program(&ctx.shared, ctx.prompter.as_ref()).await;
     if matches!(opened, Ok(true)) {
         announce_unlocked(&connection, &ctx.shared).await;
     }

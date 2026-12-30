@@ -240,3 +240,37 @@ async fn too_many_prompts_waiting_for_their_client_drop_the_oldest() {
         .await;
     assert!(newest.call::<_, _, ()>("Dismiss", &()).await.is_ok());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn after_the_user_closes_the_window_a_program_does_not_bring_it_up_again_at_once() {
+    let rig = rig("unlock-calm", false, vec![]).await;
+    // The user closes the first window; the right password would be typed in a second one.
+    rig.user.passwords.lock().unwrap().clear();
+    rig.user.passwords.lock().unwrap().push_back(None);
+    rig.user.passwords.lock().unwrap().push_back(Some(PASSWORD));
+    let service = rig.proxy(&rig.client, SERVICE_PATH, SERVICE).await;
+    for _ in 0..2 {
+        let (_, prompt): (Vec<OwnedObjectPath>, OwnedObjectPath) = service
+            .call("Unlock", &(vec![object(COLLECTION_PATH)],))
+            .await
+            .unwrap();
+        let prompt = rig
+            .proxy(
+                &rig.client,
+                prompt.as_str(),
+                "org.freedesktop.Secret.Prompt",
+            )
+            .await;
+        let mut completed = prompt.receive_signal("Completed").await.unwrap();
+        prompt.call::<_, _, ()>("Prompt", &("",)).await.unwrap();
+        let signal = completed.next().await.unwrap();
+        let (dismissed, _): (bool, OwnedValue) = signal.body().deserialize().unwrap();
+        assert!(dismissed);
+    }
+    // Nobody was asked the second time: the password is still to be typed, the vault locked.
+    assert_eq!(rig.user.passwords.lock().unwrap().len(), 1);
+    assert!(!rig.shared.with(|state, _| state.is_unlocked()));
+    // And a search, which needs the vault, does not ask either.
+    assert!(rig.search(&rig.client, &[]).await.unwrap().is_empty());
+    assert_eq!(rig.user.passwords.lock().unwrap().len(), 1);
+}
