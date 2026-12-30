@@ -5,6 +5,8 @@ use std::fs::File;
 use std::io::{BufReader, Read};
 use std::path::Path;
 
+use rustix::fs::{Mode, OFlags};
+
 /// The widest or tallest icon kept: larger ones are left out, not shrunk.
 pub const SIDE: u32 = 256;
 /// The side of the square an SVG is drawn at: enough for a screen with a scale of three.
@@ -42,8 +44,8 @@ impl Image {
 
     /// From a PNG file, if it is not too large in bytes or in pixels.
     pub fn from_png(path: &Path) -> Option<Self> {
-        let file = File::open(path).ok()?;
-        if !file.metadata().ok()?.is_file() || file.metadata().ok()?.len() > MOST_FILE {
+        let file = open_regular(path)?;
+        if file.metadata().ok()?.len() > MOST_FILE {
             return None;
         }
         Self::from_reader(BufReader::new(file))
@@ -52,10 +54,7 @@ impl Image {
     /// From an SVG file, drawn as a square of [`SVG_SIDE`] pixels, if it is not too large in
     /// bytes. Nothing outside the file is read: no other file, no fonts, no pictures in it.
     pub fn from_svg(path: &Path) -> Option<Self> {
-        let file = File::open(path).ok()?;
-        if !file.metadata().ok()?.is_file() {
-            return None;
-        }
+        let file = open_regular(path)?;
         let mut data = Vec::new();
         file.take(MOST_FILE + 1).read_to_end(&mut data).ok()?;
         (data.len() as u64 <= MOST_FILE).then_some(())?;
@@ -173,9 +172,34 @@ fn premultiplied(r: u8, g: u8, b: u8, a: u8) -> [u8; 4] {
     [by(b), by(g), by(r), a]
 }
 
+/// The file at `path` if it is a regular one. An app names the folder of its icons, so the path
+/// may be a pipe that blocks the bar on open, or a device: neither is opened, and the open does
+/// not wait in case one takes the place of the file in between (finding A-52 of the audit).
+/// Links are followed: the themes of NixOS are made of them.
+fn open_regular(path: &Path) -> Option<File> {
+    if !std::fs::metadata(path).ok()?.is_file() {
+        return None;
+    }
+    let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
+    let file = File::from(rustix::fs::open(path, flags, Mode::empty()).ok()?);
+    file.metadata().ok()?.is_file().then_some(file)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pipe_or_a_device_is_not_an_icon_and_does_not_block() {
+        let path = std::env::temp_dir().join(format!("sysdeck-tray-{}-fifo", std::process::id()));
+        let fifo = rustix::fs::FileType::Fifo;
+        rustix::fs::mknodat(rustix::fs::CWD, &path, fifo, Mode::RUSR | Mode::WUSR, 0).unwrap();
+        let image = Image::from_png(&path);
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(image, None);
+        assert_eq!(Image::from_svg(Path::new("/dev/zero")), None);
+        assert!(open_regular(Path::new("/dev/null")).is_none());
+    }
 
     #[test]
     fn a_pixmap_is_turned_into_pixels_as_the_screen_reads_them() {

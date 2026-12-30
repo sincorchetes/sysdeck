@@ -2,9 +2,11 @@
 //! added, changes or goes. What an item says is untrusted, see [`crate::item`].
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use futures_lite::StreamExt;
 use futures_lite::stream;
+use sysdeck_serving::patience;
 use zbus::fdo::{DBusProxy, PropertiesProxy, RequestNameFlags, RequestNameReply};
 use zbus::message::Type;
 use zbus::names::InterfaceName;
@@ -17,6 +19,8 @@ use crate::{Event, theme};
 
 const WATCHER: &str = "org.kde.StatusNotifierWatcher";
 const ITEM: &str = "org.kde.StatusNotifierItem";
+/// How long an item is waited for when it is read.
+const PATIENCE: Duration = Duration::from_secs(2);
 /// What an item says that changes how it looks.
 const CHANGES: [&str; 6] = [
     "NewIcon",
@@ -238,16 +242,21 @@ async fn add(
     Some(Event::Added(item))
 }
 
+/// What the item says of itself, if it says it within [`PATIENCE`]: one that never answers
+/// does not hold the tray (finding A-52 of the audit of 2026-12-29).
 async fn read(connection: &Connection, address: &Address, themes: &[PathBuf]) -> Option<Item> {
-    let properties = PropertiesProxy::builder(connection)
-        .destination(address.name.as_str())
-        .path(address.path.as_str())
-        .build()
-        .await
-        .ok()?;
-    let all = properties
-        .get_all(InterfaceName::from_static_str_unchecked(ITEM))
-        .await
-        .ok()?;
+    let asked = async {
+        let properties = PropertiesProxy::builder(connection)
+            .destination(address.name.as_str())
+            .path(address.path.as_str())
+            .build()
+            .await
+            .ok()?;
+        properties
+            .get_all(InterfaceName::from_static_str_unchecked(ITEM))
+            .await
+            .ok()
+    };
+    let all = patience::within(PATIENCE, asked).await??;
     Some(Item::read(address.clone(), &all, themes))
 }

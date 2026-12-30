@@ -6,8 +6,11 @@ use crate::history::Content;
 /// The most characters of a text a line shows.
 pub const LONGEST: usize = 48;
 
-/// The label of an entry: a text with its line breaks and control characters turned into spaces
-/// and cut, or `IMAGE` with the size when it can be read from the file.
+/// The label of an entry: a text cut, its line breaks shown (`⏎`), its other control characters
+/// turned into spaces and what changes how a line is drawn without being seen taken out; or
+/// `IMAGE` with the size when it can be read from the file. A line break shown as a space made a
+/// text of two lines look like one, and the marks of direction made it look like another: what is
+/// put back is the whole text, so the label must not hide what it holds (finding A-53).
 pub fn of(content: &Content) -> String {
     match content {
         Content::Text(text) => preview(text),
@@ -26,7 +29,15 @@ fn preview(text: &str) -> String {
             line.push('…');
             break;
         }
-        let c = if c.is_control() { ' ' } else { c };
+        // A line ends with `\n`, or with `\r\n`: one sign for it.
+        if sysdeck_core::shown::is_hidden(c) || c == '\r' {
+            continue;
+        }
+        let c = match c {
+            '\n' => '⏎',
+            c if c.is_control() => ' ',
+            c => c,
+        };
         if c == ' ' && line.ends_with(' ') {
             continue;
         }

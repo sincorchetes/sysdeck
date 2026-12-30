@@ -8,6 +8,8 @@ description = "What the media players of the session are playing (MPRIS)"
 [dependencies]
 # Waits for D-Bus on a thread of its own: MIT or Apache-2.0.
 futures-lite = "2.6"
+# The patience of a call, with no runtime.
+sysdeck-serving.workspace = true
 zbus.workspace = true
 
 [dev-dependencies]

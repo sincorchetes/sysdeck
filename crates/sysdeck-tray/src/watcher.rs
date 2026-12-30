@@ -13,6 +13,9 @@ pub const NAME: &str = "org.kde.StatusNotifierWatcher";
 pub const PATH: &str = "/StatusNotifierWatcher";
 /// The most items kept: an app that registers without end cannot fill memory.
 pub const MOST_ITEMS: usize = 32;
+/// The most items of one connection, so that one app does not take the whole tray (finding
+/// A-51 of the audit of 2026-12-29).
+pub const MOST_PER_OWNER: usize = 4;
 /// The most hosts kept.
 const MOST_HOSTS: usize = 8;
 
@@ -64,10 +67,15 @@ impl Watcher {
             .get_name_owner(address.name.as_str().try_into()?)
             .await?
             .to_string();
+        // An app registers its own item, not one of a name that another holds.
+        if owner != sender {
+            return Err(fdo::Error::AccessDenied("not your name".into()));
+        }
         if self.items.iter().any(|e| e.address == address) {
             return Ok(());
         }
-        if self.items.len() >= MOST_ITEMS {
+        let of_owner = self.items.iter().filter(|e| e.owner == owner).count();
+        if self.items.len() >= MOST_ITEMS || of_owner >= MOST_PER_OWNER {
             return Err(fdo::Error::LimitsExceeded("too many items".into()));
         }
         let listing = address.listing();

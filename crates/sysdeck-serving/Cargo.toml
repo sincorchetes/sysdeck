@@ -3,11 +3,13 @@ name = "sysdeck-serving"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "A D-Bus connection whose object server listens before the first message is read"
+description = "A D-Bus connection whose object server listens before the first message is read, and the patience of a call"
 
 [dependencies]
 # MIT, already used by the whole workspace. Nothing else, and no `unsafe` of ours.
 zbus.workspace = true
+# Races the call against the timer: MIT or Apache-2.0, already in the build.
+futures-lite = "2.6"
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true

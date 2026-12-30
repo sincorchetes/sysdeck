@@ -110,22 +110,87 @@ async fn what_is_not_an_item_is_refused_and_the_items_are_bounded() {
     tokio::time::sleep(Duration::from_millis(500)).await;
 
     let app = bus.connect().await;
-    let register = |service: String| {
-        let app = app.clone();
-        async move {
-            app.call_method(
-                Some("org.kde.StatusNotifierWatcher"),
-                "/StatusNotifierWatcher",
-                Some("org.kde.StatusNotifierWatcher"),
-                "RegisterStatusNotifierItem",
-                &(service,),
-            )
-            .await
-        }
-    };
-    assert!(register("not a name".to_owned()).await.is_err());
-    for at in 0..watcher::MOST_ITEMS {
-        assert!(register(format!("/item/{at}")).await.is_ok(), "{at}");
+    assert!(register_as(&app, "not a name").await.is_err());
+    for at in 0..watcher::MOST_PER_OWNER {
+        assert!(
+            register_as(&app, &format!("/item/{at}")).await.is_ok(),
+            "{at}"
+        );
     }
-    assert!(register("/one/more".to_owned()).await.is_err());
+    assert!(
+        register_as(&app, "/one/more").await.is_err(),
+        "one app has only so many"
+    );
+
+    let mut apps = vec![app];
+    let others = watcher::MOST_ITEMS / watcher::MOST_PER_OWNER - 1;
+    for _ in 0..others {
+        let other = bus.connect().await;
+        for at in 0..watcher::MOST_PER_OWNER {
+            assert!(register_as(&other, &format!("/item/{at}")).await.is_ok());
+        }
+        apps.push(other);
+    }
+    let late = bus.connect().await;
+    assert!(
+        register_as(&late, "/item").await.is_err(),
+        "the tray is full"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_does_not_register_a_name_that_another_holds() {
+    let bus = PrivateBus::start();
+    let (told, _events) = mpsc::channel();
+    follow(bus.connect().await, move |event| told.send(event).is_ok());
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let holder = bus.connect().await;
+    holder.request_name("org.test.Held").await.unwrap();
+
+    let stranger = bus.connect().await;
+    assert!(register_as(&stranger, "org.test.Held").await.is_err());
+    let theirs = format!("{}", holder.unique_name().unwrap());
+    assert!(register_as(&stranger, &theirs).await.is_err());
+    assert!(register_as(&holder, "org.test.Held").await.is_ok());
+}
+
+/// An item that never says its title.
+struct Silent;
+
+#[zbus::interface(name = "org.kde.StatusNotifierItem")]
+impl Silent {
+    #[zbus(property)]
+    async fn title(&self) -> String {
+        futures_lite::future::pending().await
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_item_that_never_answers_does_not_hold_the_others() {
+    let bus = PrivateBus::start();
+    let (told, events) = mpsc::channel();
+    follow(bus.connect().await, move |event| told.send(event).is_ok());
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let silent = bus.connect().await;
+    silent.object_server().at(PATH, Silent).await.unwrap();
+    silent.request_name("org.test.Silent").await.unwrap();
+    register_as(&silent, "org.test.Silent").await.unwrap();
+
+    let (_app, _clicks) = register(&bus, "org.test.App", "Heard").await;
+    let event = events.recv_timeout(Duration::from_secs(6)).unwrap();
+    let Event::Added(item) = event else {
+        panic!("not added");
+    };
+    assert_eq!(item.title, "Heard");
+}
+
+async fn register_as(app: &Connection, service: &str) -> zbus::Result<zbus::Message> {
+    app.call_method(
+        Some("org.kde.StatusNotifierWatcher"),
+        "/StatusNotifierWatcher",
+        Some("org.kde.StatusNotifierWatcher"),
+        "RegisterStatusNotifierItem",
+        &(service,),
+    )
+    .await
 }
