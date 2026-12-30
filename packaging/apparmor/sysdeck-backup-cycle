@@ -14,7 +14,8 @@ profile sysdeck-backup-cycle @LIBEXEC@/sysdeck-backup-cycle {
   /etc/sysdeck/backup-volumes r,
   /run/sysdeck-backup/ r,
   /run/sysdeck-backup/* rwkl,
-  /var/lib/sysdeck-backup/ r,
+  # Locked while a record is read, changed and written (finding A-29).
+  /var/lib/sysdeck-backup/ rk,
   /var/lib/sysdeck-backup/* rwl,
 
   # The classes, each on the socket that systemd listens on for it.

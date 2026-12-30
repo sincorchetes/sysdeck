@@ -12,7 +12,8 @@ profile sysdeck-backup-schedule @LIBEXEC@/sysdeck-backup-schedule {
   @LIBEXEC@/sysdeck-backup-schedule mr,
 
   /etc/sysdeck/backup-volumes r,
-  /var/lib/sysdeck-backup/ r,
+  # Locked while a record is read, changed and written (finding A-29).
+  /var/lib/sysdeck-backup/ rk,
   /var/lib/sysdeck-backup/* r,
   /run/sysdeck-backup-{cycle,capture}.sock rw,
 

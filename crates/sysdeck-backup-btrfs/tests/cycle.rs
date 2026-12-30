@@ -31,12 +31,15 @@ fn a_run_that_goes_well_copies_the_mounted_snapshot_and_leaves_nothing() {
             "create",
             "inspect",
             "mount_snapshot",
+            "unmount",
+            "mount_top",
             "ours",
             "unmount",
             "destroy",
             "unmount"
         ],
-        "the top level, the checks, the snapshot, the check again, the mount, the copy, and the cleanup in order"
+        "the top level, the checks, the snapshot, the check again, the mount, the top let go for the \
+         copy and mounted again, and the cleanup in order"
     );
     assert_eq!(
         capture.seen,
@@ -228,9 +231,16 @@ fn a_snapshot_that_is_not_there_after_the_copy_is_not_a_good_copy() {
 fn what_cannot_be_given_back_is_said_in_the_order_it_is_given_and_what_is_given_is_not() {
     let mut btrfs = btrfs();
     btrfs.fail("unmount", RunnerError::Busy);
-    let report = run_with(&mut btrfs, &mut good());
-    assert_eq!(report.outcome, Ok(receipt()), "the copy was made");
-    assert!(!report.clean(), "a copy that leaves something is not clean");
+    let mut capture = good();
+    let report = run_with(&mut btrfs, &mut capture);
+    // The top level cannot be let go, so the class that copies would see all the file system.
+    assert_eq!(
+        report.outcome,
+        Err(Cause::Top),
+        "no copy with the top level mounted"
+    );
+    assert_eq!(capture.seen, None);
+    assert!(!report.clean(), "a run that leaves something is not clean");
     let what: Vec<(Resource, RunnerError)> =
         report.left.iter().map(|l| (l.resource, l.why)).collect();
     assert_eq!(

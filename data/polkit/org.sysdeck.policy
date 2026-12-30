@@ -340,13 +340,17 @@
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-backupd</annotate>
   </action>
 
+  <!-- Each restore is asked for: the path and the snapshot in the message are words of the
+       question, not a condition of the answer, so an authorization kept for a while would let
+       the same caller restore any path of the repository of the system (finding A-27 of the
+       audit of 2026-12-29). -->
   <action id="org.sysdeck.backups.restore">
     <description>Put what a backup holds into a folder of yours</description>
     <message>Authentication is required to restore $(path) from the snapshot $(snapshot) of the system backups</message>
     <defaults>
-      <allow_any>auth_admin_keep</allow_any>
-      <allow_inactive>auth_admin_keep</allow_inactive>
-      <allow_active>auth_admin_keep</allow_active>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-backupd</annotate>
   </action>

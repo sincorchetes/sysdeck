@@ -27,10 +27,12 @@ pub(crate) fn exists(path: &std::path::Path) -> bool {
     fs::symlink_metadata(path).is_ok()
 }
 
-/// The key as the library takes it: text.
+/// The key as the library takes it: text. It is checked where it is, so that the one copy made
+/// is the one that the password holds and wipes; a key that is not text leaves no copy behind
+/// either (finding A-30 of the audit of 2026-12-29).
 pub(crate) fn password(key: &Secret) -> Result<Password, Error> {
-    let text = String::from_utf8(key.expose().to_vec()).map_err(|_| Error::Mismatch)?;
-    Ok(Password::new(text)?)
+    let text = std::str::from_utf8(key.expose()).map_err(|_| Error::Mismatch)?;
+    Ok(Password::new(text.to_owned())?)
 }
 
 /// Seals `key` into the credential file, writes down how, opens it again and compares. A seal

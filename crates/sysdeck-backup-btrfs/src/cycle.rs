@@ -109,7 +109,16 @@ impl<R: BtrfsRunner, C: Capture> Cycle<'_, R, C> {
             .mount_snapshot(&top, &snap, &at)
             .map_err(|_| Cause::Mount)?;
         held.mount = Some(at.clone());
-        let copied = self.capture.copy(&at, &mut || true).map_err(Cause::Copy)?;
+        // The class that copies sees the folder of the mounts, and the top level is the whole file
+        // system, every subvolume and the homes of all included (finding A-32 of the audit of
+        // 2026-12-29): it is let go before the copy, and the copy is not made if it cannot be.
+        // It is mounted again afterwards, to read the snapshot again and to give it back.
+        self.runner.unmount(&top).map_err(|_| Cause::Top)?;
+        let copied = self.capture.copy(&at, &mut || true);
+        self.runner
+            .mount_top(&req.fs, &top)
+            .map_err(|_| Cause::Top)?;
+        let copied = copied.map_err(Cause::Copy)?;
         self.still_there(&top, &snap)?;
         Ok(copied)
     }
