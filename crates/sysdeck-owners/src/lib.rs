@@ -30,6 +30,9 @@ mod proven;
 pub mod serve;
 mod wire;
 
+#[cfg(feature = "testing")]
+pub mod testing;
+
 pub use bus::OnTheBus;
 pub use bus::process_of;
 pub use installed::{NotAtItsPath, runs_the_file_at_its_path};

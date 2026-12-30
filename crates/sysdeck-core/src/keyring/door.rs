@@ -4,6 +4,7 @@
 //! through the bus, as before, and knocks there.
 
 use std::{
+    ffi::OsString,
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -27,7 +28,11 @@ pub fn path_in(runtime: &Path) -> PathBuf {
 
 /// The runtime folder of this session, if it says an absolute one.
 pub fn runtime() -> Option<PathBuf> {
-    let folder = PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?);
+    runtime_from(std::env::var_os("XDG_RUNTIME_DIR"))
+}
+
+fn runtime_from(said: Option<OsString>) -> Option<PathBuf> {
+    let folder = PathBuf::from(said?);
     folder.is_absolute().then_some(folder)
 }
 
@@ -41,13 +46,22 @@ pub async fn connection(
     private: impl FnOnce() + Send + 'static,
 ) -> zbus::Result<Connection> {
     start(session).await;
-    let path = path_in(runtime);
-    let mut waited = Duration::ZERO;
-    while !path.exists() && waited < START {
-        tokio::time::sleep(STEP).await;
-        waited = waited.saturating_add(STEP);
-    }
-    door::connection(&path, Role::Owner, private).await
+    reach(&path_in(runtime), START, private).await
+}
+
+/// Waits at most `wait` for the door at `path` to be there, and knocks.
+async fn reach(
+    path: &Path,
+    wait: Duration,
+    private: impl FnOnce() + Send + 'static,
+) -> zbus::Result<Connection> {
+    let _ = tokio::time::timeout(wait, async {
+        while !path.exists() {
+            tokio::time::sleep(STEP).await;
+        }
+    })
+    .await;
+    door::connection(path, Role::Owner, private).await
 }
 
 /// Asks the bus to start the service, which answers at once if it runs. A bus that cannot start
@@ -63,14 +77,4 @@ async fn start(session: &Connection) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_door_is_in_a_folder_of_its_own_in_the_runtime_folder() {
-        assert_eq!(
-            path_in(Path::new("/run/user/1000")),
-            PathBuf::from("/run/user/1000/sysdeck-keyring/door.sock")
-        );
-    }
-}
+mod tests;

@@ -9,6 +9,10 @@ description = "Which programs of sysdeck may call a service of the session: told
 name = "sysdeck-owners-probe"
 path = "src/bin/sysdeck-owners-probe.rs"
 
+[features]
+# A probe in the test program, for the tests of the services and their clients (`testing`).
+testing = []
+
 [dependencies]
 sysdeck-cli.workspace = true
 futures-util.workspace = true
