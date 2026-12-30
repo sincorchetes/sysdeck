@@ -20,7 +20,7 @@ const STATE: &str = "var/lib/sysdeck-group";
 /// The files, by the name of their copies, from `etc`.
 const FILES: [&str; 2] = ["group", "gshadow"];
 /// The most read of any file.
-const MAX_BYTES: u64 = 1024 * 1024;
+const MAX_BYTES: u64 = 1_048_576;
 
 /// Why a change was not made.
 #[derive(Debug)]

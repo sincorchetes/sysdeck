@@ -103,3 +103,18 @@ impl<A: Authorizer, J: Journal> SysctlService<A, J> {
         })
     }
 }
+
+#[cfg(test)]
+mod limit_tests {
+    use super::*;
+
+    #[test]
+    fn the_most_settings_are_taken_and_one_more_is_refused() {
+        let one = ("vm.swappiness".to_owned(), "10".to_owned());
+        assert!(checked("laptop", &vec![one.clone(); MAX_ENTRIES]).is_ok());
+        assert!(matches!(
+            checked("laptop", &vec![one; MAX_ENTRIES + 1]),
+            Err(fdo::Error::LimitsExceeded(_))
+        ));
+    }
+}

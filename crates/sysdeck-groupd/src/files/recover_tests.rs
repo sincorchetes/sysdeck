@@ -54,3 +54,20 @@ fn a_change_keeps_which_file_it_writes_before_it_writes() {
     assert_eq!(kept, inode_now(&tree));
     assert!(kept.contains(':'), "{kept}");
 }
+
+#[test]
+fn a_file_of_the_most_bytes_is_read_and_one_byte_more_is_not() {
+    let tree = Tree::new("recover-bound", None);
+    let path = tree.0.join("etc/group");
+    fs::write(&path, "x".repeat(MAX_BYTES as usize)).unwrap();
+    assert!(read_bounded(File::open(&path).unwrap()).is_ok());
+    fs::write(&path, "x".repeat(MAX_BYTES as usize + 1)).unwrap();
+    assert!(read_bounded(File::open(&path).unwrap()).is_err());
+}
+
+#[test]
+fn putting_away_copies_of_a_folder_that_is_not_there_is_done_and_a_wrong_path_is_told() {
+    let tree = Tree::new("recover-forget", None);
+    assert!(recover::forget(&tree.0.join("gone")).is_ok());
+    assert!(recover::forget(&tree.0.join("etc/group/below")).is_err());
+}
