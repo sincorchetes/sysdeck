@@ -102,7 +102,11 @@ async fn a_replaced_binary_is_a_new_program_and_asks_again() {
     let rig = rig(
         "replaced",
         true,
-        vec![Some(Verdict::Always), Some(Verdict::Never)],
+        vec![
+            Some(Verdict::Always),
+            Some(Verdict::Never),
+            Some(Verdict::Always),
+        ],
     )
     .await;
     rig.search(&rig.client, &[]).await.unwrap();
@@ -111,8 +115,10 @@ async fn a_replaced_binary_is_a_new_program_and_asks_again() {
     let denied = rig.search(&updated, &[]).await.unwrap_err();
     assert_eq!(error_name(&denied), DENIED);
     assert_eq!(rig.asked(), 2);
+    // The answer for the file at that path now took the place of the old one, which is asked
+    // again: never let in by what was said of another version.
     rig.search(&rig.client, &[]).await.unwrap();
-    assert_eq!(rig.asked(), 2, "the old one is still always");
+    assert_eq!(rig.asked(), 3, "the old one is asked again");
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -161,13 +161,21 @@ impl Access {
     /// Writes what the user said in the vault. If it cannot be written the answer is still
     /// obeyed for this call (yes is yes, no is no), and the user is asked again next time.
     fn keep(&self, program: Program, action: Action, standing: Standing) -> Result<(), Refusal> {
-        let kept = self.shared.with(|state, now| -> Result<(), ()> {
+        let kept = self.shared.with(|state, now| -> Result<usize, ()> {
             let mut grants = state.grants(now).map_err(|_| ())?;
-            grants.set(program, action, standing).map_err(|_| ())?;
-            state.set_grants(&grants, unix_now(), now).map_err(|_| ())
+            let forgotten = grants.set(program, action, standing).map_err(|_| ())?;
+            state.set_grants(&grants, unix_now(), now).map_err(|_| ())?;
+            Ok(forgotten)
         });
-        if kept.is_err() {
-            eprintln!("sysdeck-keyringd: what the user said of a program could not be kept");
+        match kept {
+            Err(()) => {
+                eprintln!("sysdeck-keyringd: what the user said of a program could not be kept");
+            }
+            Ok(0) => {}
+            Ok(forgotten) => eprintln!(
+                "sysdeck-keyringd: what was said of {forgotten} earlier version(s) of that \
+                 program was forgotten"
+            ),
         }
         judge(standing)
     }
