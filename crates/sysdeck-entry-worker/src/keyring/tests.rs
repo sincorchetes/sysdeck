@@ -115,8 +115,9 @@ fn recorder(scratch: &Scratch) -> PathBuf {
         cat = program("cat").display(),
         mv = program("mv").display()
     );
-    fs::write(&path, script).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    // Written by another process: a test of this binary that starts a program while this one is
+    // open for writing would make it "busy" to run (`sysdeck_testutil::write_executable`).
+    sysdeck_testutil::write_executable(&path, &script);
     path
 }
 
@@ -195,8 +196,7 @@ fn a_helper_that_cannot_be_started_is_an_error_and_nothing_is_left_running() {
 fn a_helper_that_ends_without_reading_does_not_hold_anything_up() {
     let scratch = Scratch::new();
     let path = scratch.0.join("exec");
-    fs::write(&path, "#!/bin/sh\nexit 0\n").unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    sysdeck_testutil::write_executable(&path, "#!/bin/sh\nexit 0\n");
     let mut giver = KeyringLogin::new(path, "/helper");
     let user = UserName::new("ana").unwrap();
     // A password that is not read: the write fails in its own thread and the call returned already.

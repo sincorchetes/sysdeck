@@ -6943,6 +6943,7 @@ dependencies = [
  "sysdeck-entryd",
  "sysdeck-pam",
  "sysdeck-session-exec",
+ "sysdeck-testutil",
 ]
 
 [[package]]

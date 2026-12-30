@@ -170,20 +170,43 @@ fn ending_a_session_tells_its_process_to_end_and_no_other() {
     let (worker, _greeter) = UnixStream::pair().unwrap();
     let mut system = System::new(worker);
 
+    system.hold(session.0.id());
+    // Another number is not the session that is held: nothing is signalled.
+    system.end(another.0.id());
+    std::thread::sleep(SOON);
+    assert!(
+        session.0.try_wait().unwrap().is_none(),
+        "the session still runs"
+    );
     system.end(session.0.id());
 
     let status = ended_soon(&mut session.0);
-    assert_eq!(status.signal(), Some(Signal::SIGTERM as i32));
+    assert_eq!(status.signal(), Some(Signal::TERM.as_raw()));
     assert!(another.0.try_wait().unwrap().is_none(), "it still runs");
+}
+
+#[test]
+fn a_session_that_is_not_held_or_was_let_go_is_never_signalled_by_its_number() {
+    let mut session = Sleeper::start();
+    let (worker, _greeter) = UnixStream::pair().unwrap();
+    let mut system = System::new(worker);
+    // Never held: its number alone is nothing to signal (finding A-38).
+    system.end(session.0.id());
+    system.hold(session.0.id());
+    system.release();
+    system.end(session.0.id());
+    std::thread::sleep(SOON);
+    assert!(session.0.try_wait().unwrap().is_none(), "it still runs");
 }
 
 /// Looked at as numbers and never sent: zero would be the group of whoever runs the tests.
 #[test]
-fn only_the_number_of_one_process_is_ever_signalled() {
-    assert_eq!(one_process(4242), Some(Pid::from_raw(4242)));
-    assert_eq!(one_process(1), Some(Pid::from_raw(1)));
+fn only_the_number_of_one_process_is_ever_held() {
+    let pid = |raw| Pid::from_raw(raw);
+    assert_eq!(one_process(4242), pid(4242));
+    assert_eq!(one_process(1), pid(1));
     assert_eq!(one_process(0), None, "the group of the caller");
     assert_eq!(one_process(u32::MAX), None, "-1 is every process");
     assert_eq!(one_process(i32::MAX as u32 + 1), None, "a negative number");
-    assert_eq!(one_process(i32::MAX as u32), Some(Pid::from_raw(i32::MAX)));
+    assert_eq!(one_process(i32::MAX as u32), pid(i32::MAX));
 }

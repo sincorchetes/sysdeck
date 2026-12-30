@@ -13,15 +13,12 @@
 use std::{
     io,
     net::Shutdown,
-    os::unix::net::UnixStream,
+    os::{fd::OwnedFd, unix::net::UnixStream},
     sync::{Arc, Mutex, PoisonError},
     thread,
 };
 
-use nix::{
-    sys::signal::{Signal, kill},
-    unistd::Pid,
-};
+use rustix::process::{Pid, PidfdFlags, Signal, pidfd_open, pidfd_send_signal};
 use signal_hook::{
     consts::{SIGHUP, SIGTERM},
     iterator::Signals,
@@ -31,18 +28,32 @@ use signal_hook::{
 pub trait Machine {
     /// Ends the conversation with the greeter.
     fn hang_up(&mut self);
+    /// The session has a process, which has not been waited for: what tells it apart is taken.
+    fn hold(&mut self, _session: u32) {}
     /// Tells the process of the session to end.
     fn end(&mut self, session: u32);
+    /// The session is over: what told it apart is let go.
+    fn release(&mut self) {}
 }
 
-/// The real one: the socket of the greeter, and a signal.
+/// The real one: the socket of the greeter, and a signal through a pidfd of the session.
+///
+/// The number of the session is given back to the system once its process is waited for, and
+/// may be another's at once. A signal sent by number in the moment between that wait and the end
+/// of the session being said could reach another process (finding A-38 of the audit of
+/// 2026-12-29), so the session is held by a pidfd from the moment it runs, while its number can
+/// still be no other's, and the signal goes through it: once the process is gone, nothing has it.
 pub struct System {
     greeter: UnixStream,
+    session: Option<(u32, OwnedFd)>,
 }
 
 impl System {
     pub fn new(greeter: UnixStream) -> Self {
-        Self { greeter }
+        Self {
+            greeter,
+            session: None,
+        }
     }
 }
 
@@ -52,19 +63,28 @@ impl Machine for System {
         let _ = self.greeter.shutdown(Shutdown::Both);
     }
 
+    fn hold(&mut self, session: u32) {
+        let held = one_process(session).and_then(|pid| pidfd_open(pid, PidfdFlags::empty()).ok());
+        self.session = held.map(|pidfd| (session, pidfd));
+    }
+
     fn end(&mut self, session: u32) {
-        // A session that is gone already has ended, which is what was wanted.
-        if let Some(pid) = one_process(session) {
-            let _ = kill(pid, Signal::SIGTERM);
+        // Only the process that is held, never a number: a session that is gone already has
+        // ended, which is what was wanted.
+        if let Some((_, pidfd)) = self.session.as_ref().filter(|(held, _)| *held == session) {
+            let _ = pidfd_send_signal(pidfd, Signal::TERM);
         }
+    }
+
+    fn release(&mut self) {
+        self.session = None;
     }
 }
 
-/// The number of a session as one process, and only as one: to `kill`, zero is the whole group
-/// of the caller, `-1` is every process and any other negative number is a group.
+/// The number of a session as one process, and only as one.
 fn one_process(session: u32) -> Option<Pid> {
-    let pid = i32::try_from(session).ok()?;
-    (pid > 0).then(|| Pid::from_raw(pid))
+    let pid = i32::try_from(session).ok().filter(|pid| *pid > 0)?;
+    Pid::from_raw(pid)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -130,6 +150,7 @@ impl<M: Machine> Watch for Ending<M> {
         self.with(|state| {
             let was_asked = state.stage == Stage::Asked;
             state.stage = Stage::Running(session);
+            state.machine.hold(session);
             if was_asked {
                 state.machine.end(session);
             }
@@ -137,7 +158,10 @@ impl<M: Machine> Watch for Ending<M> {
     }
 
     fn over(&self) {
-        self.with(|state| state.stage = Stage::Over);
+        self.with(|state| {
+            state.stage = Stage::Over;
+            state.machine.release();
+        });
     }
 }
 

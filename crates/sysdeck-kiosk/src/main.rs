@@ -47,6 +47,16 @@ use step::during;
 const SEAT_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
 
 fn main() -> ExitCode {
+    // The window and the greeter run as the same user as the kiosk, in the same unit, and where no
+    // policy of SELinux or AppArmor holds them apart (NixOS, `install.sh`) nothing else did: as
+    // that user, they could trace the kiosk, which holds the card and the keyboards, or read its
+    // memory through `/proc` (finding A-39 of the audit of 2026-12-29). A process that is not
+    // dumpable can be traced only by root.
+    if let Err(error) = rustix::process::set_dumpable_behavior(
+        rustix::process::DumpableBehavior::NotDumpable,
+    ) {
+        eprintln!("sysdeck-kiosk: the kiosk could not keep its memory to itself: {error}");
+    }
     let request = match cli::from_env() {
         Ok(request) => request,
         Err(code) => return ExitCode::from(code),

@@ -27,6 +27,17 @@ pub fn refuse() -> Result<(), rustix::io::Errno> {
     set_dumpable_behavior(DumpableBehavior::NotDumpable)
 }
 
+/// Leaves the terminal that the program was started on, by beginning a session of its own: for a
+/// program that draws a window and has no use for a terminal of control. Started by the kiosk,
+/// the window of the login screen had `tty1` as its terminal, whose `/dev/tty` reaches the console
+/// of the machine (finding A-42 of the audit of 2026-12-29). If it cannot (it leads its group
+/// already), that is said and it goes on.
+pub fn leave_the_terminal(program: &str) {
+    if let Err(error) = rustix::process::setsid() {
+        eprintln!("{program}: the terminal that started it is still its own: {error}");
+    }
+}
+
 /// The limit of a core file that the program had before `leave_no_core_file`, for the programs
 /// it starts that are not its own.
 static BEFORE: OnceLock<Rlimit> = OnceLock::new();
