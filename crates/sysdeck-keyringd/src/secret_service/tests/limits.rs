@@ -99,6 +99,7 @@ async fn an_item_says_when_it_was_made_and_when_it_was_changed() {
         .store(&rig.client, &session, "A", &[("u", "a")], b"1", false)
         .await
         .unwrap();
+    rig.search(&rig.client, &[]).await.unwrap();
     let proxy = rig.proxy(&rig.client, item.as_str(), ITEM).await;
     let made: u64 = proxy.get_property("Created").await.unwrap();
     let changed: u64 = proxy.get_property("Modified").await.unwrap();

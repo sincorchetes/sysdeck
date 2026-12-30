@@ -140,6 +140,8 @@ async fn an_item_says_what_it_is_and_set_secret_changes_only_the_secret() {
         .store(&rig.client, &session, "Mail", &attributes, b"old", false)
         .await
         .unwrap();
+    // What an item says goes to a program that may read (IMP-05): it is let read first.
+    rig.search(&rig.client, &[]).await.unwrap();
     let proxy = rig.proxy(&rig.client, item.as_str(), ITEM).await;
     assert_eq!(proxy.get_property::<String>("Label").await.unwrap(), "Mail");
     assert_eq!(proxy.get_property::<String>("Type").await.unwrap(), SCHEMA);
@@ -239,6 +241,7 @@ async fn the_collection_lists_the_items_that_were_asked_for() {
         .store(&rig.client, &session, "A", &[("u", "a")], b"1", false)
         .await
         .unwrap();
+    rig.search(&rig.client, &[]).await.unwrap();
     let collection = rig.proxy(&rig.client, COLLECTION_PATH, COLLECTION).await;
     let items: Vec<OwnedObjectPath> = collection.get_property("Items").await.unwrap();
     assert_eq!(items, std::slice::from_ref(&item));

@@ -102,6 +102,13 @@ impl Grants {
             .and_then(|(_, standings)| standings.of(action))
     }
 
+    /// Whether any program may always do `action`: when none may, nobody needs to be told apart.
+    pub fn anyone_always(&self, action: Action) -> bool {
+        self.0
+            .iter()
+            .any(|(_, standings)| standings.of(action) == Some(Standing::Always))
+    }
+
     /// Remembers what the user said of `action`, in place of what was said before of it; what
     /// was said of the other action stays. What was said of other versions of the file at that
     /// path (the same path, another hash) is forgotten, for both actions: the file there now is

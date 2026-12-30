@@ -122,9 +122,13 @@ impl Collection {
 
 #[interface(name = "org.freedesktop.Secret.Collection")]
 impl Collection {
-    /// The items that a program has asked for and that are still there.
+    /// The items that a program has asked for and that are still there, to a caller that may
+    /// already read: none to any other (IMP-05).
     #[zbus(property)]
-    fn items(&self) -> Vec<OwnedObjectPath> {
+    async fn items(&self, #[zbus(header)] header: Option<Header<'_>>) -> Vec<OwnedObjectPath> {
+        if !self.ctx.sees(header.as_ref()).await {
+            return Vec::new();
+        }
         let known: Vec<String> = self
             .ctx
             .known
