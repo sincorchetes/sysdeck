@@ -50,16 +50,48 @@ impl Content for Asking {
 /// it cannot be registered or the bus goes.
 fn listen(session: String, tell: Sender<Ask>) {
     thread::spawn(move || {
-        let served = tokio::runtime::Builder::new_multi_thread()
+        let runtime = match tokio::runtime::Builder::new_multi_thread()
             .worker_threads(1)
             .enable_all()
             .build()
-            .map_err(|error| error.to_string())
-            .and_then(|runtime| runtime.block_on(forward(&session, &tell)));
-        if let Err(error) = served {
+        {
+            Ok(runtime) => runtime,
+            Err(error) => return eprintln!("sysdeck-polkit: {error}"),
+        };
+        if let Err(error) = runtime.block_on(forward(&session, &tell)) {
             eprintln!("sysdeck-polkit: {error}");
+            runtime.block_on(warn());
         }
     });
+}
+
+/// The user is told that this window does not ask for the password: polkit takes one agent for a
+/// session, and if another program of the session took that place first, it is the one asked for
+/// every password from now on, with nothing to show it (finding A-47 of the audit of 2026-12-29).
+async fn warn() {
+    let Ok(bus) = zbus::Connection::session().await else {
+        return;
+    };
+    let hints: std::collections::HashMap<&str, zbus::Variant<'_>> =
+        [("urgency", zbus::Variant::from(2_u8))].into();
+    let call = (
+        "sysdeck-polkit",
+        0_u32,
+        "dialog-warning",
+        rust_i18n::t!("not_the_agent_title").into_owned(),
+        rust_i18n::t!("not_the_agent").into_owned(),
+        Vec::<&str>::new(),
+        hints,
+        0_i32,
+    );
+    let name = "org.freedesktop.Notifications";
+    let path = "/org/freedesktop/Notifications";
+    if let Err(error) = bus
+        .call_method(Some(name), path, Some(name), "Notify", &call)
+        .await
+    {
+        eprintln!("sysdeck-polkit: the user could not be told: {error}");
+    }
 }
 
 async fn forward(session: &str, tell: &Sender<Ask>) -> Result<(), String> {

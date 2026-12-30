@@ -9,7 +9,7 @@ use std::env;
 use std::ffi::OsString;
 use std::io::{self, Read};
 use std::os::unix::net::UnixStream;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use sysdeck_compositor::reexports::calloop::generic::Generic;
 use sysdeck_compositor::reexports::calloop::timer::{TimeoutAction, Timer};
@@ -24,6 +24,8 @@ use sysdeck_monitors::record::Request;
 use crate::app::App;
 use crate::client::ClientState;
 use crate::state::State;
+use quiet::Quiet;
+mod quiet;
 
 const PROGRAM: &str = "sysdeck-confirm";
 
@@ -43,6 +45,8 @@ pub struct Confirm {
     /// The number of the last question, which its sources name: one that is over is not answered
     /// by what was left of it.
     last: u64,
+    /// No question for a while after one that was not a yes (`quiet.rs`).
+    pub(super) quiet: Quiet,
 }
 
 struct Question {
@@ -69,6 +73,7 @@ impl Confirm {
             events,
             pending: None,
             last: 0,
+            quiet: Quiet::default(),
         }
     }
 
@@ -135,6 +140,9 @@ impl State {
                 "sysdeck-wm: a recording is waiting to be confirmed: another request is dropped"
             );
         }
+        if self.confirm.quiet.holds(Instant::now()) {
+            return eprintln!("sysdeck-wm: the last question was not a yes: this one is dropped");
+        }
         let Some(word) = word_of(&request) else {
             return;
         };
@@ -199,8 +207,12 @@ impl State {
         match answer_of(&question.answer) {
             Some(true) => self.begin_recording_in(folders, question.request),
             // The box said no, and leaves by itself.
-            Some(false) => eprintln!("sysdeck-wm: the user said no: nothing is recorded"),
+            Some(false) => {
+                self.confirm.quiet.from(Instant::now());
+                eprintln!("sysdeck-wm: the user said no: nothing is recorded");
+            }
             None => {
+                self.confirm.quiet.from(Instant::now());
                 question.dismiss(&self.display);
                 eprintln!("sysdeck-wm: the question had no answer: nothing is recorded");
             }
@@ -210,6 +222,7 @@ impl State {
     /// The time of question `number` ended.
     pub(crate) fn confirm_timed_out(&mut self, number: u64) {
         if self.confirm.asking() == Some(number) {
+            self.confirm.quiet.from(Instant::now());
             self.forget_question("nobody answered in time");
         }
     }

@@ -36,7 +36,7 @@ impl Said {
 /// other reference to it while it is there.
 fn asking() -> (Asking<Said, Rc<()>>, Said, Rc<()>) {
     let (said, open) = (Said::default(), Rc::new(()));
-    let asking = Asking::new(Asked::Screen, said.clone(), open.clone());
+    let asking = Asking::new(Asked::Screen, said.clone(), open.clone()).at_once();
     (asking, said, open)
 }
 
@@ -201,4 +201,20 @@ fn the_lines_have_the_roles_the_box_draws_them_with() {
 #[test]
 fn it_is_a_surface_of_its_own_name() {
     assert_eq!(<Asking<Said, ()> as Content>::NAMESPACE, "sysdeck-confirm");
+}
+
+#[test]
+fn a_box_that_just_came_up_takes_no_key_but_escape() {
+    let (said, open) = (Said::default(), Rc::new(()));
+    let mut fresh = Asking::new(Asked::Screen, said.clone(), open.clone());
+    // Down and Enter, meant for the window that had the keyboard, do nothing.
+    assert!(!fresh.key(Key::Down));
+    assert!(!fresh.key(Key::Tab));
+    assert!(!fresh.key(Key::Enter));
+    assert!(said.bytes().is_empty());
+    assert_eq!(answers(&fresh), ["> Do not record", "  Record"]);
+    // Escape is no, at once.
+    assert!(fresh.key(Key::Escape));
+    assert_eq!(said.bytes(), b"n");
+    assert!(!is_open(&open));
 }

@@ -44,16 +44,51 @@ fn an_unknown_session_is_refused() {
     );
 }
 
+/// A session of the caller `caller`, as the frontend names it.
+fn of(caller: usize, n: usize) -> String {
+    format!("{SESSION_FOLDER}1_{caller}/t{n}")
+}
+
 #[test]
 fn the_number_of_sessions_is_bounded_and_a_closed_one_frees_its_place() {
     let mut sessions = Sessions::default();
     for n in 0..MOST_SESSIONS {
-        sessions.create(&path(n), "").unwrap();
+        sessions.create(&of(n, n), "").unwrap();
     }
-    assert_eq!(sessions.create(&path(99), ""), Err(Refused::TooMany));
-    assert!(sessions.close(&path(0)));
-    assert!(!sessions.close(&path(0)));
-    sessions.create(&path(99), "").unwrap();
+    assert_eq!(sessions.create(&of(99, 99), ""), Err(Refused::TooMany));
+    assert!(sessions.close(&of(0, 0)));
+    assert!(!sessions.close(&of(0, 0)));
+    sessions.create(&of(99, 99), "").unwrap();
+}
+
+#[test]
+fn one_caller_holds_only_its_share_and_the_others_still_have_theirs() {
+    let mut sessions = Sessions::default();
+    for n in 0..MOST_PER_CALLER {
+        sessions.create(&of(7, n), "").unwrap();
+    }
+    assert_eq!(sessions.create(&of(7, 99), ""), Err(Refused::TooMany));
+    sessions.create(&of(8, 0), "").unwrap();
+    assert_eq!(caller_of(&of(7, 3)), "1_7");
+}
+
+#[test]
+fn a_session_that_never_went_on_gives_its_place_after_a_while_and_one_that_did_does_not() {
+    let mut sessions = Sessions::default();
+    let start = Instant::now();
+    for n in 0..MOST_PER_CALLER {
+        sessions.create_at(&of(7, n), "", start).unwrap();
+    }
+    // The one that said what it wants is kept however long it waits.
+    sessions.advance(&of(7, 0), Step::Selected).unwrap();
+    let before = start + IDLE - Duration::from_millis(1);
+    assert_eq!(
+        sessions.create_at(&of(7, 9), "", before),
+        Err(Refused::TooMany)
+    );
+    sessions.create_at(&of(7, 9), "", start + IDLE).unwrap();
+    assert_eq!(sessions.step_of(&of(7, 0)), Some(Step::Selected));
+    assert_eq!(sessions.step_of(&of(7, 1)), None, "it gave its place");
 }
 
 #[test]

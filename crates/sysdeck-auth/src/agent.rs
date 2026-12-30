@@ -72,6 +72,8 @@ pub struct Agent {
     own_uid: u32,
     /// Requests being served, by cookie, each with the way to cancel it.
     pending: Mutex<HashMap<String, oneshot::Sender<()>>>,
+    /// Held by the request that the screen serves.
+    serving: tokio::sync::Mutex<()>,
 }
 
 impl Agent {
@@ -86,6 +88,7 @@ impl Agent {
             passwd: PathBuf::from("/etc/passwd"),
             own_uid: identity::own_uid(),
             pending: Mutex::new(HashMap::new()),
+            serving: tokio::sync::Mutex::new(()),
         };
         (agent, receiver)
     }
@@ -123,10 +126,23 @@ impl Agent {
             message,
             user: user.clone(),
         };
-        send(&self.asks, Ask::Begin(challenge)).await?;
-
-        let (cancel, cancelled) = oneshot::channel();
+        let (cancel, mut cancelled) = oneshot::channel();
         self.pending.lock().unwrap().insert(cookie.clone(), cancel);
+        // One request at a time: the screen shows one, and its answer goes to one helper. Two at
+        // once showed the text of one and gave the password to the other, and the end of one
+        // took the window of the other (finding A-43 of the audit of 2026-12-29). A request that
+        // polkit gives up on while it waits for its turn ends with nothing shown.
+        let _turn = tokio::select! {
+            turn = self.serving.lock() => turn,
+            _ = &mut cancelled => {
+                self.pending.lock().unwrap().remove(&cookie);
+                return Err(AgentError::Cancelled("cancelled by polkit".into()));
+            }
+        };
+        if let Err(error) = send(&self.asks, Ask::Begin(challenge)).await {
+            self.pending.lock().unwrap().remove(&cookie);
+            return Err(error);
+        }
         let (helper, asks, cookie_for_work) =
             (self.helper.clone(), self.asks.clone(), cookie.clone());
         let mut work = self
