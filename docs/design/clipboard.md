@@ -16,7 +16,7 @@
 - **Text and images** only. Everything else (files, rich text, what an application offers as its own type) is left out. Text is taken as `text/plain;charset=utf-8` (or `text/plain`), an image as `image/png` (else `image/jpeg`, read as it is).
 - **Bounded before anything is allocated** (the data of a clipboard comes from outside): at most **1 MiB of text** and **16 MiB of an image** for one entry, **64 MiB** of all the history, and a reading that is slower than five seconds is dropped. A bigger entry is not kept and is not an error. A copy of the same content as the last one is not kept twice (it only moves to the top).
 - **How many:** `entries` (kept) is **50** by default, from 10 to 200; **shown** in the menu is **10** by default and **never fewer than 10** (the user asked for at least ten), up to 30. When the history is over its limits the oldest go first.
-- **Images are shown as `IMAGE`** with their size (`IMAGE 1920×1080`), never drawn in the menu. Text is cut at 48 characters with the line breaks and control characters turned into a space.
+- **Images are shown as `IMAGE`** with their size (`IMAGE 1920×1080`), never drawn in the menu. Text is cut at 48 characters; a line break is shown as `⏎`, so that two lines are not read as one, the other control characters are turned into a space, and the marks that turn text around and the characters of no width are dropped (`sysdeck_core::shown::is_hidden`), so that what is shown is what is put back (finding A-53 of the audit of 2026-12-29). The search box and the menu of the bar drop them as well.
 - **An entry can be put back on the clipboard** (it becomes the first), **deleted**, or all of them **cleared**. Putting an image back offers it with the type it came with.
 
 ## How it watches
