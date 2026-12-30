@@ -7960,6 +7960,7 @@ dependencies = [
  "crossterm",
  "ratatui",
  "rust-i18n",
+ "rustix 1.1.6",
  "ssh-encoding",
  "ssh-key",
  "sysdeck-panel",

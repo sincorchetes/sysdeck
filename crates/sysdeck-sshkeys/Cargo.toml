@@ -13,6 +13,8 @@ sysdeck-panel.workspace = true
 sysdeck-strength.workspace = true
 ssh-encoding = "0.2"
 zeroize = "1"
+# Who we are, to tell that the agent is ours: already in the build.
+rustix.workspace = true
 tokio = { workspace = true, features = ["sync", "time", "macros", "rt", "net", "io-util"] }
 
 [dev-dependencies]

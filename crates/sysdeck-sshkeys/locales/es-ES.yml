@@ -42,6 +42,7 @@ fail_changed: "La clave no es la que se mostró: ha cambiado. Lee la carpeta otr
 fail_passphrase: La contraseña no es correcta.
 fail_no_private: No hay clave privada con la que hacerlo.
 fail_no_agent: "No hay agente SSH: SSH_AUTH_SOCK no está definido o nadie responde ahí."
+fail_agent_stranger: "El agente SSH de SSH_AUTH_SOCK es de otro usuario: no se le ha enviado nada."
 fail_agent_refused: El agente rechazó la clave.
 fail_agent_broken: El agente no respondió bien.
 fail_other: "No se pudo hacer: %{reason}"
