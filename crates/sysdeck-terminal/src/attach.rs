@@ -3,27 +3,29 @@
 //! apply to it. The sequences that reach outside the panel (clipboard, window title) are
 //! understood and dropped, whatever the other end of the stream decides to send.
 
-use std::io::{self, Write};
+use std::io;
 
 use sysdeck_panel::{Attach, Job};
 
 use crate::{
     session::{Session, Size, Spawned},
     workspace::Workspace,
+    writer::Writer,
 };
 
 /// What a tab says: no control characters, at most this many.
 const MOST_TITLE_CHARS: usize = 16;
 
 struct StreamSession {
-    input: Box<dyn Write + Send>,
+    /// On a thread of its own, like a program's: a guest that stops reading would otherwise
+    /// hold the loop of the TUI on each write (finding A-55 of the audit of 2026-12-29).
+    input: Writer,
     title: String,
 }
 
 impl Session for StreamSession {
     fn write_all(&mut self, bytes: &[u8]) -> io::Result<()> {
-        self.input.write_all(bytes)?;
-        self.input.flush()
+        self.input.write_all(bytes)
     }
 
     /// A serial line has no window to resize.
@@ -55,7 +57,7 @@ pub fn open(workspace: &mut Workspace, attach: Attach) -> Result<Vec<Job>, Attac
         output,
     } = attach;
     let session = Box::new(StreamSession {
-        input,
+        input: Writer::spawn(input),
         title: clean(&title),
     });
     Ok(workspace.new_tab_attached(Spawned { session, output }))

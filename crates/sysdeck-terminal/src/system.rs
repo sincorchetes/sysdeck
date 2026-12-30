@@ -3,11 +3,10 @@
 //! test asks for, never through `sh -c`, and never with more privileges than sysdeck has.
 
 use std::{
-    io::{self, Write},
+    io,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    sync::mpsc::{SyncSender, sync_channel},
     thread,
 };
 
@@ -16,30 +15,11 @@ use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system}
 use sysdeck_core::nesting;
 
 use crate::session::{Session, Size, Spawned, Spawner};
+use crate::writer::Writer;
 use crate::{link, procfs};
 
 const FALLBACK_SHELL: &str = "/bin/sh";
 const OPENER: &str = "xdg-open";
-/// Writes waiting for a program that is not reading; past this they are refused.
-const PENDING_WRITES: usize = 256;
-
-/// Writes on a thread of its own. A long paste fills the terminal's buffer while the program
-/// echoes it, so writing from the thread that reads that echo would stop both for good.
-fn writer_thread(mut writer: Box<dyn Write + Send>) -> SyncSender<Vec<u8>> {
-    let (sender, receiver) = sync_channel::<Vec<u8>>(PENDING_WRITES);
-    thread::spawn(move || {
-        for bytes in receiver {
-            if writer
-                .write_all(&bytes)
-                .and_then(|()| writer.flush())
-                .is_err()
-            {
-                break;
-            }
-        }
-    });
-    sender
-}
 
 /// Starts a program in a new pseudo-terminal.
 pub struct SystemSpawner {
@@ -138,7 +118,7 @@ impl Spawner for SystemSpawner {
         Ok(Spawned {
             session: Box::new(SystemSession {
                 master: pair.master,
-                input: writer_thread(writer),
+                input: Writer::spawn(writer),
                 child,
             }),
             output,
@@ -166,13 +146,13 @@ impl Spawner for SystemSpawner {
 
 struct SystemSession {
     master: Box<dyn MasterPty + Send>,
-    input: SyncSender<Vec<u8>>,
+    input: Writer,
     child: Box<dyn Child + Send + Sync>,
 }
 
 impl Session for SystemSession {
     fn write_all(&mut self, bytes: &[u8]) -> io::Result<()> {
-        self.input.try_send(bytes.to_vec()).map_err(io_error)
+        self.input.write_all(bytes)
     }
 
     fn resize(&mut self, size: Size) -> io::Result<()> {

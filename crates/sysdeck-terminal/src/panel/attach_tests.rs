@@ -45,6 +45,11 @@ fn a_stream_gets_a_tab_of_its_own_and_what_is_typed_in_it_goes_to_the_stream() {
     assert!(text(&mut terminal, 60, 6).contains("login:"));
     press(&mut terminal, KeyCode::Char('r'), KeyModifiers::NONE);
     press(&mut terminal, KeyCode::Char('o'), KeyModifiers::NONE);
+    // Written on a thread of its own.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    while typed.0.lock().unwrap().len() < 2 && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
     assert_eq!(typed.0.lock().unwrap().as_slice(), b"ro");
     assert!(
         shell.lock().unwrap().written.is_empty(),
