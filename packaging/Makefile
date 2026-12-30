@@ -216,6 +216,7 @@ uninstall:
 	for c in $(BACKUP_CLASSES); do rm -f $(DESTDIR)$(UNITDIR)/sysdeck-backup-run-$$c.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-run-$$c@.service; done
 	rm -f $(DESTDIR)$(UNITDIR)/sysdeck-backup-guest-run.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-guest-run@.service $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-guest-run
 	rm -f $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle@.service $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run-zfs $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run-btrfs $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-cycle $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-capture $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-restorer $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-custody $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-maintain $(DESTDIR)$(UNITDIR)/sysdeck-backup-maintain.service
+	rm -f $(DESTDIR)$(UNITDIR)/sysdeck-backup-maintain.timer $(DESTDIR)$(UNITDIR)/sysdeck-backup-scheduled.service $(DESTDIR)$(UNITDIR)/sysdeck-backup-scheduled.timer
 	rm -f $(DESTDIR)$(DATADIR)/polkit-1/rules.d/60-sysdeck.rules
 	rm -f $(DESTDIR)$(DATADIR)/doc/sysdeck/polkit-backup-guest.rules.example
 	# What sysdeck set in the kernel does not outlive it.
