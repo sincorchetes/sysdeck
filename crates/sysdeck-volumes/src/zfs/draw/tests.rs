@@ -163,3 +163,19 @@ fn a_dataset_with_a_path_says_if_it_is_mounted_and_one_without_does_not() {
     assert!(line("  tank/home/me").contains("not mounted"));
     assert!(!line("  backup").contains("mounted"));
 }
+
+#[test]
+fn the_footer_says_when_the_list_is_not_all_there_is() {
+    let mut whole = ready(world());
+    assert_eq!(footer(&whole).0, "");
+    let mut cut = world();
+    cut.listing.left_out = 7;
+    let mut panel = ready(cut);
+    let (text, _) = footer(&panel);
+    assert!(
+        text.starts_with("7 pools, datasets or snapshots are not shown"),
+        "{text}"
+    );
+    assert!(screen(&mut panel, 160, 12).contains("are not shown"));
+    assert!(!screen(&mut whole, 160, 12).contains("are not shown"));
+}

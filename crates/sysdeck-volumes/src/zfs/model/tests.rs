@@ -64,6 +64,7 @@ pub(crate) fn world() -> Snapshot {
                 taken("tank/home@a"),
                 taken("gone/x@z"),
             ],
+            left_out: 0,
         },
         blocks: Blocks(vec![block("sdc"), block("sdd")]),
     }

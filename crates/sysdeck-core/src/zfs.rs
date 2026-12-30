@@ -4,6 +4,7 @@
 pub mod class;
 pub mod kind;
 pub mod listing;
+pub mod mountpoint;
 pub mod names;
 pub mod prop;
 pub mod protocol;

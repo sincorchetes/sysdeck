@@ -80,6 +80,16 @@ fn footer(panel: &ZfsPanel) -> (String, Color) {
         (info.clone(), palette::good())
     } else if panel.pending > 0 {
         (t!("working").into_owned(), palette::muted())
+    } else if let Some(left) = panel
+        .snapshot()
+        .map(|s| s.listing.left_out)
+        .filter(|n| *n > 0)
+    {
+        // What is shown is not all there is (finding A-26 of the audit of 2026-12-29).
+        (
+            t!("zfs_left_out", count = left).into_owned(),
+            palette::warn(),
+        )
     } else {
         (String::new(), palette::muted())
     }

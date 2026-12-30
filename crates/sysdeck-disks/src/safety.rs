@@ -84,10 +84,18 @@ pub fn tree_has_critical_mount(snapshot: &Snapshot, block: &Block) -> bool {
     walk(snapshot, block, 0)
 }
 
-/// True if `block` or any transitive dependent is mounted, active swap, or an open LUKS container.
+/// True if `block` or any transitive dependent is mounted, active swap, an open LUKS container,
+/// or a member of a pool, a RAID or an LVM group (`_member`): what is assembled from it (the PV
+/// of the root, a pool that is imported) has no mount of this block to be seen by, so a member
+/// counts as in use until it is taken out of its group in Volumes (finding A-24 of the audit of
+/// 2026-12-29).
 pub fn tree_in_use(snapshot: &Snapshot, block: &Block) -> bool {
     fn walk(snapshot: &Snapshot, block: &Block, depth: usize) -> bool {
-        if !block.mounts.is_empty() || block.swap_active || block.cleartext.is_some() {
+        if !block.mounts.is_empty()
+            || block.swap_active
+            || block.cleartext.is_some()
+            || block.id_type.ends_with("_member")
+        {
             return true;
         }
         if depth >= MAX_DEPTH {

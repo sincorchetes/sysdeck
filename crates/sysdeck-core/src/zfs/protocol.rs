@@ -3,11 +3,13 @@
 
 use super::{MAX_ENTRIES, MAX_POOLS, request::Request};
 
-/// Longest request taken, and longest reply.
+/// Longest request taken, and longest reply: room for the most pools, datasets and snapshots,
+/// each of the longest line, since datasets and snapshots each have their own most.
 pub const MAX_REQUEST: usize = 8192;
-pub const MAX_REPLY: usize = 512 * 1024;
+pub const MAX_REPLY: usize = 2_097_152;
 const MAX_REASON: usize = 400;
-const MAX_LINES: usize = MAX_POOLS + MAX_ENTRIES;
+/// The pools, the datasets, the snapshots and the line of what was left out.
+const MAX_LINES: usize = MAX_POOLS + 2 * MAX_ENTRIES + 1;
 
 pub fn encode(request: &Request) -> String {
     request.fields().join("\t") + "\n"

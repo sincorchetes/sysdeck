@@ -121,7 +121,10 @@ fn a_listing_with_what_zfs_made_up_keeps_only_what_is_valid() {
         "zfs list -Hp -t snapshot -o name,used,guid".into(),
         "tank/home@a\t1\t10\n-r\t1\t2\nnonsense\n".into(),
     );
-    assert_eq!(serve(&zfs, &Request::List).unwrap().len(), 4);
+    let lines = serve(&zfs, &Request::List).unwrap();
+    // The four that are valid, and the line that says that two were left out.
+    assert_eq!(lines.len(), 5, "{lines:?}");
+    assert_eq!(lines[4], "left\t2");
 }
 
 #[test]
@@ -264,4 +267,18 @@ fn a_key_is_loaded_only_into_the_dataset_that_was_chosen() {
     .unwrap_err();
     assert!(said.contains("not what was chosen"));
     assert!(zfs.changes().is_empty());
+}
+
+#[test]
+fn a_mountpoint_through_a_link_is_not_set_and_one_that_is_not_there_yet_is() {
+    let set = |value: &str| Request::SetProperty {
+        dataset: "tank/data".into(),
+        guid: "7".into(),
+        property: sysdeck_core::zfs::prop::Property::Mountpoint,
+        value: value.into(),
+    };
+    // `/proc/self` is a link on every Linux.
+    assert!(check_mountpoint(&set("/proc/self/data")).is_err());
+    assert_eq!(check_mountpoint(&set("/sysdeck-not-there-x/data")), Ok(()));
+    assert_eq!(check_mountpoint(&set("none")), Ok(()));
 }

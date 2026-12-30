@@ -48,6 +48,7 @@ impl Snapshot {
             pools,
             datasets,
             snapshots,
+            ..
         } = &self.listing;
         let mut order: Vec<usize> = (0..datasets.len()).collect();
         order.sort_by(|a, b| datasets[*a].name.cmp(&datasets[*b].name));

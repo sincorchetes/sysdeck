@@ -146,6 +146,7 @@ zfs_loading: Looking for ZFS pools...
 zfs_failed: "The ZFS pools could not be read: %{error} (r: try again)"
 zfs_no_service: "The ZFS service of sysdeck is not running: install sysdeck-zfsd and ZFS."
 zfs_no_pools: No ZFS pools. Press n to make one.
+zfs_left_out: "%{count} pools, datasets or snapshots are not shown: past the most that is listed, or with a name sysdeck does not take."
 zfs_col_name: Pool, dataset or snapshot
 zfs_state_pool: "%{health} · %{scan}"
 zfs_state_snapshot: snapshot

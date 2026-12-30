@@ -39,6 +39,12 @@ fn a_free_disk_may_be_given_and_nothing_else_may() {
     assert!(fails(|b| b.md_member = Some("/x".into()), "member").contains("belongs"));
     assert!(fails(|b| b.md_raid = Some("/x".into()), "face").contains("belongs"));
     assert!(fails(|b| b.id_usage = "raid".into(), "raid usage").contains("belongs"));
+    let zfs = |b: &mut Block| {
+        b.id_usage = "filesystem".into();
+        b.id_type = "zfs_member".into();
+    };
+    assert!(fails(zfs, "a disk of a pool").contains("belongs"));
+    assert!(fails(|b| b.id_type = "LVM2_member".into(), "a pv").contains("belongs"));
     assert!(fails(|b| b.device = "/dev/md5".into(), "md").contains("another volume"));
     assert!(fails(|b| b.device = "/dev/dm-3".into(), "dm").contains("another volume"));
     assert!(

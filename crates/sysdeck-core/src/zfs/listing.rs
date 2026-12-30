@@ -2,11 +2,6 @@
 //! as the panel reads them back. What comes in is bounded and checked: a line that is not
 //! what it says is left out.
 
-use super::{
-    MAX_ENTRIES, MAX_POOLS,
-    names::{is_dataset, is_guid, is_pool, is_snapshot},
-};
-
 const MAX_TEXT: usize = 200;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,7 +42,14 @@ pub struct Listing {
     pub pools: Vec<Pool>,
     pub datasets: Vec<Dataset>,
     pub snapshots: Vec<Snapshot>,
+    /// How many lines were left out: past the most of their kind, or with a name or a number
+    /// that is not taken. The panel says so, so that what it shows is not taken for all there
+    /// is (finding A-26 of the audit of 2026-12-29).
+    pub left_out: usize,
 }
+
+/// The line that says how many were left out, which the runner writes after the others.
+const LEFT_OUT: &str = "left";
 
 fn clean(text: &str) -> String {
     text.chars()
@@ -111,81 +113,19 @@ impl Snapshot {
 }
 
 impl Listing {
-    pub fn parse<S: AsRef<str>>(lines: &[S]) -> Self {
-        let mut listing = Self::default();
-        for line in lines {
-            let fields: Vec<&str> = line.as_ref().split('\t').collect();
-            let entries = listing
-                .datasets
-                .len()
-                .saturating_add(listing.snapshots.len());
-            match fields.as_slice() {
-                ["pool", name, health, size, allocated, guid, scan]
-                    if listing.pools.len() < MAX_POOLS =>
-                {
-                    if let (true, true, Ok(size), Ok(allocated)) = (
-                        is_pool(name),
-                        is_guid(guid),
-                        size.parse(),
-                        allocated.parse(),
-                    ) {
-                        let (health, scan) = (clean(health), clean(scan));
-                        listing.pools.push(Pool {
-                            name: (*name).to_owned(),
-                            health,
-                            size,
-                            allocated,
-                            guid: (*guid).to_owned(),
-                            scan,
-                        });
-                    }
-                }
-                [
-                    "dataset",
-                    name,
-                    used,
-                    available,
-                    mountpoint,
-                    guid,
-                    encryption,
-                    keystatus,
-                    mounted,
-                ] if entries < MAX_ENTRIES => {
-                    if let (true, true, Ok(used), Ok(available)) = (
-                        is_dataset(name),
-                        is_guid(guid),
-                        used.parse(),
-                        available.parse(),
-                    ) {
-                        let mountpoint = clean(mountpoint);
-                        listing.datasets.push(Dataset {
-                            name: (*name).to_owned(),
-                            used,
-                            available,
-                            mountpoint,
-                            guid: (*guid).to_owned(),
-                            encryption: clean(encryption),
-                            keystatus: clean(keystatus),
-                            mounted: *mounted == "yes",
-                        });
-                    }
-                }
-                ["snapshot", name, used, guid] if entries < MAX_ENTRIES => {
-                    if let (true, true, Ok(used)) = (is_snapshot(name), is_guid(guid), used.parse())
-                    {
-                        listing.snapshots.push(Snapshot {
-                            name: (*name).to_owned(),
-                            used,
-                            guid: (*guid).to_owned(),
-                        });
-                    }
-                }
-                _ => {}
-            }
+    /// Every checked line, and the one that says how many were left out if any were.
+    pub fn lines(&self) -> Vec<String> {
+        let mut lines: Vec<String> = self.pools.iter().map(Pool::line).collect();
+        lines.extend(self.datasets.iter().map(Dataset::line));
+        lines.extend(self.snapshots.iter().map(Snapshot::line));
+        if self.left_out > 0 {
+            lines.push(format!("{LEFT_OUT}\t{}", self.left_out));
         }
-        listing
+        lines
     }
 }
+
+mod parse;
 
 #[cfg(test)]
 mod tests;
