@@ -2,13 +2,9 @@
 //! call opens the bus, does its one thing and gives up after two seconds.
 
 use std::future::Future;
-use std::pin::Pin;
-use std::sync::{Arc, Mutex, PoisonError};
-use std::task::{Context, Poll, Waker};
-use std::thread;
 use std::time::Duration;
 
-use futures_lite::future::or;
+use sysdeck_serving::patience;
 use zbus::fdo::DBusProxy;
 use zbus::proxy::CacheProperties;
 use zbus::{Connection, Proxy};
@@ -161,45 +157,10 @@ async fn session() -> Result<Session, Error> {
 
 /// `work`, unless it takes longer than the patience.
 async fn within<T>(work: impl Future<Output = Result<T, Error>>) -> Result<T, Error> {
-    or(work, async {
-        Timer::after(PATIENCE).await;
-        Err(Error::TimedOut)
-    })
-    .await
+    patience::within(PATIENCE, work)
+        .await
+        .unwrap_or(Err(Error::TimedOut))
 }
 
 #[cfg(test)]
 mod tests;
-
-/// A wait that needs no runtime: a thread sleeps and wakes it.
-struct Timer(Arc<Mutex<(bool, Option<Waker>)>>);
-
-impl Timer {
-    fn after(delay: Duration) -> Self {
-        let state = Arc::new(Mutex::new((false, None::<Waker>)));
-        let sleeper = Arc::clone(&state);
-        thread::spawn(move || {
-            thread::sleep(delay);
-            let mut state = sleeper.lock().unwrap_or_else(PoisonError::into_inner);
-            state.0 = true;
-            if let Some(waker) = state.1.take() {
-                waker.wake();
-            }
-        });
-        Self(state)
-    }
-}
-
-impl Future for Timer {
-    type Output = ();
-
-    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<()> {
-        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if state.0 {
-            Poll::Ready(())
-        } else {
-            state.1 = Some(cx.waker().clone());
-            Poll::Pending
-        }
-    }
-}

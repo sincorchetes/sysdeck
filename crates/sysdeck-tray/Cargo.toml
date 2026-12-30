@@ -13,6 +13,10 @@ png = "0.18"
 # Draws the icons that are SVG, with no text, fonts, nor raster images inside them (no
 # `default` features): Apache-2.0 or MIT, see `docs/design/bar.md`.
 resvg = { version = "0.51", default-features = false }
+# Opens a file of an icon without following it into a pipe or a device that would block.
+rustix = { workspace = true, features = ["fs"] }
+# The patience of a call to an item, with no runtime.
+sysdeck-serving.workspace = true
 zbus.workspace = true
 
 [dev-dependencies]

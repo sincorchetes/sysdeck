@@ -7448,6 +7448,7 @@ name = "sysdeck-mpris"
 version = "0.1.0"
 dependencies = [
  "futures-lite",
+ "sysdeck-serving",
  "sysdeck-testutil",
  "tokio",
  "zbus",
@@ -7829,6 +7830,7 @@ dependencies = [
 name = "sysdeck-serving"
 version = "0.1.0"
 dependencies = [
+ "futures-lite",
  "sysdeck-testutil",
  "tokio",
  "zbus",
@@ -8082,6 +8084,8 @@ dependencies = [
  "futures-lite",
  "png",
  "resvg",
+ "rustix 1.1.6",
+ "sysdeck-serving",
  "sysdeck-testutil",
  "tokio",
  "zbus",
