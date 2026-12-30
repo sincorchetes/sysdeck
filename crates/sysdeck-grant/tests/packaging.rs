@@ -80,7 +80,7 @@ fn what_is_installed_at_install_gives_no_service_a_file_of_the_system() {
 
 #[test]
 fn each_grant_has_exactly_its_rules() {
-    let expected: [(Grant, &[&str]); 6] = [
+    let expected: [(Grant, &[&str]); 9] = [
         (
             Grant::Groupd,
             &[
@@ -124,6 +124,10 @@ fn each_grant_has_exactly_its_rules() {
             Grant::Logindd,
             &["z /etc/systemd/logind.conf.d/90-sysdeck.conf 0664 root sysdeck-logind -"],
         ),
+        // Udev gives their files; the copy of the file is only the sign that the grant is on.
+        (Grant::Powerd, &[]),
+        (Grant::Fand, &[]),
+        (Grant::Gpud, &[]),
     ];
     for (grant, rules) in expected {
         let text = fs::read_to_string(packaged(grant)).unwrap();
@@ -140,7 +144,7 @@ fn every_grant_is_read_by_the_tool_and_gives_to_one_group_that_the_package_makes
     for (grant, group) in Grant::ALL.into_iter().zip(GROUPS) {
         let text = fs::read_to_string(packaged(grant)).unwrap();
         let rules = rules::parse(&text).unwrap();
-        assert!(!rules.is_empty(), "{grant:?}");
+        assert_eq!(rules.is_empty(), !grant.devices().is_empty(), "{grant:?}");
         for rule in &rules {
             assert_eq!(rule.kind, Kind::Adjust, "{grant:?}: {}", rule.path);
             assert_eq!(rule.grantee(), Some(group), "{grant:?}: {}", rule.path);
@@ -151,6 +155,58 @@ fn every_grant_is_read_by_the_tool_and_gives_to_one_group_that_the_package_makes
                 .any(|line| line.starts_with(&format!("u {group} "))),
             "{group} is not made by sysusers"
         );
+    }
+}
+
+/// The scripts that udev runs, each with the grant whose copy says it is on, and its group.
+const SCRIPTS: [(&str, Grant, &str); 5] = [
+    (
+        include_str!("../../../packaging/libexec/sysdeck-power-permissions"),
+        Grant::Powerd,
+        "sysdeck-power",
+    ),
+    (
+        include_str!("../../../packaging/libexec/sysdeck-saving-permissions"),
+        Grant::Powerd,
+        "sysdeck-power",
+    ),
+    (
+        include_str!("../../../packaging/libexec/sysdeck-charge-permissions"),
+        Grant::Powerd,
+        "sysdeck-power",
+    ),
+    (
+        include_str!("../../../packaging/libexec/sysdeck-fan-permissions"),
+        Grant::Fand,
+        "sysdeck-fan",
+    ),
+    (
+        include_str!("../../../packaging/libexec/sysdeck-gpu-permissions"),
+        Grant::Gpud,
+        "sysdeck-gpu",
+    ),
+];
+
+/// Finding A-68 of the audit of 2026-12-29: udev gave the files of `/sys` as soon as the package
+/// was installed. Each script gives them only while its grant is on, and takes back otherwise.
+#[test]
+fn the_files_that_udev_gives_are_given_only_while_their_grant_is_on() {
+    for (script, grant, group) in SCRIPTS {
+        let applied = Layout::system().tmpfiles.join(Layout::applied_name(grant));
+        assert!(
+            script.contains(&format!("granted={}\n", applied.display())),
+            "{grant:?}"
+        );
+        assert!(script.contains(&format!("group={group}\n")), "{grant:?}");
+        assert!(script.contains("if [ -e \"$granted\" ]; then"), "{grant:?}");
+        assert!(script.contains("/usr/bin/chgrp root \"$1\""), "{grant:?}");
+        assert!(script.contains("/usr/bin/chmod g-w \"$1\""), "{grant:?}");
+        // Every file goes through the one place that looks at the grant.
+        let direct = script
+            .lines()
+            .filter(|line| line.contains("chgrp") || line.contains("chmod"))
+            .count();
+        assert_eq!(direct, 4, "{grant:?}: only the function changes files");
     }
 }
 

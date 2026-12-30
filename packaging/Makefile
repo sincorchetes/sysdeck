@@ -50,7 +50,7 @@ PERMISSIONS = power saving charge fan gpu
 # They are installed where systemd-tmpfiles does not read, so nothing is given at install: root
 # gives the files of one service with `sysdeck-grant enable NAME`, which copies its rules to
 # /etc/tmpfiles.d, and takes them away with `sysdeck-grant disable NAME`.
-GRANTS = groupd repod netd selinuxd sysctld logindd
+GRANTS = groupd repod netd selinuxd sysctld logindd powerd fand gpud
 GRANTSDIR ?= $(DATADIR)/sysdeck/grants
 
 # The classes of request of ZFS, each served by a program of its own (see docs/design/volumes.md).

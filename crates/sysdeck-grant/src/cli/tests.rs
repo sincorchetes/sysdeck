@@ -96,7 +96,7 @@ fn every_option_of_the_table_is_given_with_its_value_among_the_words() {
         assert_eq!(request.verb, Verb::Enable(Grant::Netd));
         assert_eq!(request.given, [(opt.long.to_owned(), "/v".to_owned())]);
     }
-    assert_eq!(OPTIONS.len(), 3);
+    assert_eq!(OPTIONS.len(), 4);
 }
 
 #[test]

@@ -23,7 +23,7 @@ decides, for every call, who may do what.
 
 ## Giving a service the files it writes
 
-Six services write files of the system, and **none is given them when the package is installed**
+Nine services write files of the system, and **none is given them when the package is installed**
 (`docs/design/security-audit.md`, M13): a machine where nobody uses a panel has no file of `/etc`
 that the user of its service may write. Root gives the files of one service when it is wanted:
 
@@ -41,6 +41,14 @@ sudo sysdeck-grant disable groupd   # takes them away and puts the files back as
 | `selinuxd` | `sysdeck-selinuxd` | `enforce`, `commit_pending_bools` and the booleans of selinuxfs | Security (SELinux) |
 | `sysctld` | `sysdeck-sysctld` | `/etc/sysctl.d/90-sysdeck.conf` | Kernel settings |
 | `logindd` | `sysdeck-logindd` | `/etc/systemd/logind.conf.d/90-sysdeck.conf` | Power (lid and idle) |
+| `powerd` | `sysdeck-powerd` | in `/sys`: the governor and boost of the CPU, the platform profile, `power/control` of USB devices, the link power of SATA, the charge of a battery | Power (profiles, savings, charge) |
+| `fand` | `sysdeck-fand` | in `/sys`: the `pwm` files of the fans | Sensors (fans) |
+| `gpud` | `sysdeck-gpud` | in `/sys`: `power1_cap` of a graphics card | Sensors (power limit) |
+
+The last three are files of devices, which udev gives as they appear: their grant has no rules,
+its copy in `/etc/tmpfiles.d` is the sign that it is on, the scripts of udev give the files only
+then (and take them back otherwise), and `enable` and `disable` have `udevadm trigger` run those
+rules at once.
 
 A panel whose service was not given its files says so, with the command: the service tries, the
 write is refused, and it answers with an error of its own name (`org.sysdeck.<Service>1.Error.NotGranted`).
@@ -65,7 +73,9 @@ write for the group, since there is no record of how the file was (on Debian `/e
 belonged to the group `shadow`: give it back with `chgrp shadow /etc/gshadow`). Two things do
 change with no command: the grant of `selinuxd` is gone at the next boot, because selinuxfs is
 made again at each one and nothing applies the rules any more, and a repository file that another
-package replaces is no longer given to `sysdeck-repod` again unless its grant is on.
+package replaces is no longer given to `sysdeck-repod` again unless its grant is on. And the files
+of `/sys` of `powerd`, `fand` and `gpud` are taken back by the upgrade itself (it runs the rules of
+udev again): those three panels stop writing until root runs `sysdeck-grant enable` for them.
 
 NixOS does not use the tool: each service is an option of the module, and the module writes the
 rules of a service when its option is on.

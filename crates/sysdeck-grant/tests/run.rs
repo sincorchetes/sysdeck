@@ -39,8 +39,72 @@ fn list_says_each_grant_and_needs_no_root() {
     assert_eq!((code, err.as_str()), (0, ""));
     assert_eq!(
         out,
-        "groupd    off\nrepod     off\nnetd      off\nselinuxd  off\nsysctld   off\nlogindd   off\n"
+        "groupd    off\nrepod     off\nnetd      off\nselinuxd  off\nsysctld   off\nlogindd   off\n\
+         powerd    off\nfand      off\ngpud      off\n"
     );
+}
+
+/// A program in the place of `udevadm` that writes down what it was asked and ends with `code`.
+fn udevadm(dir: &TempDir, code: u8) -> (String, PathBuf) {
+    let path = dir.path().join(format!("udevadm-{code}"));
+    let said = dir.path().join(format!("udevadm-{code}.said"));
+    let script = format!(
+        "#!/bin/sh\necho \"$@\" >> {}\nexit {code}\n",
+        said.display()
+    );
+    write_executable(&path, &script);
+    (path.to_str().unwrap().to_owned(), said)
+}
+
+#[test]
+fn a_grant_of_devices_is_given_and_taken_away_and_udev_runs_its_rules_again() {
+    let rig = Rig::fresh();
+    let dir = TempDir::new("grant-udevadm");
+    let tmpfiles = program(&dir, 0);
+    let (udev, said) = udevadm(&dir, 0);
+    let line = |verb| {
+        let words = [
+            verb,
+            "gpud",
+            "--systemd-tmpfiles",
+            &tmpfiles,
+            "--udevadm",
+            &udev,
+        ];
+        go(&rig, true, &words)
+    };
+    let (code, _, err) = line("enable");
+    assert_eq!((code, err.as_str()), (0, ""));
+    assert!(
+        rig.exists(&rig.applied(Grant::Gpud)),
+        "the sign that it is on"
+    );
+    let (code, _, err) = line("disable");
+    assert_eq!((code, err.as_str()), (0, ""));
+    assert!(!rig.exists(&rig.applied(Grant::Gpud)));
+    let asked = fs::read_to_string(said).unwrap();
+    let once = "trigger --action=change --settle --subsystem-match=hwmon\n";
+    assert_eq!(asked, once.repeat(2));
+}
+
+#[test]
+fn a_udev_that_fails_is_said_and_the_grant_stays_as_it_was_made() {
+    let rig = Rig::fresh();
+    let dir = TempDir::new("grant-udevadm-fails");
+    let tmpfiles = program(&dir, 0);
+    let (udev, _) = udevadm(&dir, 1);
+    let words = [
+        "enable",
+        "fand",
+        "--systemd-tmpfiles",
+        &tmpfiles,
+        "--udevadm",
+        &udev,
+    ];
+    let (code, _, err) = go(&rig, true, &words);
+    assert_eq!(code, FAILED);
+    assert!(err.contains("at the next boot"), "{err}");
+    assert!(rig.exists(&rig.applied(Grant::Fand)));
 }
 
 #[test]
@@ -64,7 +128,7 @@ fn a_grant_that_cannot_be_read_is_said_and_the_rest_is_listed() {
     rig.put(source.to_str().unwrap(), 0o666, "");
     let (code, out, err) = go(&rig, false, &["list"]);
     assert_eq!(code, FAILED);
-    assert_eq!(out.lines().count(), 5, "{out}");
+    assert_eq!(out.lines().count(), 8, "{out}");
     assert!(err.starts_with("sysdeck-grant: repod: "), "{err}");
     assert!(err.contains("not root's alone"), "{err}");
 }

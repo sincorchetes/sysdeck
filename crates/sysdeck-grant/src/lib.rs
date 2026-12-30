@@ -13,6 +13,11 @@
 //! the grant (a file the service made since, or a grant that an older package applied at install)
 //! goes back to root's group and loses the group's right to write. Both can be run again.
 //!
+//! The grants of devices (`powerd`, `fand`, `gpud`) have no rules of their own: udev gives their
+//! files of `/sys` as the devices appear, through scripts that give them only while the copy in
+//! `/etc/tmpfiles.d` is there and take them back otherwise, and the tool has `udevadm trigger`
+//! run those rules again once it has given or taken one away.
+//!
 //! Nothing is reached through a symbolic link (`openat2` with `RESOLVE_NO_SYMLINKS`), and what is
 //! changed is the file that was opened and looked at, by its descriptor, never a path after a
 //! check.
@@ -44,6 +49,7 @@ pub mod rules;
 mod run;
 mod state;
 mod tmpfiles;
+mod udev;
 
 pub use disable::{Disabled, disable};
 pub use enable::{Enabled, enable};
@@ -54,3 +60,4 @@ pub use record::{Before, MOST_PATHS, Record};
 pub use run::{FAILED, run};
 pub use state::{State, state};
 pub use tmpfiles::{SystemdTmpfiles, Tmpfiles};
+pub use udev::{Udev, Udevadm};

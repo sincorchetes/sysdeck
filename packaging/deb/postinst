@@ -31,6 +31,8 @@ if [ "$1" = configure ]; then
     # Not in a container or a chroot, where there is nothing to tell.
     if [ -d /run/systemd/system ]; then
         udevadm control --reload || :
+        # The rules give the files of /sys only for a grant that root gave (`sysdeck-grant enable
+        # powerd`, `fand`, `gpud`); run again here, they take back what an older package gave.
         udevadm trigger --subsystem-match=cpu --subsystem-match=platform-profile \
             --subsystem-match=usb --subsystem-match=scsi_host \
             --subsystem-match=power_supply --subsystem-match=hwmon || :
