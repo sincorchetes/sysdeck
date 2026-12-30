@@ -79,10 +79,17 @@ async fn a_profile_replaces_what_the_file_held() {
     assert!(!text.contains("old"), "{text}");
     assert!(rig.lines.0.lock().unwrap()[0].contains("vm.swappiness=30"));
     let count = settings.len().to_string();
+    let list: Vec<_> = settings.iter().map(|(k, v)| format!("{k}={v}")).collect();
+    let list = list.join(" ");
+    assert!(list.contains("vm.swappiness=30"), "{list}");
     assert_told(
         &rig.told,
         0,
-        &[("profile", "laptop"), ("count", count.as_str())],
+        &[
+            ("profile", "laptop"),
+            ("count", count.as_str()),
+            ("settings", list.as_str()),
+        ],
         include_str!("../../../data/polkit/org.sysdeck.policy"),
         ACTION_SYSCTL,
     );

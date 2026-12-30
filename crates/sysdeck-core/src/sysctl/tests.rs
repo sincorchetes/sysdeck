@@ -49,6 +49,13 @@ fn values_out_of_range_or_that_weaken_the_machine_are_refused() {
         ("net.ipv4.tcp_rmem", "9000 5000 9000"),
         ("net.ipv4.ip_local_port_range", "1024"),
         ("vm.swappiness", "10\nkernel.core_pattern = |/x"),
+        // Finding A-65 of the audit of 2026-12-29.
+        ("kernel.perf_event_paranoid", "1"),
+        ("net.bridge.bridge-nf-call-iptables", "0"),
+        ("net.bridge.bridge-nf-call-ip6tables", "0"),
+        ("vm.panic_on_oom", "1"),
+        ("vm.panic_on_oom", "2"),
+        ("vm.min_free_kbytes", "262145"),
     ] {
         assert!(!insert(&mut settings, key, value), "{key}={value}");
     }

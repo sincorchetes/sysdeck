@@ -1,10 +1,13 @@
 //! The line a service writes for one request.
 
-use std::fs;
+use std::{fs, time::Instant};
 
 use zbus::{Connection, fdo, message::Header, names::BusName};
 
-use crate::Journal;
+use crate::{
+    Journal,
+    limit::{BURST, Verdict, WHILE},
+};
 
 /// The most characters of what was asked, and of the reason of a refusal, that are written: both
 /// may come from the caller, who would otherwise choose how long a line of the journal is (finding
@@ -24,12 +27,28 @@ pub async fn note_request(
     result: &fdo::Result<()>,
 ) {
     let uid = caller_uid(connection, header).await;
+    if result.is_err() {
+        match journal.refusal(uid, Instant::now()) {
+            Verdict::Skip => return,
+            Verdict::Write { skipped: 0 } => {}
+            Verdict::Write { skipped } => journal.note(&left_unwritten(uid, skipped)),
+        }
+    }
     let comm = if pid == 0 {
         String::new()
     } else {
         comm_of(pid)
     };
     journal.note(&record(uid, what, pid, &comm, result));
+}
+
+/// The line that says how many refusals of a user were not written in the last while.
+fn left_unwritten(uid: Option<u32>, skipped: usize) -> String {
+    let who = uid.map_or_else(|| "unknown".to_owned(), |uid| uid.to_string());
+    format!(
+        "uid {who}: {skipped} more requests were refused and not written down, past {BURST} in {} s",
+        WHILE.as_secs()
+    )
 }
 
 /// The user id of whoever called, if the bus can tell.

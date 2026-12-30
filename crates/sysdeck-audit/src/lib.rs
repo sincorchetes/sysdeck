@@ -17,7 +17,9 @@
 )]
 
 mod journal;
+mod limit;
 mod request;
 
 pub use journal::{Journal, WriterJournal};
+pub use limit::Verdict;
 pub use request::note_request;

@@ -220,7 +220,11 @@ fn member(
     let Some(group) = groups.get(at).and_then(Option::as_ref) else {
         return Err(Refusal::Missing);
     };
-    if !changeable(name, group.gid) {
+    // The private group of a person, the one of their name that is their main group, is theirs
+    // (`useradd` makes one for each, in the same range of gids as the groups made here): nobody
+    // else is put in it. A main group that many share, such as `users`, is not private.
+    let someones = people.iter().any(|p| p.gid == group.gid && p.name == name);
+    if !changeable(name, group.gid) || (add && someones) {
         return Err(Refusal::NotAllowed);
     }
     let is_person = |p: &Person| p.name == user && (UID_MIN..=UID_MAX).contains(&p.uid);
@@ -245,3 +249,6 @@ fn member(
         .map(|(i, l)| if i == at { changed.as_str() } else { l })
         .collect())
 }
+
+#[cfg(test)]
+mod private_tests;

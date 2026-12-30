@@ -89,14 +89,32 @@ impl<A: Authorizer, J: Journal> SysctlService<A, J> {
         header: &Header<'_>,
     ) -> fdo::Result<()> {
         let settings = accepted?;
+        // What is written, and not only its name and how many: the name is the caller's to say.
+        let list: Vec<_> = settings.iter().map(|(k, v)| format!("{k}={v}")).collect();
         let about = Details::none()
             .with("profile", profile)
-            .with("count", settings.len());
+            .with("count", settings.len())
+            .with("settings", list.join(" "));
         require_for(&self.authorizer, header, ACTION_SYSCTL, &about, interactive).await?;
         own_file::replace(&self.path, &render(profile, &settings)).map_err(|e| match e.kind() {
             // The file is made by the grant, and is the service's to write only with it.
             io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied => grant::SYSCTL.refused(),
             _ => fdo::Error::Failed(e.to_string()),
         })
+    }
+}
+
+#[cfg(test)]
+mod limit_tests {
+    use super::*;
+
+    #[test]
+    fn the_most_settings_are_taken_and_one_more_is_refused() {
+        let one = ("vm.swappiness".to_owned(), "10".to_owned());
+        assert!(checked("laptop", &vec![one.clone(); MAX_ENTRIES]).is_ok());
+        assert!(matches!(
+            checked("laptop", &vec![one; MAX_ENTRIES + 1]),
+            Err(fdo::Error::LimitsExceeded(_))
+        ));
     }
 }

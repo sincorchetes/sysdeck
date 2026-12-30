@@ -34,10 +34,18 @@ fn the_room_is_taken_without_changing_the_size() {
     let dir = TempDir::new("own-replace");
     let path = file_with(&dir, "");
     let file = OpenOptions::new().write(true).open(&path).unwrap();
+    // Some file systems (ZFS) cannot take room ahead, and give an empty file a block.
+    let probe = File::create(dir.path().join("probe")).unwrap();
+    let flags = rustix::fs::FallocateFlags::KEEP_SIZE;
+    if rustix::fs::fallocate(&probe, flags, 0, 4096) == Err(rustix::io::Errno::OPNOTSUPP) {
+        eprintln!("this file system takes no room ahead: nothing to check");
+        return;
+    }
+    let empty = file.metadata().unwrap().blocks();
     reserve(&file, 0).unwrap();
     assert_eq!(
         file.metadata().unwrap().blocks(),
-        0,
+        empty,
         "nothing is taken for nothing"
     );
     reserve(&file, 1 << 20).unwrap();

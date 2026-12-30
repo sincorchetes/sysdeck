@@ -137,3 +137,19 @@ fn a_card_that_is_asleep_is_not_read_and_the_others_are() {
 fn a_machine_without_hwmon_has_no_cards() {
     assert!(cards(&Tree::new().0, &[]).is_empty());
 }
+
+#[test]
+fn a_card_that_its_driver_put_to_sleep_is_not_read_nor_found_to_be_written() {
+    let tree = Tree::amd();
+    let status = "bus/pci/devices/0000:03:00.0/power/runtime_status";
+    for awake in ["active\n", "unsupported\n", "resuming\n"] {
+        tree.put(status, awake);
+        assert_eq!(cards(&tree.0, &[]).len(), 1, "{awake}");
+        assert!(card(&tree.0, "0000:03:00.0").is_some(), "{awake}");
+    }
+    for asleep in ["suspended\n", "suspending\n"] {
+        tree.put(status, asleep);
+        assert!(cards(&tree.0, &[]).is_empty(), "{asleep}");
+        assert!(card(&tree.0, "0000:03:00.0").is_none(), "{asleep}");
+    }
+}

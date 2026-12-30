@@ -12,7 +12,7 @@ use super::{
 fn panel_with_groups() -> UsersPanel {
     let mut panel = panel();
     let mut snap = snapshot();
-    snap.groups.push(group(29, "audio", &["ana"]));
+    snap.groups.push(group(29, "dialout", &["ana"]));
     snap.groups.push(group(1002, "music", &["bob"]));
     snap.groups.push(group(1003, "primary", &[]));
     snap.users[1].gid = Some(1003);
@@ -58,7 +58,7 @@ fn a_new_group_is_checked_against_privileged_and_taken_names_before_creating() {
 #[test]
 fn a_user_created_group_is_deleted_only_after_typing_its_name_and_when_unused() {
     let mut panel = panel_with_groups();
-    // Rows: ana(0), bob(1), users(2), wheel(3), audio(4), music(5), primary(6)
+    // Rows: ana(0), bob(1), users(2), wheel(3), dialout(4), music(5), primary(6)
     for _ in 0..5 {
         press(&mut panel, 'j');
     }
@@ -115,7 +115,7 @@ fn group_members_are_toggled_on_ordinary_and_custom_groups_never_on_privileged_o
             .contains("privileged groups")
     );
 
-    // Move to audio (index 4, members = ["ana"]): toggle ana off and bob on.
+    // Move to dialout (index 4, members = ["ana"]): toggle ana off and bob on.
     press(&mut panel, 'j');
     press(&mut panel, 'm');
     assert!(panel.captures_text());
@@ -125,12 +125,12 @@ fn group_members_are_toggled_on_ordinary_and_custom_groups_never_on_privileged_o
     key(&mut panel, KeyCode::Tab);
     press(&mut panel, ' '); // toggle bob on
     key(&mut panel, KeyCode::Enter);
-    assert!(screen(&mut panel).contains("Save the members of audio?"));
+    assert!(screen(&mut panel).contains("Save the members of dialout?"));
     press(&mut panel, 'y');
     assert_eq!(
         sent(&mut panel),
         [Action::Members {
-            group: "audio".into(),
+            group: "dialout".into(),
             add: vec!["bob".into()],
             remove: vec!["ana".into()],
         }]
@@ -184,7 +184,7 @@ fn on_nixos_group_changes_suggest_configuration_and_call_no_service() {
     assert!(sent(&mut panel).is_empty());
     assert!(panel.nixos().unwrap().contains("users.groups.video_edit"));
 
-    // Move to audio (index 4) and toggle bob on -> suggests NixOS members.
+    // Move to dialout (index 4) and toggle bob on -> suggests NixOS members.
     for _ in 0..4 {
         press(&mut panel, 'j');
     }
@@ -196,7 +196,7 @@ fn on_nixos_group_changes_suggest_configuration_and_call_no_service() {
     assert!(sent(&mut panel).is_empty());
     let nix = panel.nixos().unwrap();
     assert!(
-        nix.contains("users.groups.audio = { members = [ \"ana\" \"bob\" ]; };"),
+        nix.contains("users.groups.dialout = { members = [ \"ana\" \"bob\" ]; };"),
         "{nix}"
     );
 

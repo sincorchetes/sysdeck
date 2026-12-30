@@ -112,3 +112,12 @@ fn a_short_reason_is_written_as_it_was() {
     assert!(line.ends_with("not authorized"), "{line}");
     assert!(!line.contains("more)"), "{line}");
 }
+
+#[test]
+fn the_line_of_what_was_left_unwritten_says_who_and_how_many() {
+    assert_eq!(
+        left_unwritten(Some(1000), 6),
+        "uid 1000: 6 more requests were refused and not written down, past 20 in 60 s"
+    );
+    assert!(left_unwritten(None, 1).starts_with("uid unknown: 1 more"));
+}
