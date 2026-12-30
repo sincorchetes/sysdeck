@@ -46,7 +46,13 @@ pub fn check_candidate(blocks: &Blocks, block: &Block) -> Result<(), Trouble> {
             "it has a partition table: use its partitions; refused",
         ));
     }
-    if block.md_raid.is_some() || block.md_member.is_some() || block.id_usage == "raid" {
+    // A member of anything (`zfs_member` too, which blkid counts as a filesystem): a pool that is
+    // imported has no mount of this block to be seen by (finding A-24 of the audit of 2026-12-29).
+    if block.md_raid.is_some()
+        || block.md_member.is_some()
+        || block.id_usage == "raid"
+        || block.id_type.ends_with("_member")
+    {
         return Err(other(
             "it already belongs to an array or a volume group; refused",
         ));

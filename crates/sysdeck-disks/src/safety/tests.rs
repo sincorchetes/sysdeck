@@ -215,3 +215,61 @@ fn a_member_of_a_pool_is_not_mounted_and_a_filesystem_is() {
         assert_eq!(check_mount(&plain), Ok(()), "{kind}");
     }
 }
+
+#[test]
+fn the_member_of_a_group_is_never_wiped_though_nothing_of_it_is_mounted() {
+    let mut disk = block("/b/sda", "/dev/sda");
+    disk.table_type = Some("gpt".into());
+    disk.has_filesystem = false;
+    for member in ["LVM2_member", "linux_raid_member", "zfs_member"] {
+        // The physical volume of the root: what is mounted is a volume of its group.
+        let mut pv = block("/b/sda3", "/dev/sda3");
+        pv.id_type = member.into();
+        pv.has_filesystem = false;
+        pv.partition = Some(PartitionInfo {
+            number: 3,
+            offset: ALIGN,
+            size: 50 * ALIGN,
+            name: String::new(),
+            part_uuid: String::new(),
+            table_block: "/b/sda".into(),
+            is_container: false,
+        });
+        let snap = Snapshot {
+            drives: Vec::new(),
+            blocks: vec![disk.clone(), pv.clone()],
+        };
+        assert_eq!(
+            check_delete_partition(&snap, &pv),
+            Err(Denial::InUse),
+            "{member}"
+        );
+        assert_eq!(check_format(&snap, &pv), Err(Denial::InUse), "{member}");
+        assert_eq!(
+            check_resize(&snap, &pv, None),
+            Err(Denial::InUse),
+            "{member}"
+        );
+        assert_eq!(
+            check_new_table(&snap, &disk),
+            Err(Denial::InUse),
+            "{member}"
+        );
+    }
+    // A partition of a file system of its own is free to go once it is not mounted.
+    let mut plain = block("/b/sdb1", "/dev/sdb1");
+    plain.partition = Some(PartitionInfo {
+        number: 1,
+        offset: ALIGN,
+        size: 50 * ALIGN,
+        name: String::new(),
+        part_uuid: String::new(),
+        table_block: "/b/sdb".into(),
+        is_container: false,
+    });
+    let free = Snapshot {
+        drives: Vec::new(),
+        blocks: vec![plain.clone()],
+    };
+    assert_eq!(check_delete_partition(&free, &plain), Ok(()));
+}
