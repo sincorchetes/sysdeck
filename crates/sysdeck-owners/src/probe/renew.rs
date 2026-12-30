@@ -65,7 +65,7 @@ impl Probe {
         };
         let taken = again
             .left
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
                 left.checked_sub(1)
             });
         if taken.is_err() {
