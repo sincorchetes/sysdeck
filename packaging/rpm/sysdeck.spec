@@ -39,7 +39,7 @@ BuildRequires:  selinux-policy-devel
 %global selinuxmodule_backups sysdeck_backups
 %global selinuxmodule_login sysdeck_login
 # The services that have a domain of their own (packaging/selinux).
-%global sysdeck_domain_services sysdeck-groupd.service sysdeck-sysctld.service sysdeck-logindd.service sysdeck-repod.service sysdeck-netd.service sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service sysdeck-selinuxd.service sysdeck-ufwd.service sysdeck-zfsd.service
+%global sysdeck_domain_services sysdeck-groupd.service sysdeck-sysctld.service sysdeck-logindd.service sysdeck-repod.service sysdeck-netd.service sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service sysdeck-selinuxd.service sysdeck-ufwd.service sysdeck-zfsd.service sysdeck-backupd.service
 
 Requires:       dbus
 # Where there is a policy of SELinux, its rules for the services come with the package: without
@@ -229,7 +229,7 @@ fi
 %udev_rules_update
 # A service that is running is started again, with the new program. None is enabled: D-Bus starts
 # each on its first call.
-%systemd_postun_with_restart sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service sysdeck-repod.service sysdeck-groupd.service sysdeck-ufwd.service sysdeck-zfsd.service sysdeck-sysctld.service sysdeck-logindd.service sysdeck-netd.service sysdeck-selinuxd.service
+%systemd_postun_with_restart sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service sysdeck-repod.service sysdeck-groupd.service sysdeck-ufwd.service sysdeck-zfsd.service sysdeck-sysctld.service sysdeck-logindd.service sysdeck-netd.service sysdeck-selinuxd.service sysdeck-backupd.service
 
 %post login
 systemd-sysusers %{_sysusersdir}/sysdeck-login.conf >/dev/null 2>&1 || :

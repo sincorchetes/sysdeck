@@ -17,7 +17,7 @@ if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
             sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service \
             sysdeck-repod.service sysdeck-groupd.service sysdeck-ufwd.service sysdeck-zfsd.service \
             sysdeck-sysctld.service sysdeck-logindd.service sysdeck-netd.service \
-            sysdeck-selinuxd.service || :
+            sysdeck-selinuxd.service sysdeck-backupd.service || :
 fi
 
 # The profiles go after the services, which were stopped above: a process that stays in a profile that

@@ -25,7 +25,7 @@ post_upgrade() {
             sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service \
             sysdeck-repod.service sysdeck-groupd.service sysdeck-ufwd.service sysdeck-zfsd.service \
             sysdeck-sysctld.service sysdeck-logindd.service sysdeck-netd.service \
-            sysdeck-selinuxd.service || :
+            sysdeck-selinuxd.service sysdeck-backupd.service || :
     fi
 }
 
@@ -37,12 +37,13 @@ pre_remove() {
         /usr/bin/sysdeck-grant disable "$grant" >/dev/null 2>&1 || :
     done
     if [ -d /run/systemd/system ]; then
-        systemctl stop 'sysdeck-ufw-run@*.service' 'sysdeck-zfs-run-*@*.service' \
+        # Named one by one: a glob would take the login manager too.
+        systemctl stop 'sysdeck*.socket' 'sysdeck-ufw-run@*.service' 'sysdeck-zfs-run-*@*.service' \
             sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service \
             sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service \
             sysdeck-repod.service sysdeck-groupd.service sysdeck-ufwd.service sysdeck-zfsd.service \
             sysdeck-sysctld.service sysdeck-logindd.service sysdeck-netd.service \
-            sysdeck-selinuxd.service || :
+            sysdeck-selinuxd.service sysdeck-backupd.service || :
     fi
 }
 
