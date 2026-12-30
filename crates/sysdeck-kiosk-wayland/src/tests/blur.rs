@@ -43,17 +43,21 @@ fn a_keyboard_that_leaves_is_told_so_and_hears_no_key_until_it_enters_again() {
         "{:?}",
         client.raw.keyboard
     );
-    // It enters again, and the keys are heard.
+    // It enters again, told of the modifiers right after, and the keys are heard.
     client.served.focus();
-    until(&mut client, before + 2);
+    until(&mut client, before + 3);
     assert!(matches!(
         client.raw.keyboard[before + 1],
         Keyboard::Enter(_)
     ));
-    client.served.key(A, true);
-    until(&mut client, before + 3);
     assert!(matches!(
         client.raw.keyboard[before + 2],
+        Keyboard::Modifiers { depressed: 0, .. }
+    ));
+    client.served.key(A, true);
+    until(&mut client, before + 4);
+    assert!(matches!(
+        client.raw.keyboard[before + 3],
         Keyboard::Key {
             key: A,
             pressed: true,
@@ -69,16 +73,31 @@ fn a_modifier_that_was_down_when_the_console_went_is_not_down_when_it_comes_back
     let _keyboard = client.seat.get_keyboard(&client.qh(), ());
     client.roundtrip().unwrap();
     client.served.key(CONTROL, true);
-    until(&mut client, 5);
+    until(&mut client, 6);
     // The release of the key goes to the console that has the keyboard now, and the kiosk never sees it.
     client.served.blur();
     client.served.focus();
     let before = client.raw.keyboard.len();
+    // The window is told at once that nothing is held: it does not wait for the next modifier
+    // (audit of 2026-12-30, S-01).
+    until(&mut client, before + 3);
+    assert!(
+        matches!(
+            client.raw.keyboard[before..before + 3],
+            [
+                Keyboard::Leave(_),
+                Keyboard::Enter(_),
+                Keyboard::Modifiers { depressed: 0, .. }
+            ]
+        ),
+        "{:?}",
+        &client.raw.keyboard[before..]
+    );
     // Control goes down again: for a state that had forgotten it was down, that is a change of modifiers,
     // which is told; for one that had not, Control would be down twice and nothing would change.
     client.served.key(CONTROL, true);
-    until(&mut client, before + 4);
-    let events = &client.raw.keyboard[before..];
+    until(&mut client, before + 5);
+    let events = &client.raw.keyboard[before + 3..];
     let told = events
         .iter()
         .any(|event| matches!(event, Keyboard::Modifiers { depressed: 4, .. }));
@@ -97,13 +116,20 @@ fn leaving_twice_or_entering_without_having_left_says_nothing_more() {
     client.served.blur();
     client.served.focus();
     client.served.focus();
-    // One leave and one enter, in this order.
-    until(&mut client, before + 2);
+    // One leave and one enter with its modifiers, in this order.
+    until(&mut client, before + 3);
     client.roundtrip().unwrap();
     client.roundtrip().unwrap();
     let events = &client.raw.keyboard[before..];
     assert!(
-        matches!(events, [Keyboard::Leave(_), Keyboard::Enter(_)]),
+        matches!(
+            events,
+            [
+                Keyboard::Leave(_),
+                Keyboard::Enter(_),
+                Keyboard::Modifiers { .. }
+            ]
+        ),
         "{events:?}"
     );
 }

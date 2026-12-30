@@ -158,6 +158,10 @@ sysdeck-window = { path = "crates/sysdeck-window" }
 # (see vendor/README.md).
 [patch.crates-io]
 rustables = { path = "vendor/rustables" }
+# wayland-backend 0.3.17 with one fix: a null string from a client is a protocol error, not a
+# panic of the server (docs/design/kiosk-audit.md, F1; vendor/README.md). The kiosk's own
+# workspace has the same line.
+wayland-backend = { path = "vendor/wayland-backend" }
 
 # The key derivation of a repository (scrypt) takes about a minute at opt-level 0: every test
 # that opens a repository would wait for it (docs/design/backups.md, step 3).

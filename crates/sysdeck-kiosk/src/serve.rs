@@ -15,7 +15,7 @@ use std::cell::RefCell;
 use std::io;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use sysdeck_kiosk_wayland::{Kiosk, Mode, keymap};
@@ -33,7 +33,11 @@ use crate::plug::Plug;
 use crate::screen::{Lost, Shared, Slot};
 use crate::session::{Change, Session};
 use crate::wall::Wall;
-use open::{Scanout, Seat, borrowed, build_wall, open_card, open_input, start_client, step};
+use crate::hotplug::Hotplug;
+use open::{
+    Scanout, Seat, add_input, borrowed, build_wall, list_input, open_card, open_input, start_client,
+    step,
+};
 use screens::keys_of;
 
 /// How long the seat has to give the console before the run is given up.
@@ -56,6 +60,8 @@ struct Machine {
     client: Option<Client>,
     kiosk: Kiosk,
     input: Input,
+    /// What `/dev/input` had, to take a keyboard that is plugged in later.
+    hotplug: Hotplug,
     screen: Slot<Wall<Scanout>>,
     /// Set by the presenter when a picture could not be shown.
     lost: Lost,
@@ -101,13 +107,14 @@ impl Machine {
             lost: Rc::clone(&lost),
         };
         let mut kiosk = Kiosk::new(mode, &text, Box::new(shared)).map_err(|e| e.to_string())?;
-        let input = open_input(&seat)?;
+        let (input, hotplug) = open_input(&seat)?;
         let (client, stream) = start_client(&request.client)?;
         step("give the client its socket", kiosk.connect(stream))?;
         Ok(Self {
             client: Some(client),
             kiosk,
             input,
+            hotplug,
             screen,
             lost,
             chords: Chords::default(),
@@ -136,6 +143,7 @@ impl Machine {
             self.resume()?;
         }
         self.take_keys()?;
+        self.take_new_keyboards();
         let running = self.take_client()?;
         if !running || self.client_gone()? {
             return Ok(false);
@@ -192,6 +200,23 @@ impl Machine {
             }
         }
         Ok(())
+    }
+
+    /// Gives libinput the devices of input that appeared since the last look, at most once a tick and only
+    /// while the kiosk has the console (the seat opens nothing otherwise). A folder that cannot be listed
+    /// is said, and the keys that there are still work.
+    fn take_new_keyboards(&mut self) {
+        let now = Instant::now();
+        if !self.enabled || !self.hotplug.due(now) {
+            return;
+        }
+        match list_input() {
+            Ok(listed) => {
+                let fresh = self.hotplug.fresh(listed, now);
+                add_input(&mut self.input, &fresh);
+            }
+            Err(error) => eprintln!("sysdeck-kiosk: list the devices of input: {error}"),
+        }
     }
 
     /// Asks for a console. The seat may not do it, and that is not the end of the login screen.

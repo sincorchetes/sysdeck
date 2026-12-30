@@ -6,10 +6,13 @@ use std::io;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::rc::Rc;
+use std::time::Instant;
 
 use crate::bench::Screen;
 use crate::card::Card;
 use crate::child::{self, Client};
+use crate::flips::Flips;
+use crate::hotplug::{self, Hotplug};
 use crate::keys;
 use crate::libinput::Input;
 use crate::output::Output;
@@ -50,6 +53,7 @@ pub fn open_card(seat: &Seat, path: &Path) -> Result<Card, String> {
 /// login away from the ones that can.
 pub fn build_wall(card: &Card, outputs: Vec<Output>) -> Result<Option<Wall<Scanout>>, String> {
     let mut screens = Vec::new();
+    let flips = Flips::default();
     for (index, output) in outputs.into_iter().enumerate() {
         let name = output.name.clone();
         let (width, height) = output.mode.size();
@@ -60,7 +64,8 @@ pub fn build_wall(card: &Card, outputs: Vec<Output>) -> Result<Option<Wall<Scano
         }
         let made = card
             .duplicate()
-            .and_then(|own| DumbScanout::new(own, output, false));
+            .and_then(|own| DumbScanout::new(own, output, false))
+            .map(|scanout| scanout.sharing(flips.clone()));
         match (made, index) {
             (Ok(scanout), _) => {
                 eprintln!("sysdeck-kiosk info: output {name} {width}x{height}");
@@ -82,15 +87,27 @@ pub fn build_wall(card: &Card, outputs: Vec<Output>) -> Result<Option<Wall<Scano
     Ok(wall)
 }
 
-/// The keyboards, taken through the seat. A machine with none is not an error: the screen is still shown.
-pub fn open_input(seat: &Seat) -> Result<Input, String> {
+/// The keyboards, taken through the seat, and what was listed, for the ones that come later. A machine with
+/// none is not an error: the screen is still shown, and a keyboard plugged in later is taken.
+pub fn open_input(seat: &Seat) -> Result<(Input, Hotplug), String> {
     let mut input = Input::new(Rc::clone(seat));
-    let nodes = step(
-        "list the devices of input",
-        keys::event_nodes(Path::new(INPUT)),
-    )?;
+    let nodes = step("list the devices of input", list_input())?;
+    let taken = add_input(&mut input, &nodes);
+    if taken == 0 {
+        eprintln!("sysdeck-kiosk: no device of input was taken yet: the screen has no keys");
+    }
+    Ok((input, Hotplug::new(nodes, Instant::now())))
+}
+
+/// The nodes of `/dev/input`, in order.
+pub fn list_input() -> io::Result<Vec<std::path::PathBuf>> {
+    keys::event_nodes(Path::new(INPUT))
+}
+
+/// Gives libinput each of `nodes`, at most `hotplug::MOST`. How many it took.
+pub fn add_input(input: &mut Input, nodes: &[std::path::PathBuf]) -> usize {
     let mut taken: usize = 0;
-    for node in &nodes {
+    for node in nodes.iter().take(hotplug::MOST) {
         match input.add(node) {
             Ok(()) => taken = taken.saturating_add(1),
             // Most of what is in `/dev/input` is no keyboard (the power button, the speaker, the mouse): libinput
@@ -98,10 +115,7 @@ pub fn open_input(seat: &Seat) -> Result<Input, String> {
             Err(error) => eprintln!("sysdeck-kiosk info: skipped {}: {error}", node.display()),
         }
     }
-    if taken == 0 {
-        eprintln!("sysdeck-kiosk: no device of input was taken: the screen has no keys");
-    }
-    Ok(input)
+    taken
 }
 
 /// Starts the program, with the socket and with nothing else of the kiosk's.

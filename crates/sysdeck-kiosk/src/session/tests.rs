@@ -216,4 +216,14 @@ fn the_real_seat_that_does_nothing_gives_the_console_and_is_waited_on() {
         rustix::fs::FileType::from_raw_mode(stat.st_mode),
         rustix::fs::FileType::CharacterDevice
     );
+    let mut session = Session::open().unwrap();
+    session.wait_enabled(Duration::from_secs(2)).unwrap();
+    // A device handed back leaves no descriptor behind: neither the kiosk's nor the seat's (audit of
+    // 2026-12-30, S-04: the seat's stayed open, one for every device at every change of console).
+    let before = crate::fds::open().unwrap();
+    for _ in 0..5 {
+        drop(session.open_device(Path::new("/dev/null")).unwrap());
+        session.release_devices().unwrap();
+    }
+    assert_eq!(crate::fds::open().unwrap(), before);
 }

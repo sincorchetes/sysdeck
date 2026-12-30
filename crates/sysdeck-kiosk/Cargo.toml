@@ -28,6 +28,13 @@ sysdeck-kiosk-wayland = { path = "../sysdeck-kiosk-wayland" }
 # already in the build through drm.
 rustix = { version = "1.1", default-features = false, features = ["std", "event", "process"] }
 
+# Two dependencies with a fix of ours each (vendor/README.md): wayland-backend, where a null string
+# from a client panicked the server (docs/design/kiosk-audit.md, F1), and libseat, whose devices
+# never closed the descriptor that libseat hands out (audit of 2026-12-30, S-04).
+[patch.crates-io]
+wayland-backend = { path = "../../vendor/wayland-backend" }
+libseat = { path = "../../vendor/libseat" }
+
 [lints.rust]
 unsafe_code = "forbid"
 

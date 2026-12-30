@@ -18,6 +18,9 @@ rustPlatform.buildRustPackage {
       ../crates/sysdeck-cli
       # Its Wayland server, a crate of the main workspace (its dependencies are in the lock file of the kiosk).
       ../crates/sysdeck-kiosk-wayland
+      # The two dependencies that the kiosk's workspace patches (vendor/README.md).
+      ../vendor/wayland-backend
+      ../vendor/libseat
       (lib.fileset.difference ../crates/sysdeck-kiosk (lib.fileset.unions [
         (lib.fileset.maybeMissing ../crates/sysdeck-kiosk/target)
         (lib.fileset.maybeMissing ../crates/sysdeck-kiosk/mutants.out)
