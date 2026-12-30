@@ -21,17 +21,51 @@ use sysdeck_turn::Turn;
 /// How many times a change is made again on a file that changed under it.
 pub const ATTEMPTS: usize = 8;
 
+/// Makes the file hold `text`, in place. Nothing is renamed, so it is done so that it is never
+/// left empty or cut (finding A-66 of the audit of 2026-12-29):
+///
+/// - one writer at a time: the file itself is locked (`flock`), since `zbus` may run two calls
+///   of a service at once;
+/// - the room is taken first (`fallocate`, keeping the size): a disk that is full fails the
+///   change before anything is written, and the file is as it was;
+/// - the new text is written over the old in one write, made as long as the old with line
+///   breaks, and only then is the file cut to it. A process killed in between leaves the new
+///   text and some empty lines, which a file of settings reads as nothing.
+///
+/// The text is a file of settings: lines, where an empty line means nothing.
 pub fn replace(path: &Path, text: &str) -> io::Result<()> {
-    let mut file = OpenOptions::new()
+    let file = OpenOptions::new()
         .write(true)
         .custom_flags((OFlags::NOFOLLOW | OFlags::NONBLOCK).bits() as i32)
         .open(path)?;
     if !file.metadata()?.is_file() {
         return Err(io::Error::other("not a regular file"));
     }
-    file.set_len(0)?;
-    file.write_all(text.as_bytes())?;
+    rustix::fs::flock(&file, rustix::fs::FlockOperation::LockExclusive)?;
+    let old = file.metadata()?.len();
+    let new = text.len() as u64;
+    reserve(&file, old.max(new))?;
+    let mut bytes = text.as_bytes().to_vec();
+    bytes.resize(
+        usize::try_from(old.max(new)).map_err(io::Error::other)?,
+        b'\n',
+    );
+    std::os::unix::fs::FileExt::write_all_at(&file, &bytes, 0)?;
+    file.sync_data()?;
+    file.set_len(new)?;
     file.sync_all()
+}
+
+/// Takes the blocks for `length` bytes of the file without changing its size. A file system
+/// that cannot (`EOPNOTSUPP`) is written as before.
+fn reserve(file: &File, length: u64) -> io::Result<()> {
+    if length == 0 {
+        return Ok(());
+    }
+    match rustix::fs::fallocate(file, rustix::fs::FallocateFlags::KEEP_SIZE, 0, length) {
+        Err(rustix::io::Errno::OPNOTSUPP) => Ok(()),
+        done => done.map_err(io::Error::from),
+    }
 }
 
 /// Makes the file what `change` says, given what the file holds now (`None` if it is not
@@ -140,3 +174,6 @@ fn write_temporary(temporary: &Path, bytes: &[u8]) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod replace_tests;
