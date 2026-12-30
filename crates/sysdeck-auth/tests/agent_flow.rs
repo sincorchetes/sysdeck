@@ -109,6 +109,72 @@ async fn polkit_can_cancel_a_request_that_waits_for_the_user() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn two_requests_at_once_are_served_one_after_the_other() {
+    let (rig, _helper) = Rig::with_fake_helper(vec![], Mode::Hold).await;
+    let first = rig.begin("cookie-1", UID);
+    let second = async {
+        wait_for(&rig.log, "prompt:").await;
+        let second = rig.begin("cookie-2", UID);
+        // While the first one waits for the user, the second shows nothing (finding A-43).
+        let waiting = async {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            let log = rig.log.lock().unwrap().clone();
+            assert_eq!(
+                log.iter().filter(|l| l.starts_with("begin:")).count(),
+                1,
+                "{log:?}"
+            );
+            rig.cancel("cookie-1").await;
+        };
+        let (second, ()) = tokio::join!(timeout(WAIT, second), waiting);
+        second
+    };
+    let (first, second) = tokio::join!(timeout(WAIT, first), second);
+    assert_eq!(error_name(&first.unwrap().unwrap_err()), CANCELLED);
+    // The second began only once the first had ended, and is cancelled as it waits for the user.
+    let log = rig.log.lock().unwrap().clone();
+    let begin_end: Vec<&String> = log
+        .iter()
+        .filter(|l| l.starts_with("begin:") || *l == "end")
+        .collect();
+    assert_eq!(
+        &begin_end[..3],
+        [
+            "begin:alice:org.example.act",
+            "end",
+            "begin:alice:org.example.act"
+        ]
+    );
+    drop(second);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_request_that_polkit_gives_up_on_while_it_waits_for_its_turn_shows_nothing() {
+    let (rig, _helper) = Rig::with_fake_helper(vec![], Mode::Hold).await;
+    let first = rig.begin("cookie-1", UID);
+    let second = async {
+        wait_for(&rig.log, "prompt:").await;
+        let second = rig.begin("cookie-2", UID);
+        let cancelling = async {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            rig.cancel("cookie-2").await;
+        };
+        let (second, ()) = tokio::join!(timeout(WAIT, second), cancelling);
+        let second = second.expect("the request that waited ended when it was cancelled");
+        assert_eq!(error_name(&second.unwrap_err()), CANCELLED);
+        rig.cancel("cookie-1").await;
+    };
+    let (first, ()) = tokio::join!(timeout(WAIT, first), second);
+    assert_eq!(error_name(&first.unwrap().unwrap_err()), CANCELLED);
+    let log = finished(&rig.log).await;
+    assert_eq!(
+        log.iter().filter(|l| l.starts_with("begin:")).count(),
+        1,
+        "{log:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn cancelling_a_request_nobody_is_serving_does_nothing() {
     let (rig, _helper) = Rig::with_fake_helper(vec![], Mode::Hold).await;
     rig.cancel("no-such-cookie").await;
