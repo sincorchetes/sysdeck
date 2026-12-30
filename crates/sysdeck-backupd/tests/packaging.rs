@@ -101,10 +101,11 @@ fn restoring_asks_an_administrator_whoever_is_at_the_machine() {
     use sysdeck_core::backups::ACTION_BACKUPS_RESTORE;
     let restore = declared(ACTION_BACKUPS_RESTORE);
     assert!(restore.contains(&format!("unix-user:{BACKUPS_USER}")));
+    // Each time: a kept authorization would cover any path (finding A-27).
     for who in ["allow_any", "allow_inactive", "allow_active"] {
         assert!(
-            restore.contains(&format!("<{who}>auth_admin_keep</{who}>")),
-            "restore: {who}: what a backup holds is what an administrator may see"
+            restore.contains(&format!("<{who}>auth_admin</{who}>")),
+            "restore: {who}: what a backup holds is what an administrator may see, each time"
         );
     }
 }
