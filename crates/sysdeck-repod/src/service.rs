@@ -63,7 +63,7 @@ where
             .and_then(|repository| Ok((repository, Key::read(&key).map_err(invalid)?)));
         let fingerprint = checked
             .as_ref()
-            .map_or_else(|_| "none".to_owned(), |(_, key)| key.fingerprint());
+            .map_or_else(|_| "none".to_owned(), |(_, key)| key.described());
         let what = format!(
             "add repository {} from {} with key {fingerprint}",
             printable(&name),

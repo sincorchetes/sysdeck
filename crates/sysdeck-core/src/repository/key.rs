@@ -12,6 +12,8 @@ use sha1::{Digest, Sha1};
 
 /// Largest key file taken.
 pub const MAX_KEY: usize = 64 * 1024;
+/// Most subkeys of a key taken: each is shown to the user, who has to be able to read them all.
+pub const MAX_SUBKEYS: usize = 8;
 
 const BEGIN: &str = "-----BEGIN PGP PUBLIC KEY BLOCK-----";
 const END: &str = "-----END PGP PUBLIC KEY BLOCK-----";
@@ -33,6 +35,8 @@ pub enum KeyError {
     Private,
     /// A version other than 4.
     Version,
+    /// More subkeys than can be shown.
+    Subkeys,
 }
 
 impl fmt::Display for KeyError {
@@ -43,6 +47,7 @@ impl fmt::Display for KeyError {
             Self::SeveralKeys => "the file holds more than one key",
             Self::Private => "the file holds a private key",
             Self::Version => "only version 4 keys are taken",
+            Self::Subkeys => "the key has more subkeys than can be shown",
         })
     }
 }
@@ -53,6 +58,11 @@ impl std::error::Error for KeyError {}
 pub struct Key {
     packets: Vec<u8>,
     fingerprint: [u8; 20],
+    /// The fingerprints of its subkeys, in the order of the file. A subkey is written with the
+    /// key and the package tool may trust what it signs, so the user sees it too (finding A-21
+    /// of the audit of 2026-12-29); whether its binding signature holds is checked by that tool
+    /// (rpm, gpgv) when it uses it, not here.
+    subkeys: Vec<[u8; 20]>,
 }
 
 impl Key {
@@ -65,25 +75,33 @@ impl Key {
             Ok(text) if text.trim_start().starts_with(BEGIN) => dearmor(text.trim())?,
             _ => file.to_vec(),
         };
-        let fingerprint = fingerprint_of(&packets)?;
+        let (fingerprint, subkeys) = fingerprints_of(&packets)?;
         Ok(Self {
             packets,
             fingerprint,
+            subkeys,
         })
     }
 
     /// The fingerprint in hexadecimal, in groups of four, as vendors publish it.
     pub fn fingerprint(&self) -> String {
-        let hex: String = self
-            .fingerprint
-            .iter()
-            .map(|b| format!("{b:02X}"))
-            .collect();
-        hex.as_bytes()
-            .chunks(4)
-            .map(|c| String::from_utf8_lossy(c).into_owned())
-            .collect::<Vec<_>>()
-            .join(" ")
+        grouped(&self.fingerprint)
+    }
+
+    /// The fingerprints of the subkeys, written as [`Key::fingerprint`].
+    pub fn subkeys(&self) -> Vec<String> {
+        self.subkeys.iter().map(grouped).collect()
+    }
+
+    /// Which key this is, for the user to compare with what the vendor publishes: the
+    /// fingerprint, and those of the subkeys if it has any.
+    pub fn described(&self) -> String {
+        let subkeys = self.subkeys();
+        if subkeys.is_empty() {
+            self.fingerprint()
+        } else {
+            format!("{} (subkeys: {})", self.fingerprint(), subkeys.join(", "))
+        }
     }
 
     /// The key as an armored file made from its packets.
@@ -175,8 +193,9 @@ fn big_endian(data: &[u8], width: usize) -> Option<(usize, &[u8])> {
     Some((value, rest))
 }
 
-/// Walks every packet, and gives the fingerprint of the only primary key.
-fn fingerprint_of(packets: &[u8]) -> Result<[u8; 20], KeyError> {
+/// Walks every packet, and gives the fingerprint of the only primary key and those of its
+/// subkeys.
+fn fingerprints_of(packets: &[u8]) -> Result<([u8; 20], Vec<[u8; 20]>), KeyError> {
     let (tag, primary, mut rest) = packet(packets).ok_or(KeyError::NotAKey)?;
     match tag {
         PUBLIC_KEY => {}
@@ -186,21 +205,48 @@ fn fingerprint_of(packets: &[u8]) -> Result<[u8; 20], KeyError> {
     if primary.first() != Some(&4) {
         return Err(KeyError::Version);
     }
+    let mut subkeys = Vec::new();
     while !rest.is_empty() {
-        let (tag, _, after) = packet(rest).ok_or(KeyError::NotAKey)?;
+        let (tag, body, after) = packet(rest).ok_or(KeyError::NotAKey)?;
         match tag {
-            SIGNATURE | TRUST | USER_ID | PUBLIC_SUBKEY | USER_ATTRIBUTE => rest = after,
+            SIGNATURE | TRUST | USER_ID | USER_ATTRIBUTE => {}
+            PUBLIC_SUBKEY => {
+                if subkeys.len() >= MAX_SUBKEYS {
+                    return Err(KeyError::Subkeys);
+                }
+                // A subkey of another version is not one RPM and apt take either.
+                if body.first() != Some(&4) {
+                    return Err(KeyError::Version);
+                }
+                subkeys.push(fingerprint(body)?);
+            }
             PUBLIC_KEY => return Err(KeyError::SeveralKeys),
             5 | 7 => return Err(KeyError::Private),
             _ => return Err(KeyError::NotAKey),
         }
+        rest = after;
     }
-    let length = u16::try_from(primary.len()).map_err(|_| KeyError::NotAKey)?;
+    Ok((fingerprint(primary)?, subkeys))
+}
+
+/// The fingerprint of the body of a version 4 key or subkey (RFC 4880, 12.2).
+fn fingerprint(body: &[u8]) -> Result<[u8; 20], KeyError> {
+    let length = u16::try_from(body.len()).map_err(|_| KeyError::NotAKey)?;
     let mut hash = Sha1::new();
     hash.update([0x99]);
     hash.update(length.to_be_bytes());
-    hash.update(primary);
+    hash.update(body);
     Ok(hash.finalize().into())
+}
+
+/// A fingerprint in hexadecimal, in groups of four.
+fn grouped(fingerprint: &[u8; 20]) -> String {
+    let hex: String = fingerprint.iter().map(|b| format!("{b:02X}")).collect();
+    hex.as_bytes()
+        .chunks(4)
+        .map(|c| String::from_utf8_lossy(c).into_owned())
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// The checksum of the armor (RFC 4880, 6.1).

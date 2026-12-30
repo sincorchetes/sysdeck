@@ -82,3 +82,56 @@ fn a_packet_of_the_new_format_says_a_length_of_two_octets() {
         );
     }
 }
+
+/// A packet in the new format: its tag and its body.
+fn packet_of(tag: u8, body: &[u8]) -> Vec<u8> {
+    let mut bytes = vec![0xc0 | tag, u8::try_from(body.len()).unwrap()];
+    bytes.extend_from_slice(body);
+    bytes
+}
+
+/// A key of version 4, with `subkeys` subkeys, each with its binding signature.
+fn synthetic(subkeys: u8) -> Vec<u8> {
+    let mut file = packet_of(PUBLIC_KEY, &[4, 0, 0, 0, 1, 1, 0xaa]);
+    file.extend(packet_of(USER_ID, b"vendor"));
+    for n in 0..subkeys {
+        file.extend(packet_of(PUBLIC_SUBKEY, &[4, 0, 0, 0, 2, 1, n]));
+        file.extend(packet_of(SIGNATURE, &[4, 0x18]));
+    }
+    file
+}
+
+#[test]
+fn the_subkeys_are_named_with_the_key_and_too_many_are_refused() {
+    let plain = Key::read(&synthetic(0)).unwrap();
+    assert!(plain.subkeys().is_empty());
+    assert_eq!(plain.described(), plain.fingerprint());
+    let two = Key::read(&synthetic(2)).unwrap();
+    let subkeys = two.subkeys();
+    assert_eq!(subkeys.len(), 2);
+    assert_ne!(subkeys[0], subkeys[1]);
+    assert_ne!(subkeys[0], two.fingerprint());
+    assert_eq!(
+        two.fingerprint(),
+        plain.fingerprint(),
+        "the subkeys are not in it"
+    );
+    assert_eq!(
+        two.described(),
+        format!(
+            "{} (subkeys: {}, {})",
+            two.fingerprint(),
+            subkeys[0],
+            subkeys[1]
+        )
+    );
+    let most = u8::try_from(MAX_SUBKEYS).unwrap();
+    assert_eq!(
+        Key::read(&synthetic(most)).unwrap().subkeys().len(),
+        MAX_SUBKEYS
+    );
+    assert_eq!(Key::read(&synthetic(most + 1)), Err(KeyError::Subkeys));
+    let mut v3 = synthetic(0);
+    v3.extend(packet_of(PUBLIC_SUBKEY, &[3, 0, 0, 0, 2, 1, 9]));
+    assert_eq!(Key::read(&v3), Err(KeyError::Version));
+}

@@ -15,9 +15,9 @@ use std::fmt::Display;
 /// The most details one question has.
 pub const MOST: usize = 8;
 /// The longest value, in characters: room for the longest change of a repository (its name,
-/// its address of up to 300 characters and the fingerprint of its key), all of which the user
-/// has to see to know what they authorize.
-pub const MOST_VALUE: usize = 480;
+/// its address of up to 300 characters and the fingerprints of its key and of up to eight
+/// subkeys), all of which the user has to see to know what they authorize.
+pub const MOST_VALUE: usize = 1024;
 /// What ends a value that was cut, so that the user knows something is not shown.
 const CUT: &str = "...";
 
@@ -114,10 +114,12 @@ mod tests {
 
     #[test]
     fn the_longest_change_of_a_repository_is_shown_whole() {
-        // `sysdeck-repod`: a name of 40, an address of 300 and a fingerprint in ten groups of 4.
+        // `sysdeck-repod`: a name of 40, an address of 300 and fingerprints in ten groups of 4,
+        // the key's and those of the most subkeys.
         let fingerprint = ["4B50"; 10].join(" ");
+        let subkeys = vec![fingerprint.clone(); 8].join(", ");
         let change = format!(
-            "add repository {} from https://{} with key {fingerprint}",
+            "add repository {} from https://{} with key {fingerprint} (subkeys: {subkeys})",
             "n".repeat(40),
             "h".repeat(292)
         );
