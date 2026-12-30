@@ -291,3 +291,7 @@ hand), and the kiosk's own test is where they belong.
 ## The keymap is made from the files of the system (2026-12-30, audit A-40)
 
 The kiosk made its keymap with a context of xkbcommon with no flags, and the places it looks in by default begin with `$XDG_CONFIG_HOME/xkb`, `$HOME/.config/xkb` and `$HOME/.xkb`; the home of the kiosk is the folder of the greeter, which the user of the greeter writes, so rules or symbols put there were read by the parser of the library, which is C, in the process that holds the card and the keyboards. The context now has no default places and is given those of the defaults that are in neither home (`keymap.rs`): the files of the system, wherever the library was built to find them, the store of NixOS included. The names of the environment (`XKB_DEFAULT_LAYOUT` and the others, which the module of NixOS sets) are still read: they are names, not places.
+
+## The limits in the unit of `install.sh` (2026-12-30, audit A-41)
+
+F2 and F3 were said to be held by the unit (`LimitNOFILE=1024`, `MemoryMax=1G`, `TasksMax=64`), and the units of the other distributions to have them when they start the kiosk; but `install.sh` with `COMPOSITOR=kiosk`, the way the kiosk was tried on AlmaLinux 10.3, put the template unit with none of them, and only `nix/login-module.nix` set them. `install.sh` now puts `packaging/login/units/sysdeck-greeter-kiosk.conf` in place as the drop-in `20-kiosk.conf` when the compositor is the kiosk, and takes it away when it is not and when it uninstalls.

@@ -21,6 +21,7 @@ state=/var/lib/sysdeck-login
 apparmor_profile=/etc/apparmor.d/sysdeck-entryd
 # Written by earlier versions of this script; the launcher of the compositor does it now.
 old_dropin=$units/sysdeck-greeter.service.d/10-virtio-gpu.conf
+kiosk_dropin=$units/sysdeck-greeter.service.d/20-kiosk.conf
 programs=(sysdeck-entryd sysdeck-entry-worker sysdeck-session-exec sysdeck-greeter sysdeck-window)
 # The kiosk (docs/design/kiosk.md) in place of cage, if asked for: `COMPOSITOR=kiosk bash install.sh install`. It is
 # built in its own workspace (`crates/sysdeck-kiosk`), and the window it shows is the one that draws with the processor.
@@ -118,8 +119,10 @@ do_install() {
     install -m0755 "$kiosk_target/sysdeck-kiosk" "$libexec/sysdeck-kiosk"
     install -m0755 "$target/sysdeck-softwindow" "$libexec/sysdeck-softwindow"
     install -Dm0644 /dev/stdin "$choice" <<<"kiosk"
+    install -d -m0755 "$(dirname "$kiosk_dropin")"
+    place "$here/units/sysdeck-greeter-kiosk.conf" "$kiosk_dropin" 0644
   else
-    rm -f "$choice"
+    rm -f "$choice" "$kiosk_dropin"
   fi
   say "user of the login screen"
   install -Dm0644 "$here/sysusers.conf" /etc/sysusers.d/sysdeck-login.conf
@@ -188,6 +191,7 @@ do_uninstall() {
     apparmor_parser -R "$apparmor_profile" 2>/dev/null || true
     rm -f "$apparmor_profile"
   fi
+  rm -f "$kiosk_dropin"
   rm -f "$units/sysdeck-entryd.service" "$units/sysdeck-greeter.service" "$units/sysdeck-greeter.service.d/10-selinux.conf"
   rmdir "$units/sysdeck-greeter.service.d" 2>/dev/null || true
   remove_old_dropin
