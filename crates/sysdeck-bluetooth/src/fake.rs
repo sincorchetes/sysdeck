@@ -30,6 +30,7 @@ pub enum BluezError {
     ZBus(zbus::Error),
     Failed(String),
     AlreadyExists(String),
+    DoesNotExist(String),
     AuthenticationRejected(String),
     AuthenticationCanceled(String),
 }
@@ -136,7 +137,7 @@ pub struct Fake {
     pub bus: PrivateBus,
     pub calls: Calls,
     agents: Agents,
-    _server: Connection,
+    server: Connection,
 }
 
 impl Fake {
@@ -208,13 +209,18 @@ impl Fake {
             bus,
             calls,
             agents,
-            _server: server,
+            server,
         }
     }
 
     /// The agent that was registered, if one was.
     pub fn agent(&self) -> Option<Registered> {
         self.agents.lock().unwrap().clone()
+    }
+
+    /// The connection that holds `org.bluez`, to call the agent as BlueZ does.
+    pub fn connection(&self) -> zbus::Connection {
+        self.server.clone()
     }
 
     /// What it has been asked, so far.

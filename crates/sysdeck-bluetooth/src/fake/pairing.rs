@@ -66,6 +66,24 @@ impl FakeAgentManager {
         });
         Ok(())
     }
+
+    fn unregister_agent(
+        &mut self,
+        agent: ObjectPath<'_>,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<(), BluezError> {
+        let sender = header.sender().map(ToString::to_string).unwrap_or_default();
+        let mut registered = self.agents.lock().unwrap();
+        if !registered.as_ref().is_some_and(|r| r.sender == sender) {
+            return Err(BluezError::DoesNotExist("Does Not Exist".into()));
+        }
+        self.calls
+            .lock()
+            .unwrap()
+            .push(format!("UnregisterAgent {agent}"));
+        *registered = None;
+        Ok(())
+    }
 }
 
 /// Carries out the pairing of the device at `path` the way `scenario` says, through the

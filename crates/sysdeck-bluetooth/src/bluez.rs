@@ -2,17 +2,9 @@
 
 use std::{num::NonZeroUsize, time::Duration};
 
-use rust_i18n::t;
-use sysdeck_panel::Outbox;
-use tokio::time::timeout;
 use zbus::{Connection, MatchRule, MessageStream, ObjectPath, Proxy, fdo, message::Type};
 
-use crate::{
-    agent::{self, Agent},
-    model::Snapshot,
-    network::Network,
-    parse,
-};
+use crate::{agent::Pairing, model::Snapshot, network::Network, parse};
 
 const SERVICE: &str = "org.bluez";
 const ADAPTER: &str = "org.bluez.Adapter1";
@@ -91,11 +83,16 @@ pub enum Failure {
 #[derive(Clone)]
 pub struct Bluez {
     connection: Connection,
+    /// Shared with the agent: the device being paired, while it is.
+    pairing: Pairing,
 }
 
 impl Bluez {
     pub fn new(connection: Connection) -> Self {
-        Self { connection }
+        Self {
+            connection,
+            pairing: Pairing::default(),
+        }
     }
 
     /// The adapter and its devices, read now.
@@ -151,56 +148,6 @@ impl Bluez {
                 name,
                 on,
             } => self.use_network(device, address, name, *on).await,
-        }
-    }
-
-    /// Starts serving the agent on this connection. Nothing reaches it until BlueZ is told
-    /// about it, which happens when a pairing starts.
-    pub async fn serve_agent(&self, out: Outbox) -> zbus::Result<()> {
-        let server = self.connection.object_server();
-        server.at(agent::PATH, Agent::new(out)).await.map(|_| ())
-    }
-
-    async fn pair(&self, device: &str) -> Result<(), String> {
-        self.pair_within(device, PAIRING_TIME).await
-    }
-
-    async fn pair_within(&self, device: &str, limit: Duration) -> Result<(), String> {
-        object(device)?;
-        self.register_agent().await?;
-        let proxy = self.proxy(device, DEVICE).await.map_err(|e| describe(&e))?;
-        let pairing = proxy.call::<_, _, ()>("Pair", &());
-        match timeout(limit, pairing).await {
-            Ok(Err(e)) if stale::is_stale_bond(&e) => {
-                return Err(self.drop_stale_bond(device).await);
-            }
-            Ok(result) => result.map_err(|e| describe(&e))?,
-            Err(_) => {
-                let _ = proxy.call::<_, _, ()>("CancelPairing", &()).await;
-                return Err(t!("pairing_timed_out").into_owned());
-            }
-        }
-        // Paired is what was asked for; a device that cannot be trusted is still paired.
-        let _ = self.set(device, DEVICE, "Trusted", true).await;
-        Ok(())
-    }
-
-    /// Tells BlueZ about the agent, so that it asks it, and not another, to carry out the
-    /// pairings this program starts. Done each time because BlueZ forgets agents when it
-    /// restarts, and BlueZ saying it already knows ours is fine.
-    async fn register_agent(&self) -> Result<(), String> {
-        let path = ObjectPath::try_from(agent::PATH).map_err(|e| e.to_string())?;
-        let manager = self
-            .proxy("/org/bluez", "org.bluez.AgentManager1")
-            .await
-            .map_err(|e| describe(&e))?;
-        let registered = manager
-            .call::<_, _, ()>("RegisterAgent", &(path, agent::CAPABILITY))
-            .await;
-        match registered {
-            Ok(()) => Ok(()),
-            Err(zbus::Error::MethodError(name, ..)) if name.ends_with(".AlreadyExists") => Ok(()),
-            Err(e) => Err(describe(&e)),
         }
     }
 
@@ -286,6 +233,7 @@ pub fn describe(error: &zbus::Error) -> String {
 
 pub mod discoverable;
 mod net;
+mod pairing;
 mod power;
 mod stale;
 

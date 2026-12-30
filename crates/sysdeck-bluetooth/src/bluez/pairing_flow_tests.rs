@@ -25,7 +25,8 @@ type Asked = Arc<Mutex<Vec<Ask>>>;
 /// waits for the user.
 async fn serve(bluez: &Bluez, answer: Option<Answer>, wait: Duration) -> Asked {
     let (tx, mut rx) = mpsc::channel(16);
-    let agent = Agent::waiting(Outbox::new("bluetooth", tx), wait);
+    let pairing = Arc::clone(&bluez.pairing);
+    let agent = Agent::waiting(Outbox::new("bluetooth", tx), wait, pairing);
     bluez
         .connection
         .object_server()
@@ -93,7 +94,8 @@ async fn confirming_the_number_pairs_and_trusts_the_device() {
             "RegisterAgent /org/sysdeck/bluetooth/agent KeyboardDisplay",
             "Pair",
             "RequestConfirmation 123456",
-            "Trusted true"
+            "Trusted true",
+            "UnregisterAgent /org/sysdeck/bluetooth/agent"
         ]
     );
     let asked = asked.lock().unwrap();
@@ -101,11 +103,48 @@ async fn confirming_the_number_pairs_and_trusts_the_device() {
 }
 
 #[tokio::test]
-async fn the_agent_is_registered_with_everything_it_can_do() {
+async fn the_agent_is_registered_with_everything_it_can_do_and_forgotten_after() {
     let (fake, _, _) = paired_with(Scenario::Confirm(1), Answer::Yes).await;
-    let agent = fake.agent().unwrap();
-    assert_eq!(agent.path, PATH);
-    assert_eq!(agent.capability, "KeyboardDisplay");
+    let registered = format!("RegisterAgent {PATH} KeyboardDisplay");
+    assert!(fake.log().contains(&registered));
+    assert_eq!(fake.agent(), None, "BlueZ asks it nothing more");
+}
+
+#[tokio::test]
+async fn a_question_that_is_not_from_bluez_or_not_of_the_pairing_is_refused() {
+    let fake = Fake::pairing(None, Scenario::Confirm(1)).await;
+    let bluez = Bluez::new(fake.bus.connect().await);
+    let asked = serve(&bluez, Some(Answer::Pin("1234".into())), WAIT).await;
+    let us = bluez.connection.unique_name().unwrap().to_string();
+    let ask_from = |caller: zbus::Connection, device: &'static str| {
+        let us = us.clone();
+        async move {
+            let agent = Proxy::new(&caller, us, PATH, "org.bluez.Agent1")
+                .await
+                .unwrap();
+            let device = ObjectPath::try_from(device).unwrap();
+            agent
+                .call::<_, _, String>("RequestPinCode", &(device,))
+                .await
+        }
+    };
+    // Not BlueZ, while it pairs or not.
+    let stranger = fake.bus.connect().await;
+    bluez.set_pairing(Some(NEW));
+    assert!(ask_from(stranger.clone(), NEW).await.is_err());
+    // BlueZ, but of no pairing, or of another device.
+    let as_bluez = fake.connection();
+    bluez.set_pairing(None);
+    assert!(ask_from(as_bluez.clone(), NEW).await.is_err());
+    bluez.set_pairing(Some("/org/bluez/hci0/dev_00_00_00_00_00_09"));
+    assert!(ask_from(as_bluez.clone(), NEW).await.is_err());
+    assert!(
+        asked.lock().unwrap().is_empty(),
+        "the user was asked nothing"
+    );
+    // BlueZ, of the pairing going on.
+    bluez.set_pairing(Some(NEW));
+    assert_eq!(ask_from(as_bluez, NEW).await.unwrap(), "1234");
 }
 
 #[tokio::test]
@@ -185,18 +224,14 @@ async fn with_nobody_to_answer_the_pairing_is_refused_and_the_question_taken_dow
 }
 
 #[tokio::test]
-async fn pairing_twice_registers_the_agent_once_and_does_not_mind() {
+async fn each_pairing_registers_the_agent_and_has_it_forgotten_after() {
     let fake = Fake::pairing(None, Scenario::Confirm(1)).await;
     let bluez = Bluez::new(fake.bus.connect().await);
     serve(&bluez, Some(Answer::Yes), WAIT).await;
     assert_eq!(bluez.run(&pair(NEW)).await, Ok(()));
     assert_eq!(bluez.run(&pair(NEW)).await, Ok(()));
-    let registrations = fake
-        .log()
-        .iter()
-        .filter(|l| l.starts_with("RegisterAgent"))
-        .count();
-    assert_eq!(registrations, 1);
+    let count = |what: &str| fake.log().iter().filter(|l| l.starts_with(what)).count();
+    assert_eq!((count("RegisterAgent"), count("UnregisterAgent")), (2, 2));
 }
 
 #[tokio::test]
