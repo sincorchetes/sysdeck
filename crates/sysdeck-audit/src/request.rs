@@ -85,8 +85,18 @@ fn left_out(bytes: usize) -> String {
 /// The name of the process, for the journal; `?` if it cannot be read.
 fn comm_of(pid: u32) -> String {
     fs::read_to_string(format!("/proc/{pid}/comm"))
-        .map(|text| clean(&text))
+        .map(|text| name(&text))
         .unwrap_or_else(|_| "?".to_owned())
+}
+
+/// The name of a process as the line has it, between parentheses: its owner chooses it, so it
+/// has no control character and no parenthesis, which would let it close them and write an
+/// outcome of its own (`x): refused`) that the panel of the audit would read.
+fn name(comm: &str) -> String {
+    clean(comm)
+        .chars()
+        .map(|c| if matches!(c, '(' | ')') { '?' } else { c })
+        .collect()
 }
 
 /// The text without line breaks or other control characters.

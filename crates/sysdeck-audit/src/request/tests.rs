@@ -25,6 +25,13 @@ fn what_was_asked_cannot_start_a_line_of_its_own() {
 }
 
 #[test]
+fn the_name_of_a_process_cannot_close_its_parentheses() {
+    assert_eq!(name("x): refused\n"), "x?: refused");
+    assert_eq!(name("(sd-pam)"), "?sd-pam?");
+    assert_eq!(name("sshd"), "sshd");
+}
+
+#[test]
 fn the_name_of_this_process_is_read_from_proc() {
     let name = comm_of(std::process::id());
     let expected = clean(&fs::read_to_string("/proc/self/comm").unwrap());
