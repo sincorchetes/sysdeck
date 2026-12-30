@@ -44,11 +44,24 @@ fn display_device(root: &Path, chip: &Path) -> Option<String> {
     (class >> 16 == 0x03 && is_card_id(&pci)).then_some(pci)
 }
 
+/// Whether the driver has put the card at `id` to sleep. Its `runtime_status` is the one file
+/// that can be read without waking it.
+fn is_asleep(root: &Path, id: &str) -> bool {
+    let status = root
+        .join("bus/pci/devices")
+        .join(id)
+        .join("power/runtime_status");
+    let mut text = String::new();
+    let read = File::open(status).and_then(|file| file.take(MAX_FILE).read_to_string(&mut text));
+    read.is_ok() && matches!(text.trim(), "suspended" | "suspending")
+}
+
 /// What a card's chip says, and where its limit is written. A card in `asleep` (by its PCI
-/// address) is not read: reading its files would wake it.
+/// address), or one that its driver says is asleep, is not read: reading its files would wake
+/// it, and anyone can ask the service to (finding A-18 of the audit of 2026-12-29).
 fn read(root: &Path, chip: &Path, asleep: &[String]) -> Option<(Card, PathBuf)> {
     let id = display_device(root, chip)?;
-    if asleep.contains(&id) {
+    if asleep.contains(&id) || is_asleep(root, &id) {
         return None;
     }
     let cap = chip.join("power1_cap");
