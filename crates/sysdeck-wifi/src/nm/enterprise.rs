@@ -6,7 +6,7 @@ use sysdeck_core::eap::{self, Eap, Method};
 use zbus::Variant;
 
 use super::{
-    connect::{hidden, profile_with},
+    connect::{NewProfile, hidden, profile_with},
     security::Section,
     *,
 };
@@ -65,6 +65,7 @@ impl NetworkManager {
         login: &Eap,
     ) -> Result<(), String> {
         let sections = sections(security, login)?;
+        let user = own_user();
         match target {
             Target::AccessPoint(path) => {
                 let access_point = object(path)?;
@@ -73,14 +74,42 @@ impl NetworkManager {
                     .await
                     .map_err(|e| describe(&e))?;
                 let profile = profile_with(&parse::raw_ssid(&announced), sections);
+                let profile = for_user(profile, user.as_deref());
                 self.add_and_activate(profile, interface, access_point)
                     .await
             }
             Target::Hidden(name) => {
                 let profile = hidden(profile_with(name.as_bytes(), sections));
+                let profile = for_user(profile, user.as_deref());
                 let any = ObjectPath::try_from("/").map_err(|e| e.to_string())?;
                 self.add_and_activate(profile, interface, any).await
             }
         }
     }
+}
+
+/// The longest name of a user that is put in a profile.
+const MOST_USER: usize = 64;
+
+/// The user of the TUI, as the session names them, if it is a plain name.
+fn own_user() -> Option<String> {
+    std::env::var("USER").ok().filter(|name| plain_user(name))
+}
+
+pub(super) fn plain_user(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= MOST_USER
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+}
+
+/// A login is the user's own: a profile with it is theirs alone to use, not one of the
+/// system that every user of the machine could bring up in their name (finding A-59 of the
+/// audit of 2026-12-29). Without a name for the user the profile stays of the system.
+pub(super) fn for_user(mut profile: NewProfile, user: Option<&str>) -> NewProfile {
+    if let (Some(user), Some(connection)) = (user, profile.get_mut("connection")) {
+        connection.insert("permissions", Variant::from(vec![format!("user:{user}")]));
+    }
+    profile
 }
