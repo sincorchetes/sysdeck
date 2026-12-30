@@ -29,6 +29,24 @@ fn a_shorter_and_a_longer_text_are_what_the_file_holds_afterwards() {
 }
 
 #[test]
+fn the_room_is_taken_without_changing_the_size() {
+    use std::os::unix::fs::MetadataExt;
+    let dir = TempDir::new("own-replace");
+    let path = file_with(&dir, "");
+    let file = OpenOptions::new().write(true).open(&path).unwrap();
+    reserve(&file, 0).unwrap();
+    assert_eq!(
+        file.metadata().unwrap().blocks(),
+        0,
+        "nothing is taken for nothing"
+    );
+    reserve(&file, 1 << 20).unwrap();
+    let meta = file.metadata().unwrap();
+    assert_eq!(meta.len(), 0);
+    assert!(meta.blocks() * 512 >= 1 << 20, "{} blocks", meta.blocks());
+}
+
+#[test]
 fn nothing_is_made_beside_the_file() {
     let dir = TempDir::new("own-replace");
     let path = file_with(&dir, "x = 1\n");

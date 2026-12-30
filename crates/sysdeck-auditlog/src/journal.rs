@@ -158,6 +158,7 @@ mod tests {
         assert!(is_request("uid 1000 asked \"set\": done"));
         assert!(!is_request("Started sysdeck service."));
         assert!(!is_request("asked uid 1"));
+        assert!(!is_request("uid 1000 said hello"));
     }
     #[test]
     fn a_request_is_refused_by_what_follows_what_it_asked_in_either_shape() {

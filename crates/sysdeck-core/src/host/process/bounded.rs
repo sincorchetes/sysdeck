@@ -17,7 +17,7 @@ pub const MOST_TEXT: u64 = 1024;
 /// who starts many processes with long command lines cannot make the list of the machine pass
 /// what one message of D-Bus carries, nor make the service keep hundreds of megabytes. The
 /// processes after it are listed by their name alone.
-pub const MOST_LISTED_TEXT: usize = 16 * 1024 * 1024;
+pub const MOST_LISTED_TEXT: usize = 16_777_216;
 /// The most that is read of `status` of a process, which has a line for each set of CPUs.
 pub const MOST_STATUS: u64 = 65_536;
 /// The most that is read of the `stat` of the machine, which has a line for each CPU and one
