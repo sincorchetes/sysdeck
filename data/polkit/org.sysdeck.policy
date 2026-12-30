@@ -275,7 +275,7 @@
 
   <action id="org.sysdeck.network.manage">
     <description>Change the network configuration</description>
-    <message>Authentication is required to change the network: $(change) $(interface)</message>
+    <message>Authentication is required to change the network of $(interface): $(change)</message>
     <defaults>
       <allow_any>auth_admin_keep</allow_any>
       <allow_inactive>auth_admin_keep</allow_inactive>

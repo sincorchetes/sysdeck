@@ -168,7 +168,7 @@ impl PackagesPanel {
                         key: key.armored().into_bytes(),
                         ..new.clone()
                     },
-                    fingerprint: key.fingerprint(),
+                    fingerprint: key.described(),
                 };
                 self.adding = None;
                 self.stage = Stage::Confirming(act, None);

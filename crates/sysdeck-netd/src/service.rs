@@ -111,7 +111,7 @@ where
         let change = Change::decode(&verb, &words)
             .ok_or_else(|| fdo::Error::InvalidArgs("not a change sysdeck makes".into()));
         let what = match &change {
-            Ok(change) => format!("network {} {}", change.encode().0, change.name()),
+            Ok(change) => format!("network {}", change.described()),
             Err(_) => "a network change that cannot be".to_owned(),
         };
         let result = self.start(change, interactive, &header, connection).await;
@@ -168,7 +168,7 @@ where
     ) -> fdo::Result<()> {
         let change = change?;
         let about = Details::none()
-            .with("change", change.encode().0)
+            .with("change", change.described())
             .with("interface", change.name());
         let action = ACTION_NETWORK_MANAGE;
         require_for(&self.authorizer, header, action, &about, interactive).await?;

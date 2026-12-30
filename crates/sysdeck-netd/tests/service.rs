@@ -124,7 +124,9 @@ async fn a_change_is_applied_and_kept_when_confirmed() {
     assert_eq!(*rig.applier.applied.lock().unwrap(), ["ens3"]);
     let policy = include_str!("../../../data/polkit/org.sysdeck.policy");
     assert_told(&rig.told, 0, &[], policy, ACTION_NETWORK_READ);
-    let change = [("change", off().encode().0), ("interface", "ens3")];
+    let said = off().described();
+    assert_eq!(said, "set-enabled ens3 off");
+    let change = [("change", said.as_str()), ("interface", "ens3")];
     assert_told(&rig.told, 1, &change, policy, ACTION_NETWORK_MANAGE);
 }
 

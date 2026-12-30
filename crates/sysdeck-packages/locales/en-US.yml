@@ -55,6 +55,7 @@ removing: "Removing %{name}"
 replacing: "Changing the version of %{name}"
 installed_done: "%{name} was installed."
 removed: "%{name} was removed."
+removed_added: "%{name} was removed, with its key. If dnf already used that key, rpm still trusts it for any package: rpmkeys --list shows it, and rpmkeys --delete takes it away."
 replaced: "The version of %{name} was changed."
 keys_repos: Repositories
 key_repos: The repositories

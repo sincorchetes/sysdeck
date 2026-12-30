@@ -55,6 +55,7 @@ removing: "Quitando %{name}"
 replacing: "Cambiando la versión de %{name}"
 installed_done: "Se ha instalado %{name}."
 removed: "Se ha quitado %{name}."
+removed_added: "Se ha quitado %{name}, con su clave. Si dnf ya usó esa clave, rpm aún confía en ella para cualquier paquete: rpmkeys --list la muestra, y rpmkeys --delete la quita."
 replaced: "Se ha cambiado la versión de %{name}."
 keys_repos: Repositorios
 key_repos: Los repositorios
