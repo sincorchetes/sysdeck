@@ -189,32 +189,4 @@ pub(crate) fn closes_on_exec(info: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_flag_of_close_on_exec_is_read_from_the_octal_line() {
-        assert!(closes_on_exec("pos:\t0\nflags:\t02100002\nmnt_id:\t30\n"));
-        assert!(closes_on_exec("flags:\t02000000"));
-        assert!(!closes_on_exec("pos:\t0\nflags:\t0100002\nmnt_id:\t30\n"));
-        assert!(!closes_on_exec("flags:\t01000000"));
-        assert!(!closes_on_exec("flags:\tnot octal"));
-        assert!(!closes_on_exec("pos:\t0\n"));
-    }
-
-    #[test]
-    fn a_descriptor_of_the_process_is_told_by_whether_it_closes_on_exec() {
-        let listed = Os.inherited_descriptors().unwrap();
-        // std opens its files closed on exec.
-        let file = std::fs::File::open("/dev/null").unwrap();
-        let number = std::os::fd::AsRawFd::as_raw_fd(&file);
-        assert!(!Os.inherited_descriptors().unwrap().contains(&number));
-        // A copy made with `dup` stays open across exec, and is.
-        let kept = nix::unistd::dup(&file).unwrap();
-        let kept_number = std::os::fd::AsRawFd::as_raw_fd(&kept);
-        assert!(Os.inherited_descriptors().unwrap().contains(&kept_number));
-        drop(kept);
-        assert!(!Os.inherited_descriptors().unwrap().contains(&kept_number));
-        assert!(listed.iter().all(|n| *n > 2));
-    }
-}
+mod tests;
