@@ -88,12 +88,20 @@ fn the_wait_is_counted_from_when_the_last_one_ended() {
 }
 
 #[test]
-fn a_login_that_works_forgets_them_and_so_does_a_quarter_of_an_hour() {
+fn a_login_that_works_forgets_nothing_and_a_quarter_of_an_hour_forgets_them() {
+    // Someone with an account of their own logs in after six wrong guesses at another one: the
+    // wait they earned stays (finding A-37).
     let mut limit = roomy();
     let then = nobody_times(&mut limit, Instant::now(), 6);
     assert_eq!(limit.admit(then), seconds(40));
     limit.ended(then, Ended::LoggedIn);
-    assert_eq!(limit.admit(then), Duration::ZERO);
+    assert_eq!(limit.admit(then), seconds(40));
+    limit.ended(then, Ended::Nobody);
+    assert_eq!(
+        limit.admit(then),
+        seconds(60),
+        "and the next wrong one counts on from there"
+    );
 
     let mut limit = roomy();
     let then = nobody_times(&mut limit, Instant::now(), 6);

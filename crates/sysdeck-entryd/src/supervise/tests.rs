@@ -95,7 +95,7 @@ fn past_the_limit_the_worker_waits() {
 }
 
 #[test]
-fn conversations_that_end_with_nobody_logged_in_make_the_next_one_wait_and_a_login_does_not() {
+fn conversations_that_end_with_nobody_logged_in_make_the_next_one_wait_and_a_login_forgets_none() {
     // 0x300 is an exit with code 3, which is what the worker says then.
     let mut host = Fake {
         worker: Some(0x300),
@@ -118,12 +118,18 @@ fn conversations_that_end_with_nobody_logged_in_make_the_next_one_wait_and_a_log
         1
     );
 
-    // A login that worked, and the next conversation is served at once.
+    // A login that worked wipes nothing of the wait (finding A-37): the next one waits too.
     host.worker = Some(0);
     handle_one(&mut host, &mut limit, me());
     host.log.clear();
-    assert_eq!(handle_one(&mut host, &mut limit, me()), "");
-    assert_eq!(host.log, ["worker"]);
+    assert!(handle_one(&mut host, &mut limit, me()).contains("waiting"));
+    assert!(
+        host.log
+            .first()
+            .is_some_and(|line| line.starts_with("pause")),
+        "{:?}",
+        host.log
+    );
 }
 
 #[test]
