@@ -1,6 +1,25 @@
 //! Deleting an account only if it is still the one the user confirmed.
 
-use super::{tests::fake, *};
+use super::{
+    tests::{fake, fake_with_polkit},
+    *,
+};
+
+#[tokio::test]
+async fn an_account_is_not_deleted_when_polkit_says_no() {
+    let fake = fake_with_polkit(false, (false, true)).await;
+    let result = fake
+        .bus
+        .act(Action::Delete {
+            uid: 1001,
+            name: "bob".into(),
+            home: "/home/bob".into(),
+            remove_files: true,
+        })
+        .await;
+    assert!(result.is_err());
+    assert!(fake.calls.lock().unwrap().is_empty(), "nothing deleted");
+}
 
 #[tokio::test]
 async fn an_account_that_is_not_the_one_confirmed_any_more_is_not_deleted() {

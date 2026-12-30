@@ -8153,6 +8153,7 @@ dependencies = [
  "futures-util",
  "ratatui",
  "rust-i18n",
+ "sysdeck-authz",
  "sysdeck-core",
  "sysdeck-panel",
  "sysdeck-testutil",
