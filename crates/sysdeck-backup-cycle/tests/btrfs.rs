@@ -42,8 +42,10 @@ fn the_run_gives_back_the_mount_then_the_snapshot_then_the_top() {
     let log = machine.log();
     let at = |prefix: &str| log.iter().rposition(|l| l.starts_with(prefix)).unwrap();
     let last_unmounts: Vec<&String> = log.iter().filter(|l| l.starts_with("unmount ")).collect();
-    assert!(last_unmounts[1].ends_with("00000000000000ab"), "{log:?}");
-    assert!(last_unmounts[2].ends_with("-top"), "{log:?}");
+    // The top is let go after the pin, and again before the copy (finding A-32).
+    assert!(last_unmounts[1].ends_with("-top"), "{log:?}");
+    assert!(last_unmounts[2].ends_with("00000000000000ab"), "{log:?}");
+    assert!(last_unmounts[3].ends_with("-top"), "{log:?}");
     assert!(at("unmount ") > at("destroy "), "{log:?}");
     assert!(at("destroy ") > at("mount_snapshot "), "{log:?}");
 }
