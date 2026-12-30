@@ -74,13 +74,13 @@ impl NetworkManager {
                     .await
                     .map_err(|e| describe(&e))?;
                 let profile = profile_with(&parse::raw_ssid(&announced), sections);
-                let profile = for_user(profile, user.as_deref());
+                let profile = for_user(profile, user.as_deref())?;
                 self.add_and_activate(profile, interface, access_point)
                     .await
             }
             Target::Hidden(name) => {
                 let profile = hidden(profile_with(name.as_bytes(), sections));
-                let profile = for_user(profile, user.as_deref());
+                let profile = for_user(profile, user.as_deref())?;
                 let any = ObjectPath::try_from("/").map_err(|e| e.to_string())?;
                 self.add_and_activate(profile, interface, any).await
             }
@@ -91,13 +91,16 @@ impl NetworkManager {
 /// A login is the user's own: a profile with it is theirs alone to use, not one of the
 /// system that every user of the machine could bring up in their name (finding A-59 of the
 /// audit of 2026-12-29). The name and the rule are the ones the wired profiles use
-/// (`sysdeck_core::eap`). Without a name for the user the profile stays of the system.
-pub(super) fn for_user(mut profile: NewProfile, user: Option<&str>) -> NewProfile {
-    if let (Some(user), Some(connection)) = (
-        user.filter(|name| eap::plain_user(name)),
-        profile.get_mut("connection"),
-    ) {
-        connection.insert("permissions", Variant::from(eap::of_user(user)));
-    }
+/// (`sysdeck_core::eap`). Without a plain name for the user, or for root, nothing is saved, as for
+/// a wired login (S-06): a profile of the system with the password in it would let every user of
+/// the machine log in to the network as this one (decided 2026-12-30, network.md).
+pub(super) fn for_user(mut profile: NewProfile, user: Option<&str>) -> Result<NewProfile, String> {
+    let user = user
+        .filter(|name| eap::plain_user(name))
+        .ok_or_else(|| t!("eap_no_user").into_owned())?;
     profile
+        .entry("connection")
+        .or_default()
+        .insert("permissions", Variant::from(eap::of_user(user)));
+    Ok(profile)
 }

@@ -54,6 +54,7 @@ not_valid: Those settings are not valid.
 wep_refused: "A WEP key has 5 or 13 characters, or 10 or 26 hexadecimal digits."
 login_title: "Login to %{name}"
 eap_invalid: That login is not valid.
+eap_no_user: "The login was not saved: the name of your user cannot be written in the profile, and the profile must be yours alone."
 suite_b_needs_tls: WPA3 Enterprise 192-bit logs in with a certificate (TLS).
 key_settings: Edit how the saved network behaves (automatic connection, priority, metered, hardware address, access point, band, power saving)
 settings_title: "Settings of %{name}"

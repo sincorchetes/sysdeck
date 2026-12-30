@@ -207,7 +207,7 @@ mod check;
 mod save;
 
 pub use check::{is_domain, is_path, is_secret, is_text, validate};
-pub use save::{LoginError, of_user, own_user, plain_user, save_login};
+pub use save::{LoginError, of_user, own_user, plain_user, save_login, user_named};
 
 #[cfg(test)]
 mod tests;

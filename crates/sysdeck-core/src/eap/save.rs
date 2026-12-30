@@ -16,9 +16,18 @@ const MOST_USER: usize = 64;
 /// Why the login of a profile cannot be saved.
 pub type LoginError = ProfileError<Invalid>;
 
-/// The user of the program, as the session names them, if it is a plain name.
+/// The user of the program, as the session names them, if it is a plain name. Never root: a
+/// login is a person's, and the dashboard of root is nobody's session to save it in.
 pub fn own_user() -> Option<String> {
-    std::env::var("USER").ok().filter(|name| plain_user(name))
+    user_named(
+        rustix::process::getuid().is_root(),
+        std::env::var("USER").ok(),
+    )
+}
+
+/// The name a profile may be made the user's with: a plain one, and none for root.
+pub fn user_named(root: bool, name: Option<String>) -> Option<String> {
+    name.filter(|name| !root && plain_user(name))
 }
 
 /// A name that can go in `connection.permissions`: letters, digits, `_`, `-` and `.`, bounded.
