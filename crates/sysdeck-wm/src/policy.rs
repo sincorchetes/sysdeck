@@ -120,8 +120,19 @@ fn untrusted(file: &File, owner: u32) -> Result<(), String> {
 /// The policy in `path`, whose owner must be `owner`. No file is everything on; a file that is
 /// not trusted, or has a mistake, is everything off.
 pub fn load(path: &Path, owner: u32) -> Policy {
-    let Ok(mut file) = File::open(path) else {
-        return Policy::default();
+    let mut file = match File::open(path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Policy::default(),
+        // There, and not to be read (a mode of root's, a folder closed, a policy of SELinux or
+        // AppArmor): a policy that cannot be read is no reason to have none (finding A-44 of the
+        // audit of 2026-12-29).
+        Err(error) => {
+            eprintln!(
+                "sysdeck-wm: {} cannot be opened: {error}; the strictest policy applies",
+                path.display()
+            );
+            return Policy::STRICT;
+        }
     };
     if let Err(why) = untrusted(&file, owner) {
         eprintln!(

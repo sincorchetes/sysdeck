@@ -103,6 +103,17 @@ fn a_file_that_cannot_be_trusted_is_obeyed_in_the_strictest_way() {
 }
 
 #[test]
+fn a_file_that_is_there_and_cannot_be_opened_is_obeyed_in_the_strictest_way() {
+    // Root opens anything: there is nothing to refuse it with.
+    if rustix::process::geteuid().is_root() {
+        return;
+    }
+    let folder = Folder::new();
+    let (path, owner) = folder.file("screen-capture on\n", 0o000);
+    assert_eq!(load(&path, owner), Policy::STRICT);
+}
+
+#[test]
 fn a_file_with_a_mistake_is_obeyed_in_the_strictest_way_and_not_ignored() {
     let folder = Folder::new();
     let (path, owner) = folder.file("screen-capture on\nnonsense\n", 0o644);
