@@ -7,12 +7,14 @@
 //! done to the files is in [`crate::ops`].
 
 use std::{
-    fs::{self, File},
+    fs::{self, OpenOptions},
     io::{self, Read},
-    os::unix::fs::PermissionsExt,
+    os::unix::fs::{OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
     time::SystemTime,
 };
+
+use rustix::fs::OFlags;
 
 use crate::{
     model::{Entry, Kind, Listing, MAX_ENTRIES, Preview, Target, clean},
@@ -161,16 +163,24 @@ impl Filesystem for Disk {
 }
 
 /// The start of a file. Only a regular file is opened: opening a pipe or a device can wait
-/// for ever. A link is followed to what it leads to.
+/// for ever. A link is followed to what it leads to. The open does not wait, and what was
+/// opened is looked at again, in case a pipe took the place of the file after it was looked at
+/// (finding A-56 of the audit of 2026-12-29).
 fn read_file(path: &Path) -> io::Result<Preview> {
-    let size = fs::metadata(path)?;
+    if !fs::metadata(path)?.is_file() {
+        return Ok(Preview::Special);
+    }
+    let flags = i32::try_from(OFlags::NONBLOCK.bits()).unwrap_or(0);
+    let file = OpenOptions::new()
+        .read(true)
+        .custom_flags(flags)
+        .open(path)?;
+    let size = file.metadata()?;
     if !size.is_file() {
         return Ok(Preview::Special);
     }
     let mut head = Vec::new();
-    File::open(path)?
-        .take(MAX_BYTES as u64)
-        .read_to_end(&mut head)?;
+    file.take(MAX_BYTES as u64).read_to_end(&mut head)?;
     let has_more = size.len() > head.len() as u64;
     Ok(match preview::text(&head, has_more) {
         Some((lines, more)) => Preview::Text { lines, more },
