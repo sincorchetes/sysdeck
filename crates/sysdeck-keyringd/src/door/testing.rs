@@ -5,35 +5,25 @@
 
 use std::{
     fs,
-    os::unix::{fs::MetadataExt, fs::PermissionsExt, net::UnixListener},
+    os::unix::{fs::PermissionsExt, net::UnixListener},
     path::Path,
     sync::Arc,
-    thread,
     time::Duration,
 };
 
 use sysdeck_core::keyring::door as place;
-use sysdeck_owners::{Owners, Probe, channel, serve};
+use sysdeck_owners::{Owners, Probe, door::Probes, testing};
 
 use crate::{
+    prompt::Inside,
     service::{Service, unsaved::Unsaved},
     shared::Shared,
 };
 
 /// The probe of the test, for the program that runs it, which the user keeps.
 fn probe() -> std::io::Result<Arc<Probe>> {
-    let exe = std::env::current_exe()?;
-    let name: &'static str = exe
-        .file_name()
-        .and_then(|name| name.to_str())
-        .ok_or_else(|| std::io::Error::other("a program with no name"))?
-        .to_owned()
-        .leak();
-    let trusted = fs::metadata(&exe)?.uid();
-    let (ours, theirs) = channel::pair()?;
-    channel::bound_the_wait(&ours, Duration::from_secs(20))?;
-    thread::spawn(move || serve::serve(&theirs, Path::new("/proc"), trusted, &[name]));
-    Ok(Arc::new(Probe::over(ours, None)))
+    testing::probe_of_this_program()
+        .ok_or_else(|| std::io::Error::other("this program is not kept as an installed one is"))
 }
 
 /// The runtime folder of the bus at `address` (`unix:path=<folder>/<socket>`).
@@ -52,11 +42,19 @@ pub fn open(runtime: &Path, shared: Arc<Shared>, owners: Arc<dyn Owners>) -> std
     fs::create_dir_all(folder)?;
     fs::set_permissions(folder, fs::Permissions::from_mode(0o700))?;
     let listener = UnixListener::bind(&socket)?;
-    tokio::spawn(super::serve(listener, probe()?, move || {
-        (
-            Service::new(shared.clone(), owners.clone()),
-            Unsaved::new(shared.clone(), owners.clone()),
-        )
-    }));
+    let probes = Probes {
+        owner: Some(probe()?),
+        prompter: None,
+    };
+    let serving = super::Serving {
+        owners: Box::new(move || {
+            (
+                Service::new(shared.clone(), owners.clone()),
+                Unsaved::new(shared.clone(), owners.clone()),
+            )
+        }),
+        prompter: Arc::new(Inside::new(|| Box::pin(async { true }), Duration::ZERO)),
+    };
+    tokio::spawn(super::serve(listener, probes, serving));
     Ok(())
 }

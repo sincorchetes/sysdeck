@@ -5,15 +5,10 @@
 use std::{collections::HashMap, sync::Arc};
 
 use futures_util::future::BoxFuture;
-use sysdeck_core::keyring::prompt::{Action, Kind, PrompterProxy, Verdict, detail};
-use zbus::{Connection, names::BusName};
+use sysdeck_core::keyring::prompt::{Action, Kind, Verdict, detail};
 use zeroize::Zeroizing;
 
-pub use desk::Desk;
-#[cfg(test)]
-use identity::MOST_REMEMBERED;
-use identity::owner_of_the_prompter;
-pub use identity::{Identity, Installed, PROGRAM, Remembered};
+pub use inside::{Inside, PROGRAM, Seat, WAIT};
 
 use crate::{
     pipe,
@@ -157,75 +152,29 @@ impl Prompter for Nobody {
     }
 }
 
-/// The prompter that the session bus has: `sysdeck-keyring-prompt`, which the bus starts.
+/// The prompter that came in at the door of the keyring: `sysdeck-keyring-prompt`, which the
+/// bus starts and the probe of programs told to be the installed file (`inside`).
 ///
-/// Every question, the password too, is asked only with an `Identity`, and only of the
-/// connection that the identity says is the installed prompter. A box that is not ours and asks
-/// for the password of the vault is the box the user types it into: it would keep the password,
-/// or choose it when the vault is made (audit of 2026-12-30, S-05; before, only "may this
-/// program?" was asked so, on the reasoning that a wrong answer to the password gains nothing).
-pub struct OnTheBus {
-    connection: Connection,
-    identity: Option<Arc<dyn Identity>>,
-}
-
-impl OnTheBus {
-    /// With no identity: nobody is asked anything.
-    pub fn new(connection: Connection) -> Self {
-        Self {
-            connection,
-            identity: None,
-        }
-    }
-
-    /// Asks the prompter that `identity` tells.
-    pub fn telling(connection: Connection, identity: Arc<dyn Identity>) -> Self {
-        Self {
-            connection,
-            identity: Some(identity),
-        }
-    }
-
-    /// The prompter to ask: the connection that holds the name now, if it is the installed one. It is addressed by its own name on the bus, so that whoever takes
-    /// the well-known name afterwards is not the one that is asked.
-    async fn told_prompter(&self) -> Result<PrompterProxy<'_>, Unreachable> {
-        let identity = self.identity.as_ref().ok_or(Unreachable)?;
-        let owner = owner_of_the_prompter(&self.connection)
-            .await
-            .ok_or(Unreachable)?;
-        if !identity.is_the_prompter(&owner).await {
-            return Err(Unreachable);
-        }
-        let owner = BusName::try_from(owner).map_err(|_| Unreachable)?;
-        PrompterProxy::builder(&self.connection)
-            .destination(owner)
-            .build()
-            .await
-            .map_err(|_| Unreachable)
-    }
-}
-
-impl Prompter for OnTheBus {
+/// Every question, the password too, is asked only of it. A box that is not ours and asks for the
+/// password of the vault is the box the user types it into: it would keep the password, or choose
+/// it when the vault is made (audit of 2026-12-30, S-05; N-01 for how a name of the bus was not
+/// enough to tell it).
+impl Prompter for Inside {
     fn ask(
         &self,
         kind: Kind,
         attempts_left: Option<u32>,
         login_changed: bool,
     ) -> BoxFuture<'_, Result<Option<Zeroizing<String>>, Unreachable>> {
+        let mut details = HashMap::new();
+        if let Some(left) = attempts_left {
+            details.insert(detail::ATTEMPTS_LEFT.to_owned(), left.to_string());
+        }
+        if login_changed {
+            details.insert(detail::LOGIN_CHANGED.to_owned(), "1".to_owned());
+        }
         Box::pin(async move {
-            let prompter = self.told_prompter().await?;
-            let mut details = HashMap::new();
-            if let Some(left) = attempts_left {
-                details.insert(detail::ATTEMPTS_LEFT.to_owned(), left.to_string());
-            }
-            if login_changed {
-                details.insert(detail::LOGIN_CHANGED.to_owned(), "1".to_owned());
-            }
-            let (answered, fd) = prompter
-                .ask(kind.name(), details)
-                .await
-                .map_err(|_| Unreachable)?;
-            let text = pipe::take(fd.into()).map_err(|_| Unreachable)?;
+            let (answered, text) = self.asked(kind, details).await?;
             Ok(answered.then_some(text))
         })
     }
@@ -240,12 +189,7 @@ impl Prompter for OnTheBus {
             (detail::ACTION.to_owned(), action.word().to_owned()),
         ]);
         Box::pin(async move {
-            let prompter = self.told_prompter().await?;
-            let (answered, fd) = prompter
-                .ask(Kind::Allow.name(), details)
-                .await
-                .map_err(|_| Unreachable)?;
-            let word = pipe::take(fd.into()).map_err(|_| Unreachable)?;
+            let (answered, word) = self.asked(Kind::Allow, details).await?;
             if !answered {
                 return Ok(None);
             }
@@ -255,19 +199,30 @@ impl Prompter for OnTheBus {
 
     fn new_login(&self) -> BoxFuture<'_, Result<Option<Zeroizing<String>>, Unreachable>> {
         Box::pin(async move {
-            let prompter = self.told_prompter().await?;
-            let (answered, fd) = prompter
-                .ask(Kind::Login.name(), HashMap::new())
-                .await
-                .map_err(|_| Unreachable)?;
-            let typed = pipe::take(fd.into()).map_err(|_| Unreachable)?;
+            let (answered, typed) = self.asked(Kind::Login, HashMap::new()).await?;
             Ok(answered.then_some(typed))
         })
     }
 }
 
-mod desk;
-mod identity;
+impl Inside {
+    /// Asks the prompter inside, or one that comes in now: whether it was answered, and what.
+    async fn asked(
+        &self,
+        kind: Kind,
+        details: HashMap<String, String>,
+    ) -> Result<(bool, Zeroizing<String>), Unreachable> {
+        let prompter = self.prompter().await?;
+        let (answered, fd) = prompter
+            .ask(kind.name(), details)
+            .await
+            .map_err(|_| Unreachable)?;
+        let text = pipe::take(fd.into()).map_err(|_| Unreachable)?;
+        Ok((answered, text))
+    }
+}
+
+mod inside;
 
 #[cfg(test)]
 pub(crate) mod tests;
@@ -279,7 +234,4 @@ mod allow_tests;
 mod login_tests;
 
 #[cfg(test)]
-mod identity_tests;
-
-#[cfg(test)]
-mod installed_tests;
+pub(crate) mod seated;

@@ -285,6 +285,11 @@ exclude_re = [
     # of exactly a request (`* 1`) gets the longer one cut, which the kernel says (`TRUNC`), and it
     # is refused the same.
     "sysdeck-owners/src/serve.rs:.*replace \\+ with \\* in serve",
+    # Reads `XDG_RUNTIME_DIR` and hands it to `runtime_from`, which is tried; what the variable is
+    # depends on the machine the tests run on, so no test can say what the answer must be.
+    "sysdeck-core/src/keyring/door.rs:.*replace runtime -> Option<PathBuf>",
+    # One line of the journal of the keyring, who and what, and nothing else (`who` is tried).
+    "sysdeck-keyringd/src/service/support.rs:.*replace note with \\(\\)",
     # The same for the deadline of a command of the backups.
     "sysdeck-backup-proc/src/lib.rs:.*replace < with <= in bounded",
     # The probe of the helper of the sessions that nothing can take root back: for a user every way

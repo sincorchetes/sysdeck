@@ -18,12 +18,22 @@ pub struct TempDir {
 
 impl TempDir {
     pub fn new(what: &str) -> Self {
+        Self::under(&std::env::temp_dir(), what)
+    }
+
+    /// The same in `/tmp` and not in `TMPDIR`, for a folder that holds a socket: the path of a
+    /// socket has to be short (108 bytes), and `TMPDIR` can be long (`cargo mutants` sets one).
+    pub fn for_sockets(what: &str) -> Self {
+        Self::under(Path::new("/tmp"), what)
+    }
+
+    fn under(base: &Path, what: &str) -> Self {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.subsec_nanos());
         for _ in 0..100 {
             let n = MADE.fetch_add(1, Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!(
+            let path = base.join(format!(
                 "sysdeck-{what}-{}-{n}-{:x}",
                 std::process::id(),
                 nanos.wrapping_mul(n + 1)
@@ -78,6 +88,13 @@ mod tests {
         let gone = first.path().to_owned();
         drop(first);
         assert!(!gone.exists() && second.path().exists());
+    }
+
+    #[test]
+    fn a_folder_for_sockets_is_in_tmp_whatever_tmpdir_says() {
+        let dir = TempDir::for_sockets("s");
+        assert_eq!(dir.path().parent(), Some(Path::new("/tmp")));
+        assert!(dir.path().is_dir());
     }
 
     #[test]

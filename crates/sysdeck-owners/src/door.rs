@@ -110,18 +110,28 @@ pub async fn connection(
     role: Role,
     private: impl FnOnce() + Send + 'static,
 ) -> zbus::Result<zbus::Connection> {
+    let stream = let_in(path, role, private).await?;
+    zbus::connection::Builder::unix_stream(stream)
+        .p2p()
+        .build()
+        .await
+}
+
+/// [`knock`] on a thread of its own, for a client that puts D-Bus on the socket itself: one that
+/// serves objects on it, or looks at who listens first.
+pub async fn let_in(
+    path: &Path,
+    role: Role,
+    private: impl FnOnce() + Send + 'static,
+) -> zbus::Result<UnixStream> {
     let path = path.to_owned();
     let (done, knocked) = tokio::sync::oneshot::channel();
     std::thread::spawn(move || {
         let _ = done.send(knock(&path, role, private));
     });
-    let stream = knocked
+    Ok(knocked
         .await
-        .map_err(|_| zbus::Error::Failure("the door was not knocked at".into()))??;
-    zbus::connection::Builder::unix_stream(stream)
-        .p2p()
-        .build()
-        .await
+        .map_err(|_| zbus::Error::Failure("the door was not knocked at".into()))??)
 }
 
 /// Reads exactly `frame`, or fails: a door that says something else, or closes, did not let in.

@@ -6,7 +6,7 @@ license.workspace = true
 
 [features]
 # The door for the tests of the owners of the keyring (`door::testing`); never in the service.
-testing = []
+testing = ["sysdeck-owners/testing"]
 
 [dependencies]
 sysdeck-cli.workspace = true
@@ -27,6 +27,7 @@ zeroize = "1"
 [dev-dependencies]
 rustix = { workspace = true, features = ["fs", "pipe"] }
 sysdeck-testutil.workspace = true
+sysdeck-owners = { workspace = true, features = ["testing"] }
 
 [lints]
 workspace = true

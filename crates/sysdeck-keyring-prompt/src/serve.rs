@@ -1,6 +1,7 @@
-//! `org.sysdeck.KeyringPrompt1` on the session bus: the keyring asks, the box on the screen
-//! answers. What the user types goes back to the keyring in a pipe, so only the keyring may
-//! ask: a call from any other program of the session is refused before a box is shown.
+//! `org.sysdeck.KeyringPrompt1` on the connection to the door of the keyring: the keyring asks,
+//! the box on the screen answers. What the user types goes back to the keyring in a pipe, so only
+//! the keyring may ask: it is served on no bus, only on the connection that `door` made to the
+//! keyring, peer to peer, so nobody else can call it.
 
 use std::{
     collections::HashMap,
@@ -10,15 +11,12 @@ use std::{
     },
 };
 
-use sysdeck_core::{
-    dbus::owner::{Refused, require_owner},
-    keyring::{
-        self, pipe,
-        prompt::{Action, Kind, NAME, PATH, detail},
-    },
+use sysdeck_core::keyring::{
+    pipe,
+    prompt::{Action, Kind, detail},
 };
 use tokio::sync::oneshot;
-use zbus::{Connection, OwnedFd, fdo, interface, message::Header};
+use zbus::{OwnedFd, fdo, interface};
 
 use crate::ask::{Question, Wants};
 
@@ -72,12 +70,7 @@ impl Prompter {
         &self,
         kind: &str,
         details: HashMap<String, String>,
-        #[zbus(header)] header: Header<'_>,
-        #[zbus(connection)] connection: &Connection,
     ) -> fdo::Result<(bool, OwnedFd)> {
-        require_owner(connection, header.sender(), keyring::NAME)
-            .await
-            .map_err(|Refused(why)| fdo::Error::AccessDenied(why))?;
         let kind =
             Kind::parse(kind).ok_or_else(|| fdo::Error::InvalidArgs("not a question".into()))?;
         let attempts_left = details
@@ -114,19 +107,32 @@ impl Prompter {
     }
 }
 
-/// Serves the prompter on `connection` and takes its name. `tell` puts a question on the
-/// screen.
-pub async fn serve(
-    connection: &Connection,
-    tell: impl Fn(Question) -> bool + Send + Sync + 'static,
-) -> zbus::Result<()> {
-    let prompter = Prompter {
+/// The prompter, which `tell` puts the questions of on the screen.
+pub fn prompter(tell: impl Fn(Question) -> bool + Send + Sync + 'static) -> Prompter {
+    Prompter {
         tell: Box::new(tell),
         busy: Arc::default(),
-    };
-    connection.object_server().at(PATH, prompter).await?;
-    connection.request_name(NAME).await?;
-    Ok(())
+    }
+}
+
+/// For the tests: the prompter of `tell` served on one end of a pair of sockets, peer to peer as
+/// at the door, and the other end, which is the keyring's.
+#[cfg(test)]
+pub async fn served(
+    tell: impl Fn(Question) -> bool + Send + Sync + 'static,
+) -> (zbus::Connection, zbus::Connection) {
+    use zbus::connection::Builder;
+    let (keyring, ours) = std::os::unix::net::UnixStream::pair().unwrap();
+    let keyring = Builder::unix_stream(keyring)
+        .server(zbus::Guid::generate())
+        .p2p()
+        .build();
+    let ours = Builder::unix_stream(ours)
+        .p2p()
+        .serve_at(sysdeck_core::keyring::prompt::PATH, prompter(tell))
+        .build();
+    let (keyring, ours) = tokio::join!(keyring, ours);
+    (ours.unwrap(), keyring.unwrap())
 }
 
 #[cfg(test)]
