@@ -161,3 +161,12 @@ fn what_the_runner_left_out_is_said_with_the_lines_and_read_back() {
     written.push("volume\ttank\t1".into());
     assert_eq!(Listing::parse(&written).left_out, 4);
 }
+
+#[test]
+fn the_snapshots_have_a_most_of_their_own() {
+    let many: Vec<String> = (0..=MAX_ENTRIES)
+        .map(|n| format!("snapshot\ttank/a@s{n}\t1\t{}", n + 1))
+        .collect();
+    let read = Listing::parse(&many);
+    assert_eq!((read.snapshots.len(), read.left_out), (MAX_ENTRIES, 1));
+}

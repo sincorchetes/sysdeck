@@ -273,3 +273,23 @@ fn the_member_of_a_group_is_never_wiped_though_nothing_of_it_is_mounted() {
     };
     assert_eq!(check_delete_partition(&free, &plain), Ok(()));
 }
+
+#[test]
+fn a_partition_with_only_its_swap_on_is_in_use() {
+    let mut swap = block("/b/sdc2", "/dev/sdc2");
+    swap.swap_active = true;
+    swap.partition = Some(PartitionInfo {
+        number: 2,
+        offset: ALIGN,
+        size: 50 * ALIGN,
+        name: String::new(),
+        part_uuid: String::new(),
+        table_block: "/b/sdc".into(),
+        is_container: false,
+    });
+    let snap = Snapshot {
+        drives: Vec::new(),
+        blocks: vec![swap.clone()],
+    };
+    assert_eq!(check_delete_partition(&snap, &swap), Err(Denial::InUse));
+}

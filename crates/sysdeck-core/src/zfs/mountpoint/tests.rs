@@ -60,3 +60,11 @@ fn a_folder_on_the_way_that_another_may_change_is_refused() {
     assert!(plain_on_disk(dir.path(), "/shared/data", other).is_err());
     assert_eq!(plain_on_disk(dir.path(), "/shared/data", me(&dir)), Ok(()));
 }
+
+#[test]
+fn a_part_that_cannot_be_looked_at_is_refused() {
+    let dir = TempDir::new("zfs-mountpoint");
+    fs::write(dir.path().join("file"), "").unwrap();
+    // Below a plain file: the kernel says it is not a folder, not that it is not there.
+    assert!(plain_on_disk(dir.path(), "/file/data", me(&dir)).is_err());
+}
