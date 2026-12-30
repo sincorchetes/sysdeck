@@ -76,3 +76,4 @@ settings_not_wired: This is not a wired profile.
 key_login: "Make the profile log in (802.1X: user and password, or certificates), as networks that check who connects ask for"
 login_title: "Login of %{name}"
 eap_invalid: That login is not valid.
+eap_no_user: "The login was not saved: the name of your user cannot be written in the profile, and the profile must be yours alone."

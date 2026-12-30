@@ -76,3 +76,4 @@ settings_not_wired: Este no es un perfil cableado.
 key_login: "Hacer que el perfil se identifique (802.1X: usuario y contraseña, o certificados), como piden las redes que comprueban quién se conecta"
 login_title: "Acceso de %{name}"
 eap_invalid: Ese acceso no es válido.
+eap_no_user: "No se guardó el acceso: el nombre de tu usuario no se puede escribir en el perfil, y el perfil debe ser solo tuyo."

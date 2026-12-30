@@ -142,19 +142,35 @@ async fn try_password(
     .await
 }
 
+/// There is nobody to ask: every question is `Unreachable`. For a service that was not given a
+/// prompter.
+pub struct Nobody;
+
+impl Prompter for Nobody {
+    fn ask(
+        &self,
+        _kind: Kind,
+        _attempts_left: Option<u32>,
+        _login_changed: bool,
+    ) -> BoxFuture<'_, Result<Option<Zeroizing<String>>, Unreachable>> {
+        Box::pin(async { Err(Unreachable) })
+    }
+}
+
 /// The prompter that the session bus has: `sysdeck-keyring-prompt`, which the bus starts.
 ///
-/// A question for a password goes to whoever holds its name: what comes back is tried against
-/// the vault, so a prompter that is not ours gains nothing by answering. The question "may this
-/// program?" is different, since its answer is believed: it is asked only with an `Identity`,
-/// and only of the connection that the identity says is the installed prompter.
+/// Every question, the password too, is asked only with an `Identity`, and only of the
+/// connection that the identity says is the installed prompter. A box that is not ours and asks
+/// for the password of the vault is the box the user types it into: it would keep the password,
+/// or choose it when the vault is made (audit of 2026-12-30, S-05; before, only "may this
+/// program?" was asked so, on the reasoning that a wrong answer to the password gains nothing).
 pub struct OnTheBus {
     connection: Connection,
     identity: Option<Arc<dyn Identity>>,
 }
 
 impl OnTheBus {
-    /// For the questions of a password only: `allow` is a no.
+    /// With no identity: nobody is asked anything.
     pub fn new(connection: Connection) -> Self {
         Self {
             connection,
@@ -162,7 +178,7 @@ impl OnTheBus {
         }
     }
 
-    /// Also for "may this program?", asked of the prompter that `identity` tells.
+    /// Asks the prompter that `identity` tells.
     pub fn telling(connection: Connection, identity: Arc<dyn Identity>) -> Self {
         Self {
             connection,
@@ -170,8 +186,7 @@ impl OnTheBus {
         }
     }
 
-    /// The prompter to ask "may this program?": the connection that holds the name now, if it
-    /// is the installed one. It is addressed by its own name on the bus, so that whoever takes
+    /// The prompter to ask: the connection that holds the name now, if it is the installed one. It is addressed by its own name on the bus, so that whoever takes
     /// the well-known name afterwards is not the one that is asked.
     async fn told_prompter(&self) -> Result<PrompterProxy<'_>, Unreachable> {
         let identity = self.identity.as_ref().ok_or(Unreachable)?;
@@ -198,9 +213,7 @@ impl Prompter for OnTheBus {
         login_changed: bool,
     ) -> BoxFuture<'_, Result<Option<Zeroizing<String>>, Unreachable>> {
         Box::pin(async move {
-            let prompter = PrompterProxy::new(&self.connection)
-                .await
-                .map_err(|_| Unreachable)?;
+            let prompter = self.told_prompter().await?;
             let mut details = HashMap::new();
             if let Some(left) = attempts_left {
                 details.insert(detail::ATTEMPTS_LEFT.to_owned(), left.to_string());

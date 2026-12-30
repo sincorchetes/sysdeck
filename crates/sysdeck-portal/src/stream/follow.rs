@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use wayland_client::Connection;
 
 use super::{Feeding, Message, Slot, Source, Target};
-use sysdeck_capture::{Capturer, Feed, Next, PixelChannel};
+use sysdeck_capture::{Capturer, Feed, Next, PixelChannel, screen_named};
 
 /// The most times in a row the screen may change before a picture comes: a compositor that
 /// keeps refusing the buffer is not followed.
@@ -36,7 +36,10 @@ pub fn follow(connection: &Connection, source: Source, feeding: Feeding) {
         let mut resizes = 0;
         loop {
             let mut feed = match &source.target {
-                Target::Screen(screen) => capturer.open(*screen, source.pointer, &stop)?,
+                Target::Screen(name) => {
+                    let screen = screen_named(&capturer.screens(), name)?;
+                    capturer.open(screen, source.pointer, &stop)?
+                }
                 Target::Window(identifier) => {
                     capturer.open_window(identifier, source.pointer, &stop)?
                 }

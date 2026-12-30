@@ -8,6 +8,7 @@
 mod choose;
 mod feed;
 mod gpu;
+mod named;
 mod pixels;
 mod probe;
 mod seen;
@@ -26,6 +27,7 @@ use sysdeck_wayland::reexports::wayland_client::{Connection, EventQueue};
 pub use choose::{ABGR8888, ARGB8888, XBGR8888, XRGB8888};
 
 pub use feed::{Feed, Next, Spec};
+pub use named::screen_named;
 pub use pixels::PixelChannel;
 pub use probe::Probe;
 pub use windows::Window;
@@ -113,9 +115,10 @@ impl Capturer {
         self.seen.windows.open()
     }
 
-    /// One picture of the screen, the way it is now.
-    pub fn grab(&mut self, screen: usize) -> Result<Picture, Box<dyn Error>> {
+    /// One picture of the screen named `name`, the way it is now.
+    pub fn grab(&mut self, name: &str) -> Result<Picture, Box<dyn Error>> {
         let never = AtomicBool::new(false);
+        let screen = screen_named(&self.screens(), name)?;
         let mut feed = self.open(screen, false, &never)?;
         match feed.next(&never)? {
             Next::Picture(picture) => Ok(picture),

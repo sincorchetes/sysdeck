@@ -61,7 +61,9 @@ login_optional: (optional)
 login_hint: "Tab: next · ←/→: choose · Enter: join · Esc: cancel"
 login_bad_identity: The identity is needed (up to 256 characters).
 login_bad_text: That text is too long or has control characters.
-login_needs_domain: "Without a CA file the domain is needed: otherwise any network with a trusted certificate would pass."
+login_needs_domain: "Without a CA file of your own (or with the bundle of the system) the domain is needed: otherwise any network with a trusted certificate would pass."
+login_bad_domain: "The domain is a name of two parts at least, such as corp.example.org: one part alone would let any network under it pass."
+login_no_user: "The name of your user cannot be written in the profile, so the login is not saved."
 login_bad_password: A password is needed.
 login_bad_inner: That inner method does not go with this method.
 login_bad_path: A certificate or key is an absolute path to a file, with no "..".

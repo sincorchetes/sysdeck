@@ -42,6 +42,17 @@ fn start(system: &mut impl System, request: &Request) -> Result<Infallible, Erro
         .new_session()
         .map_err(Error::step("starting a session"))?;
     enter_home(system, &account)?;
+    // Looked at again after the lookups of the user and the groups: a module of NSS that left a
+    // descriptor open across exec, as root, would give it to the session (audit of 2026-12-30,
+    // S-14). One that is closed on exec does not reach it, and is let be (sssd and nscd keep one).
+    if let Some(descriptor) = system
+        .inherited_descriptors()
+        .map_err(Error::step("listing the descriptors that exec keeps"))?
+        .into_iter()
+        .find(|&descriptor| descriptor > 2)
+    {
+        return Err(Error::InheritedDescriptor(descriptor));
+    }
     // Opened as the user, so that the journal has the lines of the session as theirs. The output
     // this program was given is that of the login manager, where the logins are audited: a
     // session with no stream of its own is not started, and never writes there.

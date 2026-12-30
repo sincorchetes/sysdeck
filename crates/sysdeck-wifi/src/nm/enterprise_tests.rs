@@ -118,15 +118,10 @@ fn a_profile_with_a_login_is_of_its_user_alone() {
 }
 
 #[test]
-fn only_a_plain_name_of_a_user_is_taken() {
-    for name in ["ana", "ana.b", "a_1-x"] {
-        assert!(enterprise::plain_user(name), "{name}");
-    }
-    let long = "a".repeat(65);
-    for name in ["", "ana,user:bob", "ana bob", "ána", long.as_str()] {
-        assert!(!enterprise::plain_user(name), "{name}");
-    }
-    assert!(enterprise::plain_user(&"a".repeat(64)));
+fn a_name_that_is_not_plain_is_not_put_in_a_profile() {
+    let login = sections(Security::Enterprise, &peap()).unwrap();
+    let profile = enterprise::for_user(connect::profile_with(b"corp", login), Some("ana,user:bob"));
+    assert!(!profile["connection"].contains_key("permissions"));
 }
 
 #[test]

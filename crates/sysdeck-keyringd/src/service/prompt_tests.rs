@@ -32,6 +32,16 @@ impl User {
     }
 }
 
+/// Takes every connection for the installed prompter: the tests have no installed one, and the
+/// fixture's service asks whoever serves `User` here.
+pub(super) struct AnyBox;
+
+impl crate::prompt::Identity for AnyBox {
+    fn is_the_prompter(&self, _: &str) -> futures_util::future::BoxFuture<'_, bool> {
+        Box::pin(async { true })
+    }
+}
+
 /// A prompter on the bus of the fixture, answering with `answers`.
 async fn the_user(
     fixture: &super::tests::Fixture,
@@ -166,20 +176,21 @@ async fn the_box_is_told_when_the_password_of_the_login_changed() {
         .await
         .unwrap();
     assert_eq!(asked.lock().unwrap()[0].1["login_changed"], "1");
-    // Whoever holds the name of the prompter here is not told to be the installed one, so it is
-    // not asked for the new password, and what the login gave is not written: the slot is the
-    // previous password until the user sets it in the panel.
-    assert_eq!(asked.lock().unwrap().len(), 1);
+    // The prompter of the fixture is told to be the installed one, so it is asked for the new
+    // password once the vault opened, and the same one the login gave is written in the slot.
+    // A prompter that is not told is asked nothing (`prompt::identity_tests`).
+    assert_eq!(asked.lock().unwrap().len(), 2);
+    assert_eq!(asked.lock().unwrap()[1].0, "login");
     fixture.client.call::<_, _, ()>("Lock", &()).await.unwrap();
     let error = fixture
         .client
-        .call::<_, _, ()>("UnlockWithLogin", &(super::tests::fd(new),))
+        .call::<_, _, ()>("UnlockWithLogin", &(super::tests::fd(PASSWORD),))
         .await
         .unwrap_err();
     assert!(error_name(&error).ends_with("Password"), "{error:?}");
     fixture
         .client
-        .call::<_, _, ()>("UnlockWithLogin", &(super::tests::fd(PASSWORD),))
+        .call::<_, _, ()>("UnlockWithLogin", &(super::tests::fd(new),))
         .await
         .unwrap();
 }

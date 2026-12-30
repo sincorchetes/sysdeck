@@ -5,8 +5,9 @@ use sysdeck_testutil::PrivateBus;
 use sysdeck_vault::crypto::Params;
 use zbus::{Connection, OwnedFd, Proxy};
 
+use super::prompt_tests::AnyBox;
 use super::*;
-use crate::{owners::Owners, pipe, shared::Shared, state::State};
+use crate::{owners::Owners, pipe, prompt::OnTheBus, shared::Shared, state::State};
 
 const LIGHT: Params = Params {
     memory_kib: 8,
@@ -44,7 +45,9 @@ pub(super) async fn fixture_with(label: &str, owners: Arc<dyn Owners>) -> Fixtur
     let shared = Arc::new(Shared::new(state, None));
     let server = bus.connect().await;
     let objects = server.object_server();
-    let service = Service::new(shared.clone(), owners.clone());
+    // The prompter of the tests is whoever serves it on this bus: `prompt_tests` puts one there.
+    let prompter = OnTheBus::telling(server.clone(), Arc::new(AnyBox));
+    let service = Service::new(shared.clone(), owners.clone()).with_prompter(Arc::new(prompter));
     objects.at(PATH, service).await.unwrap();
     let unsaved = unsaved::Unsaved::new(shared.clone(), owners);
     objects.at(PATH, unsaved).await.unwrap();

@@ -77,9 +77,12 @@ fn a_whole_run_of_the_layer_goes_through_the_sockets_and_each_class_serves_its_o
     }
     let classes = opened.lock().unwrap().clone();
     let mounts = classes.iter().filter(|c| **c == Class::BtrfsMount).count();
+    // The top level is let go before the copy and mounted again after it (finding A-32 of the
+    // audit of 2026-12-29), which are two connections more.
     assert_eq!(
-        mounts, 4,
-        "the top level, the snapshot, and the two to let them go: {classes:?}"
+        mounts, 6,
+        "the top level, the snapshot, the two to let them go, and the top let go and mounted \
+         again around the copy: {classes:?}"
     );
     assert!(
         classes

@@ -37,17 +37,13 @@ pub fn start_probe() -> Arc<Probe> {
     Arc::new(Probe::start_through(socket.as_deref(), ROOT, &OWNERS))
 }
 
-/// The probe that tells which program a process runs, for the Secret Service: a probe of its own,
-/// since it hashes whole files and may take a while, and only if the Secret Service is served.
-/// Like the other, it is the unit behind its socket or a child, and has to start **before**
-/// `confine`.
-pub fn start_program_probe(secret_service: bool) -> Arc<Probe> {
-    Arc::new(if secret_service {
-        let socket = sysdeck_owners::socket_of(PROGRAMS_SERVICE);
-        Probe::start_through_for_programs(socket.as_deref(), &ASKED)
-    } else {
-        Probe::gone()
-    })
+/// The probe that tells which program a process runs: the prompter, which is asked every question
+/// (the password of the vault too, audit of 2026-12-30, S-05), and the programs of the Secret
+/// Service. A probe of its own, since it hashes whole files and may take a while. Like the other,
+/// it is the unit behind its socket or a child, and has to start **before** `confine`.
+pub fn start_program_probe() -> Arc<Probe> {
+    let socket = sysdeck_owners::socket_of(PROGRAMS_SERVICE);
+    Arc::new(Probe::start_through_for_programs(socket.as_deref(), &ASKED))
 }
 
 /// The daemon of the session bus, with the owners of the keyring.

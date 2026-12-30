@@ -61,7 +61,9 @@ login_optional: (opcional)
 login_hint: "Tab: siguiente · ←/→: elegir · Enter: unirse · Esc: cancelar"
 login_bad_identity: Hace falta la identidad (hasta 256 caracteres).
 login_bad_text: Ese texto es demasiado largo o tiene caracteres de control.
-login_needs_domain: "Sin fichero de CA hace falta el dominio: si no, valdría cualquier red con un certificado de confianza."
+login_needs_domain: "Sin un fichero de CA propio (o con el del sistema) hace falta el dominio: si no, valdría cualquier red con un certificado de confianza."
+login_bad_domain: "El dominio es un nombre de dos partes al menos, como corp.example.org: una sola parte dejaría pasar cualquier red bajo ella."
+login_no_user: "El nombre de tu usuario no se puede escribir en el perfil, así que no se guarda el acceso."
 login_bad_password: Hace falta una contraseña.
 login_bad_inner: Ese método interno no va con este método.
 login_bad_path: Un certificado o clave es una ruta absoluta a un fichero, sin "..".

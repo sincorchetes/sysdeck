@@ -7,7 +7,7 @@ use sysdeck_keyringd::{
     cli,
     config::{idle_limit, secret_service_enabled, vault_folder},
     owners, peer,
-    prompt::{Desk, Identity, Installed, OnTheBus, Remembered},
+    prompt::{Desk, Identity, Installed, OnTheBus, Prompter, Remembered},
     secret_service::{self, Claim},
     service::{NAME, PATH, Service, ask_to_lock, unsaved::Unsaved},
     shared::Shared,
@@ -37,11 +37,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     keep_memory_private("sysdeck-keyringd");
     // Before Landlock: the probe is outside the domain, which is what lets it read `/proc/<pid>/exe`.
     let probe = owners::start_probe();
-    let programs = owners::start_program_probe(secret_service_enabled(
-        std::env::var("SYSDECK_KEYRING_SECRET_SERVICE")
-            .ok()
-            .as_deref(),
-    ));
+    let programs = owners::start_program_probe();
     let folder = vault_folder(
         variable("STATE_DIRECTORY"),
         variable("XDG_STATE_HOME"),
@@ -78,10 +74,10 @@ async fn serve(
     // The same owners, told by the same probe, for both interfaces: the one that is kept apart is
     // not a way round them.
     let owners = Arc::new(owners::on_the_bus(session.clone(), probe));
+    let prompter = told_prompter(&session, programs.clone()).await?;
     let server = session.object_server();
-    server
-        .at(PATH, Service::new(shared.clone(), owners.clone()))
-        .await?;
+    let service = Service::new(shared.clone(), owners.clone()).with_prompter(prompter.clone());
+    server.at(PATH, service).await?;
     server
         .at(PATH, Unsaved::new(shared.clone(), owners))
         .await?;
@@ -92,11 +88,11 @@ async fn serve(
             .ok()
             .as_deref(),
     ) {
-        serve_secret_service(&shared, &session, programs).await;
+        serve_secret_service(&shared, &session, programs, prompter.clone()).await;
     }
     match sysdeck_serving::system().await {
         Ok(system) => {
-            serve_networkmanager(&shared, &session, &system).await;
+            serve_networkmanager(&shared, &session, &system, prompter).await;
             if let Err(error) =
                 follow_logind(shared, session, system, rustix::process::getuid().as_raw()).await
             {
@@ -114,9 +110,30 @@ async fn serve(
     Ok(())
 }
 
+/// The prompter that every question goes to: the connection that the probe of programs tells to
+/// be the installed `sysdeck-keyring-prompt`, and no other (audit of 2026-12-30, S-05). The desk
+/// where it says that it is there, before nobody can read which program it is, is served first.
+async fn told_prompter(
+    session: &Connection,
+    programs: Arc<Probe>,
+) -> Result<Arc<dyn Prompter>, Box<dyn std::error::Error>> {
+    let identity: Arc<dyn Identity> =
+        Arc::new(Remembered::new(Installed::new(session.clone(), programs)));
+    session
+        .object_server()
+        .at(PATH, Desk::new(identity.clone()))
+        .await?;
+    Ok(Arc::new(OnTheBus::telling(session.clone(), identity)))
+}
+
 /// The Secret Service, if the user turned it on: served only if nobody else has the name, and
 /// said in one line either way.
-async fn serve_secret_service(shared: &Arc<Shared>, session: &Connection, programs: Arc<Probe>) {
+async fn serve_secret_service(
+    shared: &Arc<Shared>,
+    session: &Connection,
+    programs: Arc<Probe>,
+    prompter: Arc<dyn Prompter>,
+) {
     if !peer::can_tell(&peer::own_map(), programs.is_through_socket()) {
         eprintln!(
             "sysdeck-keyringd: the Secret Service is not served: this sandbox cannot tell the \
@@ -124,21 +141,6 @@ async fn serve_secret_service(shared: &Arc<Shared>, session: &Connection, progra
         );
         return;
     }
-    // The same probe tells the programs that ask for secrets and the prompter that is asked
-    // about them.
-    let identity: Arc<dyn Identity> = Arc::new(Remembered::new(Installed::new(
-        session.clone(),
-        programs.clone(),
-    )));
-    // Where the prompter says it is there, before nobody can read which program it is.
-    if let Err(error) = session
-        .object_server()
-        .at(PATH, Desk::new(identity.clone()))
-        .await
-    {
-        eprintln!("sysdeck-keyringd: the prompter cannot say it is there: {error}");
-    }
-    let prompter = Arc::new(OnTheBus::telling(session.clone(), identity));
     let peers = Arc::new(peer::OnTheBus::new(session.clone(), programs));
     match secret_service::serve(session, shared.clone(), prompter, peers).await {
         Ok(Claim::Served) => eprintln!("sysdeck-keyringd: the Secret Service is served"),
@@ -151,8 +153,12 @@ async fn serve_secret_service(shared: &Arc<Shared>, session: &Connection, progra
 
 /// The agent of NetworkManager: served on the system bus and told to NetworkManager whenever it
 /// is there. A failure is said and the rest goes on.
-async fn serve_networkmanager(shared: &Arc<Shared>, session: &Connection, system: &Connection) {
-    let prompter = Arc::new(OnTheBus::new(session.clone()));
+async fn serve_networkmanager(
+    shared: &Arc<Shared>,
+    session: &Connection,
+    system: &Connection,
+    prompter: Arc<dyn Prompter>,
+) {
     let agent = Agent::new(shared.clone(), prompter, session.clone());
     if let Err(error) = agent::serve(system, agent).await {
         eprintln!("sysdeck-keyringd: the agent of NetworkManager is not served: {error}");

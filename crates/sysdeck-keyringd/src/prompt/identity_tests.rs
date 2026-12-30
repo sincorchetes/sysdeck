@@ -87,16 +87,37 @@ async fn without_an_identity_the_question_is_not_asked_of_anyone() {
     assert!(asked.lock().unwrap().is_empty());
 }
 
+/// The box that is asked for the password is the box the user types it into: one that is not the
+/// installed prompter is not asked, to open the vault or to make it (audit of 2026-12-30, S-05).
 #[tokio::test(flavor = "multi_thread")]
-async fn a_password_is_still_asked_of_whoever_holds_the_name() {
+async fn a_password_is_asked_only_of_the_installed_prompter() {
     let bus = PrivateBus::start();
-    let (_box, asked) = a_box(&bus, true).await;
-    let prompter = OnTheBus::new(bus.connect().await);
+    let (_impostor, asked) = a_box(&bus, true).await;
+    for kind in [Kind::Unlock, Kind::Create] {
+        let untold = OnTheBus::new(bus.connect().await);
+        assert!(untold.ask(kind, None, false).await.is_err());
+        let identity = Arc::new(Told {
+            yes: false,
+            about: Asked::default(),
+        });
+        let other = OnTheBus::telling(bus.connect().await, identity);
+        assert!(other.ask(kind, None, false).await.is_err());
+    }
+    assert!(
+        asked.lock().unwrap().is_empty(),
+        "{:?}",
+        asked.lock().unwrap()
+    );
 
-    let typed = prompter.ask(Kind::Unlock, None, false).await.unwrap();
-
+    let identity = Arc::new(Told {
+        yes: true,
+        about: Asked::default(),
+    });
+    let told = OnTheBus::telling(bus.connect().await, identity);
+    let typed = told.ask(Kind::Unlock, None, false).await.unwrap();
     assert_eq!(typed.unwrap().as_str(), "always");
     assert_eq!(*asked.lock().unwrap(), ["unlock"]);
+    assert!(Nobody.ask(Kind::Unlock, None, false).await.is_err());
 }
 
 /// Says yes of the real prompter and, before it answers, has the name change hands: the real one

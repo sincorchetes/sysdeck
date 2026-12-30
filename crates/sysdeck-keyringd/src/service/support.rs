@@ -11,6 +11,7 @@ use super::{Failure, NAME, PATH};
 use crate::{
     owners::{self, Owners},
     pipe,
+    prompt::{Nobody, Prompter},
     shared::Shared,
     state::{Fields, Planned},
 };
@@ -38,15 +39,27 @@ pub async fn ask_to_lock(connection: &Connection) -> zbus::Result<()> {
         .map(|_| ())
 }
 
-/// The service: the vault, and who may use it.
+/// The service: the vault, who may use it, and who asks the user for its password.
 pub struct Service {
     pub(super) shared: Arc<Shared>,
     owners: Arc<dyn Owners>,
+    pub(super) prompter: Arc<dyn Prompter>,
 }
 
 impl Service {
+    /// With nobody to ask for the password: `UnlockWithPrompt` says there is no prompter.
     pub fn new(shared: Arc<Shared>, owners: Arc<dyn Owners>) -> Self {
-        Self { shared, owners }
+        Self {
+            shared,
+            owners,
+            prompter: Arc::new(Nobody),
+        }
+    }
+
+    /// Asks the user for the password through `prompter`: the one the service was told is the
+    /// installed prompter (`prompt::OnTheBus::telling`), never whoever holds its name.
+    pub fn with_prompter(self, prompter: Arc<dyn Prompter>) -> Self {
+        Self { prompter, ..self }
     }
 
     /// Lets the call through if its sender is an owner; if not, the journal says who and why,

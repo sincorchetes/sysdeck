@@ -9,6 +9,8 @@ pub(super) struct Fake {
     pub(super) effective_uid: u32,
     pub(super) account: Option<Account>,
     pub(super) descriptors: Vec<i32>,
+    /// What is open across exec when it is looked at again, after the lookups of the user.
+    pub(super) inherited: Vec<i32>,
     /// The parent that each look gives; the last one stays.
     pub(super) parents: VecDeque<u32>,
     pub(super) uids: Ids,
@@ -40,6 +42,7 @@ impl Fake {
             effective_uid: 0,
             account: Some(ana()),
             descriptors: vec![0, 1, 2],
+            inherited: vec![],
             parents: VecDeque::from([500]),
             uids: Ids::all(0),
             gids: Ids::all(0),
@@ -68,6 +71,10 @@ impl System for Fake {
 
     fn open_descriptors(&self) -> io::Result<Vec<i32>> {
         Ok(self.descriptors.clone())
+    }
+
+    fn inherited_descriptors(&self) -> io::Result<Vec<i32>> {
+        Ok(self.inherited.clone())
     }
 
     fn account(&mut self, _: &str) -> io::Result<Option<Account>> {

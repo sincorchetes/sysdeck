@@ -3,12 +3,7 @@
 //! form that asks for it and the code that turns it into a NetworkManager profile, which
 //! checks it again.
 
-use zbus::{Connection, Variant};
-
-use crate::{
-    behavior::{ProfileError, text},
-    netconf::client::{bus, proxy, settings_of, with_secrets},
-};
+use zbus::Variant;
 
 /// Longest text of a field, in characters: a name, a domain.
 pub const MAX_TEXT: usize = 256;
@@ -117,6 +112,8 @@ pub enum Invalid {
     NoDomain,
     ClientCert,
     PrivateKey,
+    /// The user has no plain name, and a profile with their login has to be theirs alone.
+    NoUser,
 }
 
 /// A login: everything optional is empty when it is not used.
@@ -152,69 +149,6 @@ impl Eap {
             key_password: None,
         }
     }
-}
-
-/// Free text: bounded, with nothing that could act on a terminal.
-pub fn is_text(text: &str) -> bool {
-    text.chars().count() <= MAX_TEXT && !text.chars().any(char::is_control)
-}
-
-/// A secret of a login: anything printable, up to the same bound.
-pub fn is_secret(text: &str) -> bool {
-    !text.is_empty() && is_text(text)
-}
-
-/// A file NetworkManager is pointed at: an absolute path, never read or copied by sysdeck,
-/// with no control characters and no `..` that could lead somewhere else than it says.
-pub fn is_path(path: &str) -> bool {
-    path.starts_with('/')
-        && path.chars().count() <= MAX_PATH
-        && !path.chars().any(char::is_control)
-        && !path.split('/').any(|part| part == "..")
-}
-
-fn path_or_empty(path: &str) -> bool {
-    path.is_empty() || is_path(path)
-}
-
-/// Checks a login before anything is sent.
-pub fn validate(eap: &Eap) -> Result<(), Invalid> {
-    if eap.identity.is_empty() || !is_text(&eap.identity) {
-        return Err(Invalid::Identity);
-    }
-    if !is_text(&eap.anonymous_identity) {
-        return Err(Invalid::Anonymous);
-    }
-    if eap.method.needs_password() && eap.password.is_none() {
-        return Err(Invalid::Password);
-    }
-    if eap
-        .inner
-        .is_some_and(|inner| !eap.method.inner().contains(&inner))
-        || (eap.method.has_phase2() && eap.inner.is_none())
-    {
-        return Err(Invalid::Inner);
-    }
-    if !path_or_empty(&eap.ca_certificate) {
-        return Err(Invalid::CaPath);
-    }
-    if !is_text(&eap.domain_suffix) {
-        return Err(Invalid::Domain);
-    }
-    // With the certificates of the system, any public authority could have signed a
-    // certificate for a network of someone else: its name has to say whose it is.
-    if eap.ca_certificate.is_empty() && eap.domain_suffix.is_empty() {
-        return Err(Invalid::NoDomain);
-    }
-    if eap.method == Method::Tls {
-        if !is_path(&eap.client_certificate) {
-            return Err(Invalid::ClientCert);
-        }
-        if !is_path(&eap.private_key) {
-            return Err(Invalid::PrivateKey);
-        }
-    }
-    Ok(())
 }
 
 /// A file as NetworkManager is told about it: its URI as bytes, ending in NUL.
@@ -269,36 +203,11 @@ pub fn login_values(login: &Eap) -> Result<Vec<(&'static str, Variant<'static>)>
     Ok(values)
 }
 
-/// Why the login of a profile cannot be saved.
-pub type LoginError = ProfileError<Invalid>;
+mod check;
+mod save;
 
-/// Makes the saved wired profile log in with `login`, replacing any login it had and
-/// leaving the rest of it (and the secrets of its other sections) as it is.
-pub async fn save_login(
-    connection: &Connection,
-    profile: &str,
-    login: &Eap,
-) -> Result<(), LoginError> {
-    let values = login_values(login).map_err(LoginError::Invalid)?;
-    let proxy = proxy(connection, profile).await?;
-    let current = settings_of(&proxy).await?;
-    if text(&current, "connection", "type") != Some("802-3-ethernet") {
-        return Err(LoginError::WrongKind);
-    }
-    // The secrets of the old login are not wanted back: the new section carries its own.
-    let mut settings = with_secrets(&proxy, current).await?;
-    let mut section = std::collections::HashMap::new();
-    for (key, value) in values {
-        let owned = value
-            .try_to_owned()
-            .map_err(|e| LoginError::Bus(e.to_string()))?;
-        section.insert(key.to_owned(), owned);
-    }
-    settings.insert("802-1x".into(), section);
-    proxy
-        .call::<_, _, ()>("Update", &(settings,))
-        .await
-        .map_err(|e| LoginError::from(bus(&e)))
-}
+pub use check::{is_domain, is_path, is_secret, is_text, validate};
+pub use save::{LoginError, of_user, own_user, plain_user, save_login};
+
 #[cfg(test)]
 mod tests;

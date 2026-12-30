@@ -55,7 +55,7 @@ impl Field {
     /// The field a refusal is about.
     fn of(invalid: Invalid) -> Self {
         match invalid {
-            Invalid::Identity => Self::Identity,
+            Invalid::Identity | Invalid::NoUser => Self::Identity,
             Invalid::Anonymous => Self::Anonymous,
             Invalid::Password => Self::Password,
             Invalid::Inner => Self::Inner,

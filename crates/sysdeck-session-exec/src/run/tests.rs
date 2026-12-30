@@ -60,6 +60,26 @@ fn nobody_logs_in_as_uid_zero_and_nothing_is_changed_before_it_is_refused() {
     assert!(fake.calls.is_empty());
 }
 
+/// S-14 of the audit of 2026-12-30: what the lookups of the user opened and left open across exec
+/// is caught before the session is started, after the drop and before the stream of the journal.
+#[test]
+fn a_descriptor_that_the_lookups_left_open_across_exec_stops_the_session() {
+    let mut fake = Fake::new();
+    fake.inherited = vec![9];
+    assert!(matches!(run_fake(&mut fake), Error::InheritedDescriptor(9)));
+    assert!(
+        fake.calls
+            .iter()
+            .all(|call| !call.starts_with("journal_stream"))
+    );
+    assert!(fake.calls.iter().all(|call| !call.starts_with("exec")));
+    assert!(fake.calls.iter().any(|call| call.starts_with("chdir")));
+    // The three standard ones are not counted, as the first look does not.
+    let mut fake = Fake::new();
+    fake.inherited = vec![0, 1, 2];
+    assert!(matches!(run_fake(&mut fake), Error::Exec(_)));
+}
+
 #[test]
 fn a_descriptor_that_was_inherited_stops_the_login_before_anything_is_changed() {
     let mut fake = Fake::new();

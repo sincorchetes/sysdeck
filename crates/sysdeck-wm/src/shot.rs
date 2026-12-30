@@ -16,6 +16,9 @@ use crate::monitors::percent_of;
 use crate::policy::Policy;
 use crate::state::State;
 
+mod cut;
+use cut::cut;
+
 const PROGRAM: &str = "sysdeck-shot";
 
 /// What of the screen a key asked for.
@@ -57,6 +60,7 @@ impl State {
     // `crates/sysdeck-shot/src/cli.rs`, in another workspace: no test crosses the two, so a change
     // here is a change there, and the other way round.
     fn hand_over(&mut self, shot: Shot, width: u32, height: u32, pixels: &[u8]) -> io::Result<()> {
+        let mut window = None;
         let mode = match shot {
             Shot::Area => vec![OsString::from("--select")],
             Shot::PickArea => vec![OsString::from("--pick")],
@@ -70,14 +74,22 @@ impl State {
                 else {
                     return Ok(());
                 };
+                // Cut here: the file that the program reads holds the window and nothing else of
+                // the screen (audit of 2026-12-30, S-12). Selecting a part needs the whole screen
+                // to be shown, so `Area` and `PickArea` still hand it over whole.
                 let numbers = in_pixels(area, screen, percent_of(output));
-                let mut mode = vec![OsString::from("--crop")];
-                mode.extend(numbers.map(|n| OsString::from(n.to_string())));
-                mode
+                let Some(part) = cut(width, height, pixels, numbers) else {
+                    return Ok(());
+                };
+                window = Some(part);
+                Vec::new()
             }
         };
         let folder = env::var_os("XDG_RUNTIME_DIR").ok_or(io::ErrorKind::NotFound)?;
-        let file = write_picture(Path::new(&folder), width, height, pixels)?;
+        let file = match &window {
+            Some((width, height, part)) => write_picture(Path::new(&folder), *width, *height, part),
+            None => write_picture(Path::new(&folder), width, height, pixels),
+        }?;
         let program = env::var_os("SYSDECK_WM_SHOT").unwrap_or_else(|| OsString::from(PROGRAM));
         let mut arguments = vec![file.into_os_string()];
         arguments.extend(mode);

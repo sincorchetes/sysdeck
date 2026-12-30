@@ -99,7 +99,9 @@ pub fn start(
 /// with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {
-    Screen(usize),
+    /// A screen by the name it was shown with in the window that asked (audit of 2026-12-30,
+    /// S-03: by its place in that list, a screen that came or went made it another).
+    Screen(String),
     Window(String),
 }
 

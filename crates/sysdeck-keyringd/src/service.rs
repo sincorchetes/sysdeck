@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use zbus::{Connection, OwnedFd, interface, message::Header};
 
 use crate::{
-    prompt::{self, OnTheBus},
+    prompt,
     shared::{blocking, unix_now},
 };
 
@@ -164,7 +164,7 @@ impl Service {
         #[zbus(connection)] connection: &Connection,
     ) -> Result<(), Failure> {
         self.enter(&header, "asks the user to unlock").await?;
-        if prompt::unlock(&self.shared, &OnTheBus::new(connection.clone())).await? {
+        if prompt::unlock(&self.shared, self.prompter.as_ref()).await? {
             self.opened(connection).await;
         }
         Ok(())
