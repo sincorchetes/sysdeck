@@ -281,6 +281,10 @@ exclude_re = [
     "sysdeck-core/src/secrets/agent.rs:.*replace Agent::forget with \\(\\)",
     # The wait of the dialog: `<` and `<=` differ only if the clock reads the very instant of the limit.
     "sysdeck-core/src/secrets/dialog.rs:.*replace < with <= in run",
+    # The buffer of the probe is one byte longer than a request so that a longer one is seen; one
+    # of exactly a request (`* 1`) gets the longer one cut, which the kernel says (`TRUNC`), and it
+    # is refused the same.
+    "sysdeck-owners/src/serve.rs:.*replace \\+ with \\* in serve",
     # The same for the deadline of a command of the backups.
     "sysdeck-backup-proc/src/lib.rs:.*replace < with <= in bounded",
     # The probe of the helper of the sessions that nothing can take root back: for a user every way

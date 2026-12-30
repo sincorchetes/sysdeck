@@ -34,6 +34,8 @@ pub enum Kind {
     Owner,
     /// Which program the process runs, whoever it is.
     Program,
+    /// Whether the process may come in at the door of a service (`door_wire`).
+    Door,
 }
 
 /// The kind and the pid of a request, or nothing if the bytes are not exactly a request.
@@ -43,6 +45,8 @@ pub fn kind_of(frame: &[u8]) -> Option<(Kind, u32)> {
         Kind::Owner
     } else if frame[..4] == crate::program_wire::MAGIC {
         Kind::Program
+    } else if frame[..4] == crate::door_wire::MAGIC {
+        Kind::Door
     } else {
         return None;
     };

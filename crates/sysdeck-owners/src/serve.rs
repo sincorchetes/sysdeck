@@ -15,6 +15,8 @@ use rustix::event::{PollFd, PollFlags, poll};
 use crate::{
     Denied, channel,
     channel::Received,
+    door_wire,
+    looks::{Look, at_the_door},
     of_process, program_wire,
     programs::{self, Program, Unidentified, identify},
     wire::{self, Kind},
@@ -46,6 +48,7 @@ pub fn serve(socket: &OwnedFd, proc: &Path, trusted: u32, names: &[&str]) -> End
         let reply = match kind {
             Kind::Owner => wire::reply(&answer(&fd, pid, proc, trusted, names)),
             Kind::Program => program_wire::reply(&answer_program(&fd, pid, proc)),
+            Kind::Door => door_wire::reply(&answer_door(&fd, pid, proc, trusted, names)).to_vec(),
         };
         if channel::send(socket, &reply, None).is_err() {
             return Ended::Failed;
@@ -89,6 +92,27 @@ fn answer(
     verdict
 }
 
+/// The look of the door at the process that `pidfd` holds, with the same care as [`answer`].
+fn answer_door(
+    pidfd: &OwnedFd,
+    pid: u32,
+    proc: &Path,
+    trusted: u32,
+    names: &[&str],
+) -> Result<Look, Denied> {
+    if pid_of_descriptor(pidfd) != Some(pid) || has_exited(pidfd) {
+        return Err(gone(
+            pid,
+            "it is not the process that came to the door, or it exited",
+        ));
+    }
+    let look = at_the_door(proc, pid, trusted, names);
+    if has_exited(pidfd) {
+        return Err(gone(pid, "it exited while it was looked at"));
+    }
+    look
+}
+
 /// A process that is not the one asked about or is gone, with why said on stderr.
 fn gone(pid: u32, why: &str) -> Denied {
     eprintln!("sysdeck-owners: pid {pid} could not be told: {why}");
@@ -119,3 +143,6 @@ pub(crate) fn has_exited(pidfd: &OwnedFd) -> bool {
         Err(_) => true,
     }
 }
+
+#[cfg(test)]
+mod tests;

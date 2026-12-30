@@ -18,7 +18,10 @@ use futures_util::future::BoxFuture;
 pub mod args;
 mod bus;
 pub mod channel;
+pub mod door;
+mod door_wire;
 mod installed;
+mod looks;
 pub mod peer;
 mod probe;
 mod program_wire;
@@ -30,6 +33,7 @@ mod wire;
 pub use bus::OnTheBus;
 pub use bus::process_of;
 pub use installed::{NotAtItsPath, runs_the_file_at_its_path};
+pub use looks::Look;
 pub use probe::{PROGRAM, Probe, socket_of};
 pub use programs::{Program, Unidentified};
 
