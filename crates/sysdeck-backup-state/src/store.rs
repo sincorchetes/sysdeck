@@ -69,14 +69,32 @@ pub fn write(
 
 /// The same for any source.
 pub fn write_of(dir: &Path, source: &Source, state: &VolumeState) -> Result<(), StateError> {
+    let _held = hold(dir)?;
+    write_held(dir, source, state)
+}
+
+/// The folder, locked for as long as the value lives: the driver of the runs and the calendar
+/// both read a record, change it and write it, and two runs of one source may end at once, so
+/// one waits for the other and no change is lost (finding A-29 of the audit of 2026-12-29). The
+/// lock is on the folder, so no file is added to it.
+fn hold(dir: &Path) -> Result<File, StateError> {
+    let folder = File::open(dir).map_err(|_| StateError::Io)?;
+    rustix::fs::flock(&folder, rustix::fs::FlockOperation::LockExclusive)
+        .map_err(|_| StateError::Io)?;
+    Ok(folder)
+}
+
+/// Writes the record beside and renames it over, with the folder held.
+fn write_held(dir: &Path, source: &Source, state: &VolumeState) -> Result<(), StateError> {
     let target = file_of(dir, source);
     let mut staged = target.as_os_str().to_owned();
     staged.push(".new");
     let staged = PathBuf::from(staged);
+    // One left by a writer that was killed is taken away, never written through.
+    let _ = fs::remove_file(&staged);
     let mut file = OpenOptions::new()
         .write(true)
-        .create(true)
-        .truncate(true)
+        .create_new(true)
         .mode(MODE)
         .custom_flags(OFlags::NOFOLLOW.bits().cast_signed())
         .open(&staged)
@@ -111,8 +129,9 @@ pub fn record_of(
     now: u64,
     outcome: Outcome,
 ) -> Result<VolumeState, StateError> {
+    let _held = hold(dir)?;
     let before = read_of(dir, source).ok().flatten().unwrap_or_default();
     let after = before.after(now, outcome);
-    write_of(dir, source, &after)?;
+    write_held(dir, source, &after)?;
     Ok(after)
 }
