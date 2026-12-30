@@ -69,3 +69,34 @@ fn ip_settings_that_cannot_be_are_refused_on_arrival() {
     assert_eq!(decode_ip(&encode_ip(&bad)), None);
     assert_eq!(decode_ip(&encode_ip(&manual())), Some(manual()));
 }
+
+#[test]
+fn what_is_told_is_the_whole_change_with_each_setting_of_an_address_named() {
+    let said = Change::SetIp("eth0".into(), Box::new(manual())).described();
+    for part in [
+        "set-ip eth0 v4 method manual",
+        "v4 addresses 192.168.1.5/24",
+        "v4 gateway 192.168.1.1",
+        "v4 dns -",
+        "v4 routes 10.0.0.0/8 via 192.168.1.9 metric 5",
+        "v4 ignore-auto-dns 0",
+        "v4 never-default 0",
+        "v6 method",
+        "v6 never-default 0",
+    ] {
+        assert!(said.contains(part), "{part} in {said}");
+    }
+    let bond = Change::AddBond {
+        name: "bond0".into(),
+        mode: "active-backup".into(),
+        members: words(&["eth1", "eth2"]),
+    };
+    assert_eq!(bond.described(), "add-bond bond0 active-backup eth1 eth2");
+    let vlan = Change::AddVlan {
+        name: "eth0.7".into(),
+        link: "eth0".into(),
+        id: 7,
+    };
+    assert_eq!(vlan.described(), "add-vlan eth0.7 eth0 7");
+    assert_eq!(Change::Delete("br0".into()).described(), "delete br0");
+}

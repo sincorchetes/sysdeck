@@ -100,6 +100,17 @@ pub enum Change {
     Delete(String),
 }
 
+/// The names of the seven words of one family of an IP setting, in their order (`wire.rs`).
+const IP_FIELDS: [&str; 7] = [
+    "method",
+    "addresses",
+    "gateway",
+    "dns",
+    "routes",
+    "ignore-auto-dns",
+    "never-default",
+];
+
 fn name(text: &str) -> Option<String> {
     is_interface(text).then(|| text.to_owned())
 }
@@ -155,6 +166,39 @@ impl Change {
             }
             Change::Delete(name) => ("delete", vec![name.clone()]),
         }
+    }
+
+    /// What the change writes, all of it, for the question of polkit and the journal: what the
+    /// user authorizes is what is changed (finding A-20 of the audit of 2026-12-29). The settings
+    /// of an address are named, one family after the other; an empty one is `-`.
+    pub fn described(&self) -> String {
+        let (verb, words) = self.encode();
+        let shown = |word: &String| {
+            if word.is_empty() {
+                "-".to_owned()
+            } else {
+                word.clone()
+            }
+        };
+        let rest: Vec<String> = match self {
+            Change::SetIp(..) => {
+                let fields = IP_FIELDS.iter().cycle();
+                let families = ["v4", "v6"].iter().flat_map(|f| [*f; IP_FIELDS.len()]);
+                words
+                    .iter()
+                    .skip(1)
+                    .zip(fields.zip(families))
+                    .map(|(word, (field, family))| format!("{family} {field} {}", shown(word)))
+                    .collect()
+            }
+            _ => words.iter().skip(1).map(shown).collect(),
+        };
+        let mut line = format!("{verb} {}", self.name());
+        for part in rest {
+            line.push(' ');
+            line.push_str(&part);
+        }
+        line
     }
 
     /// `None` unless every part is something sysdeck would ask for.
