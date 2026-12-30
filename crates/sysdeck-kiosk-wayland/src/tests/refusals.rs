@@ -7,7 +7,7 @@ use wayland_client::protocol::wl_shm::Format;
 use wayland_protocols::xdg::shell::server::xdg_surface::Error as XdgSurfaceError;
 use wayland_server::protocol::{wl_seat::Error as SeatError, wl_shm::Error as ShmError};
 
-use super::client::{Window, connected, memory, pattern};
+use super::client::{Client, Window, connected, memory, pattern};
 
 #[test]
 fn a_second_window_is_refused_with_the_code_of_a_role_that_is_already_there() {
@@ -20,7 +20,7 @@ fn a_second_window_is_refused_with_the_code_of_a_role_that_is_already_there() {
     let error = client.refused();
     assert_eq!(error.object_interface, "xdg_surface");
     assert_eq!(error.code, XdgSurfaceError::AlreadyConstructed as u32);
-    assert!(error.message.contains("one window"), "{}", error.message);
+    assert!(Client::says(&error, "one window"), "{}", error.message);
 }
 
 #[test]
@@ -36,7 +36,7 @@ fn a_popup_is_refused_and_the_positioner_that_goes_with_it_is_not() {
     let error = client.refused();
     assert_eq!(error.object_interface, "xdg_surface");
     assert_eq!(error.code, XdgSurfaceError::AlreadyConstructed as u32);
-    assert!(error.message.contains("popups"), "{}", error.message);
+    assert!(Client::says(&error, "popups"), "{}", error.message);
 }
 
 #[test]
@@ -131,7 +131,7 @@ fn a_picture_of_more_than_a_picture_may_be_is_refused_and_one_of_exactly_that_is
     let _too_much = pool.create_buffer(0, 16_384, 4097, 65_536, Format::Xrgb8888, &client.qh(), ());
     let error = client.refused();
     assert_eq!(error.code, ShmError::InvalidStride as u32);
-    assert!(error.message.contains("bigger"), "{}", error.message);
+    assert!(Client::says(&error, "bigger"), "{}", error.message);
 }
 
 #[test]

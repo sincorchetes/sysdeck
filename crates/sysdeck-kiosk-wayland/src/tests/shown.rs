@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use super::client::{connected, pattern};
+use super::client::{Client, connected, pattern};
 use crate::damage::Rect;
 
 fn pixel(client: &super::client::Client, x: usize, y: usize) -> Vec<u8> {
@@ -257,7 +257,7 @@ fn as_many_frames_as_may_wait_are_answered_at_the_commit_and_one_more_ends_the_c
         (error.object_interface.as_str(), error.code),
         ("wl_surface", 255)
     );
-    assert!(error.message.contains("frames"), "{}", error.message);
+    assert!(Client::says(&error, "frames"), "{}", error.message);
 }
 
 #[test]
