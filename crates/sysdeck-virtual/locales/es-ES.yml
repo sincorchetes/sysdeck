@@ -45,6 +45,7 @@ not_valid: Esos ajustes no son válidos.
 confirm_delete: "¿Borrar %{name} y su perfil? y: sí · otra tecla: cancelar"
 make_bad_name: "Un nombre tiene de 1 a 15 letras, dígitos, - _ o . solamente."
 make_name_taken: Ya existe una interfaz con ese nombre.
+member_taken: "%{name} ya está en un bridge o un bond: no se ha creado nada."
 make_no_members: Elige al menos una interfaz para el bridge.
 make_too_many: Hay demasiadas interfaces para un solo bridge.
 make_bad_id: "El id de una VLAN es un número de 1 a 4094."

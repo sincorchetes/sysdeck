@@ -32,6 +32,9 @@ impl NetworkManager {
                 reads.push(read);
             }
         }
+        // A bridge past those shown still holds its members (`in_use.rs`).
+        let beyond = devices.get(MAX_DEVICES..).unwrap_or_default();
+        in_use.extend(self.members_in(beyond).await);
         for candidate in &mut candidates {
             candidate.taken = in_use.contains(&candidate.member.path);
         }

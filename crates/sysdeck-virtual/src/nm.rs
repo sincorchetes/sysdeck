@@ -182,6 +182,7 @@ mod builders;
 mod command;
 mod create;
 mod edit;
+mod in_use;
 mod profiles;
 mod read;
 
