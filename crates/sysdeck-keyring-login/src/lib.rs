@@ -60,6 +60,9 @@ pub struct Plan {
     /// The address of the bus of the session, if it can be known.
     pub address: Option<String>,
     pub wait: Duration,
+    /// What makes the memory of this process private: done at the door of the keyring, between
+    /// its two looks (`bus::connect_as_owner`). The program's is `keep_memory_private`.
+    pub private: fn(),
 }
 
 /// The vault of the user is there: a regular file in the folder.
@@ -99,7 +102,7 @@ pub async fn hand_over_after<P: AsRef<str>>(
     if !bus::wait_for(address, plan.wait).await {
         return Outcome::NoBus;
     }
-    let connection = match bus::connect_as_owner(address).await {
+    let connection = match bus::connect_as_owner(address, plan.private).await {
         Ok(connection) => connection,
         Err(Failure::NoKeyring) => return Outcome::NoKeyring,
         Err(Failure::NotOpened) => return Outcome::NotOpened,
@@ -117,5 +120,7 @@ pub async fn hand_over_after<P: AsRef<str>>(
     }
 }
 
+#[cfg(test)]
+mod plan_tests;
 #[cfg(test)]
 mod tests;

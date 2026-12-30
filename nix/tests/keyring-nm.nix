@@ -1,6 +1,8 @@
 { pkgs
   # Where the programs are: a folder with `sysdeck-keyringd`, shared with the virtual machine.
-  # Built in the shell of the repository with `cargo build -p sysdeck-keyringd -p sysdeck-owners` and copied there.
+  # Built in the shell of the repository with `cargo build --release -p sysdeck-keyringd -p sysdeck-owners
+  # -p sysdeck-keyring-login` and `cargo build --release -p sysdeck-keyringd --example door-call` (the owner
+  # of these tests, installed as `/opt/owner/sysdeck`), and copied there.
   # The folder is outside the store, so the test is run with its `driver` (not `nix build` of
   # the test), outside the sandbox:
   #   nix build --impure -o /tmp/keyring-nm-driver --expr \
@@ -82,7 +84,7 @@ pkgs.testers.runNixOSTest {
 
     machine.wait_for_unit("multi-user.target")
     # Only the programs of sysdeck may call the keyring, told by their name and by being root's.
-    machine.succeed("mkdir -p /opt/owner && chmod 755 /opt/owner && install -m755 $(readlink -f $(command -v busctl)) /opt/owner/sysdeck")
+    machine.succeed("mkdir -p /opt/owner && chmod 755 /opt/owner && install -m755 /mnt/bin/door-call /opt/owner/sysdeck")
     machine.wait_for_unit("NetworkManager.service")
     machine.wait_until_succeeds("loginctl list-sessions | grep -q alice", timeout=60)
     machine.wait_for_unit("user@1000.service")

@@ -1,10 +1,10 @@
 //! The keyring, on the thread of the bus: opens it, lists it, and copies what was chosen.
 
-use std::time::Duration;
+use std::{path::Path, time::Duration};
 
 use sysdeck_core::{
     hardening::keep_memory_private,
-    keyring::{KeyringProxy, pipe},
+    keyring::{KeyringProxy, door, pipe},
 };
 use tokio::sync::mpsc::UnboundedReceiver;
 use zbus::Connection;
@@ -18,15 +18,20 @@ use crate::{
 /// How long what was copied stays on the clipboard.
 pub const HOLD: Duration = Duration::from_secs(30);
 
-/// Opens the keyring (asking the user if it is closed) and lists it, or says why not.
-pub async fn open(session: &Connection) -> Result<(KeyringProxy<'static>, Vec<Entry>), Fail> {
-    let keyring = KeyringProxy::new(session).await.map_err(|_| Fail::Bus)?;
-    // The keyring tells its callers by their executable, which nobody can read once the memory
-    // is private: it is told first, with a call that carries nothing, and only then is the
-    // memory made private, before any secret comes (`docs/design/keyring.md`, "The owners that
-    // keep their memory private").
-    let _ = keyring.touch().await;
-    keep_memory_private("sysdeck-keyring-search");
+/// Opens the keyring (asking the user if it is closed) and lists it, or says why not. It comes
+/// in at the door of the keyring, and makes its memory private between the two looks of the
+/// door, before any secret comes (`docs/design/keyring.md`, "The door").
+/// `runtime` is the runtime folder of the session, and `private` what makes the memory of this
+/// process private: the program's is [`go_private`].
+pub async fn open(
+    session: &Connection,
+    runtime: &Path,
+    private: fn(),
+) -> Result<(KeyringProxy<'static>, Vec<Entry>), Fail> {
+    let owner = door::connection(session, runtime, private)
+        .await
+        .map_err(|_| Fail::Bus)?;
+    let keyring = KeyringProxy::new(&owner).await.map_err(|_| Fail::Bus)?;
     let (exists, open) = keyring.status().await.map_err(|_| Fail::Bus)?;
     if !exists {
         return Err(Fail::NoVault);
@@ -44,6 +49,11 @@ pub async fn open(session: &Connection) -> Result<(KeyringProxy<'static>, Vec<En
         .filter_map(Entry::of)
         .collect();
     Ok((keyring, entries))
+}
+
+/// Makes the memory of this program private, at the door of the keyring.
+pub fn go_private() {
+    keep_memory_private("sysdeck-keyring-search");
 }
 
 /// Does what the box asks: copies what was chosen and waits until it is taken off the clipboard,

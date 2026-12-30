@@ -18,7 +18,7 @@ zeroize = "1"
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true
-sysdeck-keyringd.workspace = true
+sysdeck-keyringd = { workspace = true, features = ["testing"] }
 sysdeck-vault.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "sync", "macros", "time"] }
 

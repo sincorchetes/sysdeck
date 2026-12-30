@@ -166,6 +166,54 @@ fn a_connection_whose_process_became_the_installed_program_is_not_let_in() {
     );
 }
 
+struct Echo;
+
+#[zbus::interface(name = "org.example.Echo")]
+impl Echo {
+    fn echo(&self, said: String) -> String {
+        said
+    }
+}
+
+/// What came in speaks D-Bus peer to peer with the service: a call that names a destination, as
+/// the proxies of the services do, is answered by the objects served on the connection.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_owner_that_came_in_speaks_dbus_with_the_service() {
+    let (name, me, kept) = this_program();
+    if !kept {
+        return;
+    }
+    let folder = std::env::temp_dir().join(format!("sysdeck-door-p2p-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("door.sock");
+    let listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+    let probes = door::Probes {
+        owner: Some(std::sync::Arc::new(probe(me, name))),
+        prompter: None,
+    };
+    let mut entered = door::listen(listener, probes, "test");
+    let serving = tokio::spawn(async move {
+        let inside = entered.recv().await.unwrap();
+        let connection = zbus::connection::Builder::unix_stream(inside.stream)
+            .server(zbus::Guid::generate())
+            .p2p()
+            .serve_at("/echo", Echo)
+            .build()
+            .await
+            .unwrap();
+        (connection, inside.turn)
+    });
+    let client = door::connection(&path, Role::Owner, || {}).await.unwrap();
+    let _served = serving.await.unwrap();
+    let proxy = zbus::Proxy::new(&client, "org.example.Echo", "/echo", "org.example.Echo")
+        .await
+        .unwrap();
+    let said: String = proxy.call("Echo", &("through the door",)).await.unwrap();
+    assert_eq!(said, "through the door");
+    let _ = fs::remove_dir_all(&folder);
+}
+
 /// A HELLO that is right but carries a descriptor is not the frame.
 #[test]
 fn a_frame_that_carries_a_descriptor_lets_nobody_in() {

@@ -1,4 +1,4 @@
-use std::{path::PathBuf, sync::Arc};
+use std::{os::unix::net::UnixListener, path::PathBuf, sync::Arc};
 
 use sysdeck_confine::confine_or_stop;
 use sysdeck_core::hardening::keep_memory_private;
@@ -6,7 +6,7 @@ use sysdeck_keyringd::{
     agent::{self, Agent},
     cli,
     config::{idle_limit, secret_service_enabled, vault_folder},
-    owners, peer,
+    door, owners, peer,
     prompt::{Desk, Identity, Installed, OnTheBus, Prompter, Remembered},
     secret_service::{self, Claim},
     service::{NAME, PATH, Service, ask_to_lock, unsaved::Unsaved},
@@ -14,7 +14,7 @@ use sysdeck_keyringd::{
     state::State,
     triggers::{follow_idle, follow_logind},
 };
-use sysdeck_owners::Probe;
+use sysdeck_owners::{CameIn, OnlyAtTheDoor, Probe};
 use zbus::Connection;
 
 fn variable(name: &str) -> Option<PathBuf> {
@@ -51,16 +51,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     let state =
         State::in_folder(&folder).map_err(|error| format!("the vault folder: {error:?}"))?;
+    // Before Landlock too: making the socket is writing outside the folder of the vault.
+    let door = door::open()
+        .inspect_err(|error| {
+            eprintln!("sysdeck-keyringd: no door ({error}): no owner can come in");
+        })
+        .ok();
     eprintln!("sysdeck-keyringd: {}", confine_or_stop(Some(&folder))?);
-    runtime()?.block_on(serve(state, limit, probe, programs))
+    runtime()?.block_on(serve(
+        state,
+        limit,
+        Probes {
+            owners: probe,
+            programs,
+        },
+        door,
+    ))
+}
+
+/// The two probes of the service, which start before it confines itself.
+struct Probes {
+    owners: Arc<Probe>,
+    programs: Arc<Probe>,
 }
 
 async fn serve(
     state: State,
     limit: Option<std::time::Duration>,
-    probe: Arc<Probe>,
-    programs: Arc<Probe>,
+    probes: Probes,
+    door: Option<UnixListener>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let Probes {
+        owners: probe,
+        programs,
+    } = probes;
     let shared = Arc::new(Shared::new(state, limit));
     // Its object server listens before a message is read: the call that starts this service
     // through the bus is here as soon as the name is ours.
@@ -71,16 +95,29 @@ async fn serve(
              call that needs an owner will be refused (see packaging/user/sysdeck-keyringd.service.in)"
         );
     }
-    // The same owners, told by the same probe, for both interfaces: the one that is kept apart is
-    // not a way round them.
-    let owners = Arc::new(owners::on_the_bus(session.clone(), probe));
+    // On the bus nobody is an owner: they come in at the door (N-01). What is open to everyone
+    // (Status, Slots, Lock) is still served here, and so is the name that starts the service.
     let prompter = told_prompter(&session, programs.clone()).await?;
     let server = session.object_server();
-    let service = Service::new(shared.clone(), owners.clone()).with_prompter(prompter.clone());
+    let service =
+        Service::new(shared.clone(), Arc::new(OnlyAtTheDoor)).with_prompter(prompter.clone());
     server.at(PATH, service).await?;
     server
-        .at(PATH, Unsaved::new(shared.clone(), owners))
+        .at(PATH, Unsaved::new(shared.clone(), Arc::new(OnlyAtTheDoor)))
         .await?;
+    if let Some(door) = door {
+        eprintln!(
+            "sysdeck-keyringd: the owners come in at {}",
+            door::path_of(&door).unwrap_or_default().display()
+        );
+        let (shared, prompter, bus) = (shared.clone(), prompter.clone(), session.clone());
+        tokio::spawn(door::serve(door, probe, move || {
+            let service = Service::new(shared.clone(), Arc::new(CameIn))
+                .with_prompter(prompter.clone())
+                .heard_on(bus.clone());
+            (service, Unsaved::new(shared.clone(), Arc::new(CameIn)))
+        }));
+    }
     session.request_name(NAME).await?;
     tokio::spawn(follow_idle(shared.clone(), session.clone()));
     if secret_service_enabled(

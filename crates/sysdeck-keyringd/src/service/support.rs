@@ -18,6 +18,9 @@ use crate::{
 use sysdeck_core::keyring::batch;
 use zbus::Connection;
 
+/// Who a call that came at the door is, in the journal: it has no name of a bus.
+const AT_THE_DOOR: &str = "an owner at the door";
+
 /// Id, kind, name and attributes of an entry, as `List` gives them.
 pub(super) type Row = (String, String, String, HashMap<String, String>);
 
@@ -44,6 +47,9 @@ pub struct Service {
     pub(super) shared: Arc<Shared>,
     owners: Arc<dyn Owners>,
     pub(super) prompter: Arc<dyn Prompter>,
+    /// Where `Locked` and `Unlocked` are said: the bus, where the bar listens, also for a call
+    /// that came on a connection of the door. `None` is the connection of the call.
+    pub(super) heard_on: Option<Connection>,
 }
 
 impl Service {
@@ -53,6 +59,7 @@ impl Service {
             shared,
             owners,
             prompter: Arc::new(Nobody),
+            heard_on: None,
         }
     }
 
@@ -62,13 +69,30 @@ impl Service {
         Self { prompter, ..self }
     }
 
+    /// Says `Locked` and `Unlocked` on `bus`, whatever connection the call came on: the service
+    /// that the door serves, whose connections are each one owner's.
+    pub fn heard_on(self, bus: Connection) -> Self {
+        Self {
+            heard_on: Some(bus),
+            ..self
+        }
+    }
+
+    /// Where to say what changed, for a call that came on `connection`.
+    pub(super) fn announced_on<'a>(&'a self, connection: &'a Connection) -> &'a Connection {
+        self.heard_on.as_ref().unwrap_or(connection)
+    }
+
     /// Lets the call through if its sender is an owner; if not, the journal says who and why,
     /// and the answer is `NotOwner`.
     pub(super) async fn gate(&self, header: &Header<'_>) -> Result<(), Failure> {
-        let Some(sender) = header.sender() else {
-            return Err(Failure::NotOwner("the call has no sender".into()));
-        };
-        self.owners.check(sender.as_str()).await.map_err(|denied| {
+        // The bus puts the sender in every message; a call with none came peer to peer, at the
+        // door, where it is the owners of the service that say (`CameIn`), and any other tells
+        // nobody by no name.
+        let sender = header
+            .sender()
+            .map_or(AT_THE_DOOR, |sender| sender.as_str());
+        self.owners.check(sender).await.map_err(|denied| {
             let why = owners::reason(&denied);
             eprintln!("sysdeck-keyringd: {sender} is refused: {why}");
             Failure::NotOwner(why)
@@ -85,7 +109,7 @@ impl Service {
     /// The vault is open: wakes the timer of idleness and tells whoever listens.
     pub(super) async fn opened(&self, connection: &Connection) {
         self.shared.woke.notify_one();
-        announce(connection, "Unlocked").await;
+        announce(self.announced_on(connection), "Unlocked").await;
     }
 }
 
@@ -99,7 +123,9 @@ pub(super) fn kind(word: &str) -> Result<Kind, Failure> {
 
 /// A line for the journal: who, and what. Never a secret.
 pub(super) fn note(header: &Header<'_>, what: &str) {
-    let who = header.sender().map_or("?", |sender| sender.as_str());
+    let who = header
+        .sender()
+        .map_or(AT_THE_DOOR, |sender| sender.as_str());
     eprintln!("sysdeck-keyringd: {who} {what}");
 }
 

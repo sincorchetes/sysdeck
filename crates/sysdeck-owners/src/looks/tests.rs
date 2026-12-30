@@ -116,11 +116,9 @@ fn what_is_mapped_to_run_must_be_a_kept_file_at_its_path() {
         ),
         ("7f00-7f10 r-xp 00000000 00:00 0 [heap]".to_owned(), no_file),
         (format!("{} (deleted)", line_for(&this, "r-xp")), no_file),
-        // The same path, another inode: what runs is not the file that is there now.
         (
-            line_for(&this, "r-xp")
-                .replace(&format!(" {} ", fs::metadata(&this).unwrap().ino()), " 1 "),
-            Some("run a file that is not the one at its path"),
+            "7f00-7f10 r-xp 00000000 00:01 12 relative.so".to_owned(),
+            no_file,
         ),
         ("not a line".to_owned(), Some("cannot be read as mappings")),
     ] {
@@ -136,6 +134,29 @@ fn what_is_mapped_to_run_must_be_a_kept_file_at_its_path() {
         maps_run_what_is_not_kept(&line_for(&this, "r-xp"), me() + 1),
         not_kept
     );
+}
+
+/// The paths of the mappings mean the same files only in the same mount namespace: a process in
+/// one of its own, or one whose namespace cannot be read, is not looked through.
+#[test]
+fn the_mounts_are_shared_only_when_both_say_the_same_namespace() {
+    let scratch = Scratch::new("mounts");
+    let link = |who: &str, namespace: &str| {
+        let folder = scratch.0.join(who).join("ns");
+        fs::create_dir_all(&folder).unwrap();
+        std::os::unix::fs::symlink(namespace, folder.join("mnt")).unwrap();
+        scratch.0.join(who)
+    };
+    let own = link("self", "mnt:[4026531841]");
+    assert!(shares_the_mounts(&link("7", "mnt:[4026531841]"), &own));
+    assert!(!shares_the_mounts(&link("8", "mnt:[4026532999]"), &own));
+    assert!(!shares_the_mounts(&scratch.0.join("9"), &own));
+    assert!(!shares_the_mounts(&own, &scratch.0.join("9")));
+    // This process and itself, for real.
+    assert!(shares_the_mounts(
+        Path::new("/proc/self"),
+        Path::new("/proc/self")
+    ));
 }
 
 #[test]

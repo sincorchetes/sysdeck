@@ -8,7 +8,8 @@
 //!   the environment it was started with): every path there must be kept by root, as the owner's
 //!   own file is, and a library path may not name the folder the program runs in (an empty part);
 //! - what is mapped to be run (`/proc/<pid>/maps`): every executable mapping is a file kept by root
-//!   (the same file at its path, by device and inode), and none is anonymous or a `memfd`.
+//!   in the mount namespace of the probe (so that its path is the file it names), and none is
+//!   anonymous or a `memfd`.
 //!
 //! A process whose file cannot be read any more (it made its memory private after it was looked
 //! at once) is `Private`, if nothing traces it: from then on nobody but root can trace it or write
@@ -57,6 +58,9 @@ pub fn at_the_door(proc: &Path, pid: u32, trusted: u32, names: &[&str]) -> Resul
         _ => {}
     }
     of_process(proc, pid, trusted, names)?;
+    if !shares_the_mounts(&folder, &proc.join("self")) {
+        return Err(refused(pid, "it", "lives in a mount namespace of its own"));
+    }
     let environment = read_bounded(&folder.join("environ"), MOST_ENVIRONMENT)
         .map_err(|error| refused(pid, "its environment", cause_of(&error)))?;
     if let Some(why) = loader_told_of_what_is_not_kept(&environment, trusted) {
@@ -170,30 +174,22 @@ pub(crate) fn maps_run_what_is_not_kept(maps: &str, trusted: u32) -> Option<&'st
         if !seen.insert((dev, inode, path)) {
             continue;
         }
-        let Some(meta) = is_kept(Path::new(path), trusted) else {
+        if is_kept(Path::new(path), trusted).is_none() {
             return Some("run a file that root does not keep");
-        };
-        if !is_the_mapped_file(&meta, dev, inode) {
-            return Some("run a file that is not the one at its path");
         }
     }
     None
 }
 
-/// Whether `meta` is the file that a line of `maps` names by `major:minor` (hexadecimal) and inode.
-fn is_the_mapped_file(meta: &std::fs::Metadata, dev: &str, inode: &str) -> bool {
-    let Some((major, minor)) = dev.split_once(':') else {
-        return false;
-    };
-    let (Ok(major), Ok(minor), Ok(inode)) = (
-        u32::from_str_radix(major, 16),
-        u32::from_str_radix(minor, 16),
-        inode.parse::<u64>(),
-    ) else {
-        return false;
-    };
-    let device = meta.dev();
-    rustix::fs::major(device) == major && rustix::fs::minor(device) == minor && meta.ino() == inode
+/// Whether the process whose folder of `/proc` is `folder` lives in the mount namespace of this
+/// one. Only then is a path of its mappings the file it names here: in a namespace of its own a
+/// program can mount a library of the user over a path of root's, and the path would pass. The
+/// device and inode that `maps` writes are not compared instead: on an overlay (a store mounted
+/// over another, as a virtual machine has it) they are those of the layer under it.
+fn shares_the_mounts(folder: &Path, own: &Path) -> bool {
+    let theirs = std::fs::read_link(folder.join("ns/mnt"));
+    let ours = std::fs::read_link(own.join("ns/mnt"));
+    matches!((theirs, ours), (Ok(theirs), Ok(ours)) if theirs == ours)
 }
 
 #[cfg(test)]

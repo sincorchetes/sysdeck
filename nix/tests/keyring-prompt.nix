@@ -1,7 +1,8 @@
 { pkgs
   # Where the programs are: a folder with `sysdeck-keyringd` and `sysdeck-keyring-prompt`, shared
   # with the virtual machine. Built in the shell of the repository with
-  # `cargo build --release -p sysdeck-keyringd -p sysdeck-owners -p sysdeck-keyring-prompt` and copied there
+  # `cargo build --release -p sysdeck-keyringd -p sysdeck-owners -p sysdeck-keyring-prompt` and
+  # `cargo build --release -p sysdeck-keyringd --example door-call` (the owner of these tests), and copied there
   # (optimized, as they are installed: the keyring reads the whole file of the window that asks while
   # the window waits 5 s for it, and a build that is not optimized is too big for that). The folder is
   # outside the store, so the test is run with its `driver` (not `nix build` of the test):
@@ -91,7 +92,7 @@ pkgs.testers.runNixOSTest {
 
     machine.wait_for_unit("multi-user.target")
     # Only the programs of sysdeck may call the keyring, told by their name and by being root's.
-    machine.succeed("mkdir -p /opt/owner && chmod 755 /opt/owner && install -m755 $(readlink -f $(command -v busctl)) /opt/owner/sysdeck")
+    machine.succeed("mkdir -p /opt/owner && chmod 755 /opt/owner && install -m755 /mnt/bin/door-call /opt/owner/sysdeck")
     machine.wait_until_succeeds("test -S /run/user/1000/wayland-1", timeout=60)
     # What a session does so that what the bus starts finds the screen.
     alice("dbus-update-activation-environment --systemd WAYLAND_DISPLAY=wayland-1")

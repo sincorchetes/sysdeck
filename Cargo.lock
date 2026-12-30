@@ -6871,6 +6871,7 @@ dependencies = [
  "serde_ignored",
  "serde_json",
  "sha1",
+ "sysdeck-owners",
  "sysdeck-testutil",
  "sysdeck-turn",
  "tokio",

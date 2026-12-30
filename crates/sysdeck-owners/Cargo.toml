@@ -9,13 +9,18 @@ description = "Which programs of sysdeck may call a service of the session: told
 name = "sysdeck-owners-probe"
 path = "src/bin/sysdeck-owners-probe.rs"
 
+[features]
+# A probe in the test program, for the tests of the services and their clients (`testing`).
+testing = []
+
 [dependencies]
 sysdeck-cli.workspace = true
 futures-util.workspace = true
 rustix = { workspace = true, features = ["process", "net", "event", "fs", "time", "rand"] }
 sha2 = "0.11"
 tokio = { workspace = true, features = ["sync"] }
-zbus.workspace = true
+# Peer to peer, for the door (`door::connection`): zocket and uuid, already in the build (MIT, Apache-2.0 or MIT).
+zbus = { workspace = true, features = ["p2p"] }
 
 [dev-dependencies]
 sysdeck-confine.workspace = true

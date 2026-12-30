@@ -60,10 +60,12 @@ async fn rig_with(
     let server = bus.connect().await;
     server
         .object_server()
-        .at(PATH, Service::new(shared.clone(), owners))
+        .at(PATH, Service::new(shared.clone(), owners.clone()))
         .await
         .unwrap();
     server.request_name(NAME).await.unwrap();
+    let runtime = sysdeck_keyringd::door::testing::runtime_of(bus.address()).unwrap();
+    sysdeck_keyringd::door::testing::open(runtime, shared.clone(), owners).unwrap();
     Rig {
         bus,
         _server: server,
@@ -78,6 +80,7 @@ impl Rig {
             folder: Some(self.folder.clone()),
             address: Some(self.bus.address().to_owned()),
             wait: Duration::from_secs(5),
+            private: || {},
         }
     }
 
@@ -93,39 +96,25 @@ async fn the_password_of_the_login_opens_a_keyring_made_for_it() {
     assert!(rig.open());
 }
 
-/// Owners that say when they were asked, and let everybody in.
-struct Asked(Arc<std::sync::atomic::AtomicBool>);
-
-impl sysdeck_keyringd::owners::Owners for Asked {
-    fn check(
-        &self,
-        _sender: &str,
-    ) -> std::pin::Pin<
-        Box<dyn Future<Output = Result<(), sysdeck_keyringd::owners::Denied>> + Send + '_>,
-    > {
-        self.0.store(true, std::sync::atomic::Ordering::SeqCst);
-        Box::pin(async { Ok(()) })
-    }
-}
-
+/// The program is told at the door of the keyring, before it has the password: a door that lets
+/// it in is followed by the password, and with no door to come in at, the password is never read.
 #[tokio::test(flavor = "multi_thread")]
-async fn the_password_is_fetched_only_after_the_keyring_has_told_the_program() {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    let told = Arc::new(AtomicBool::new(false));
-    let rig = rig_with(
-        "order",
-        Some(SlotKind::Login),
-        Arc::new(Asked(told.clone())),
-    )
-    .await;
-    let fetched_after_told = AtomicBool::new(false);
-    let outcome = hand_over_after(&rig.plan(), || {
-        fetched_after_told.store(told.load(Ordering::SeqCst), Ordering::SeqCst);
-        Ok(LOGIN)
+async fn the_password_is_fetched_only_after_the_keyring_let_the_program_in() {
+    let rig = rig("order", Some(SlotKind::Login)).await;
+    let outcome = hand_over_after(&rig.plan(), || Ok(LOGIN)).await;
+    assert_eq!(outcome, Outcome::Unlocked);
+
+    let rig = self::rig("order-no-door", Some(SlotKind::Login)).await;
+    let address = rig.bus.address().strip_prefix("unix:path=").unwrap();
+    let runtime = std::path::Path::new(address.split(',').next().unwrap())
+        .parent()
+        .unwrap();
+    fs::remove_file(sysdeck_core::keyring::door::path_in(runtime)).unwrap();
+    let outcome = hand_over_after(&rig.plan(), || -> Result<&str, Outcome> {
+        panic!("the keyring did not let the program in: the password is not needed")
     })
     .await;
-    assert_eq!(outcome, Outcome::Unlocked);
-    assert!(fetched_after_told.load(Ordering::SeqCst));
+    assert!(matches!(outcome, Outcome::Failed(_)), "{outcome:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -224,39 +213,11 @@ async fn a_service_that_is_not_there_is_a_failure_that_is_said() {
         folder: Some(folder.clone()),
         address: Some(bus.address().to_owned()),
         wait: Duration::from_secs(1),
+        private: || {},
     };
     let outcome = hand_over(LOGIN, &plan).await;
     assert!(matches!(outcome, Outcome::Failed(_)), "{outcome:?}");
     let _ = fs::remove_dir_all(&folder);
-}
-
-#[test]
-fn the_keyring_is_a_file_and_not_a_folder_or_a_link() {
-    let folder =
-        std::env::temp_dir().join(format!("sysdeck-keyring-login-file-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&folder);
-    fs::create_dir_all(&folder).unwrap();
-    assert!(!has_keyring(&folder));
-    fs::create_dir(folder.join("main.vault")).unwrap();
-    assert!(!has_keyring(&folder));
-    fs::remove_dir(folder.join("main.vault")).unwrap();
-    fs::write(folder.join("real"), b"x").unwrap();
-    std::os::unix::fs::symlink(folder.join("real"), folder.join("main.vault")).unwrap();
-    assert!(!has_keyring(&folder), "a link is not followed");
-    fs::remove_file(folder.join("main.vault")).unwrap();
-    fs::write(folder.join("main.vault"), b"x").unwrap();
-    assert!(has_keyring(&folder));
-    let _ = fs::remove_dir_all(&folder);
-}
-
-#[test]
-fn the_bus_is_in_the_runtime_folder_when_that_is_named_in_full() {
-    assert_eq!(
-        address_of(Some("/run/user/1000".into())).as_deref(),
-        Some("unix:path=/run/user/1000/bus")
-    );
-    assert_eq!(address_of(Some("relative".into())), None);
-    assert_eq!(address_of(None), None);
 }
 
 #[test]
@@ -288,13 +249,13 @@ fn each_outcome_says_what_it_is_in_words() {
 async fn a_service_with_no_vault_says_there_is_none_and_a_wrong_password_says_it_did_not_open() {
     let rig = rig("direct", None).await;
     assert_eq!(
-        bus::unlock(rig.bus.address(), LOGIN).await,
+        bus::unlock(rig.bus.address(), LOGIN, || {}).await,
         Err(Failure::NoKeyring)
     );
     let rig = self::rig("direct-wrong", Some(SlotKind::Login)).await;
     assert_eq!(
-        bus::unlock(rig.bus.address(), "not it").await,
+        bus::unlock(rig.bus.address(), "not it", || {}).await,
         Err(Failure::NotOpened)
     );
-    assert_eq!(bus::unlock(rig.bus.address(), LOGIN).await, Ok(()));
+    assert_eq!(bus::unlock(rig.bus.address(), LOGIN, || {}).await, Ok(()));
 }

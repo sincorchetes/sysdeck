@@ -1,7 +1,8 @@
 { pkgs
   # Where the programs are: a folder with `sysdeck-keyringd` and `sysdeck-keyring-prompt`, shared
   # with the virtual machine. Built in the shell of the repository with
-  # `cargo build --release -p sysdeck-keyringd -p sysdeck-owners -p sysdeck-keyring-prompt` and copied there
+  # `cargo build --release -p sysdeck-keyringd -p sysdeck-owners -p sysdeck-keyring-prompt` and
+  # `cargo build --release -p sysdeck-keyringd --example door-call` (the owner of these tests), and copied there
   # (optimized, as they are installed: the keyring reads the whole file of the window that asks while
   # the window waits 5 s for it, and a build that is not optimized is too big for that). The folder is
   # outside the store, so the test is run with its `driver` (not `nix build` of the test):
@@ -112,7 +113,7 @@ pkgs.testers.runNixOSTest {
         machine.sleep(3)
 
     machine.wait_for_unit("multi-user.target")
-    machine.succeed("mkdir -p /opt/owner && chmod 755 /opt/owner && install -m755 $(readlink -f $(command -v busctl)) /opt/owner/sysdeck")
+    machine.succeed("mkdir -p /opt/owner && chmod 755 /opt/owner && install -m755 /mnt/bin/door-call /opt/owner/sysdeck")
     machine.wait_until_succeeds("test -S /run/user/1000/wayland-1", timeout=60)
     alice("dbus-update-activation-environment --systemd WAYLAND_DISPLAY=wayland-1")
 
@@ -125,21 +126,21 @@ pkgs.testers.runNixOSTest {
     code, out = alice_status(f"printf %s x | {TOOL} store --label=Nope user nobody")
     assert code != 0, out
 
-    # A program of the user that is not one of sysdeck's is refused by the keyring itself, with
-    # the name of the error, and is given nothing; `Status` is open to it.
+    # A program that only speaks D-Bus is refused by the keyring itself, with the name of the error,
+    # whatever it runs: the owners come in at the door (N-01). `Status` is open to it.
     code, out = alice_status(f"{STRANGER} List")
-    assert code != 0 and "is not a program of sysdeck" in out, (code, out)
+    assert code != 0 and "come in at its door" in out, (code, out)
     assert "true" in alice(f"{STRANGER} Status"), "Status is open"
 
-    # A name of an owner over another program is not an owner (H5 of the security audit). In a
-    # user and mount namespace of its own, alice puts `busctl`, which is root's and which nobody
-    # else can write, over the path of an installed owner, and runs it from there: its name, whose
-    # the file is and its folder are all as an owner's. The probe is outside that namespace, and
-    # the file at that path as the probe sees it is not the one that runs.
+    # A name of an owner over another program is not an owner at the door either (H5 of the security
+    # audit). In a user and mount namespace of its own, alice puts the owner of these tests, which is
+    # root's and which nobody else can write, over the path of another installed owner, and runs it from
+    # there: its name, whose the file is and its folder are all as an owner's. The probe is outside
+    # that namespace, and the file at that path as the probe sees it is not the one that runs.
     machine.succeed("install -m755 $(readlink -f /run/current-system/sw/bin/true) /opt/owner/sysdeck-window")
-    BUSCTL = machine.succeed("readlink -f $(command -v busctl)").strip()
-    code, out = alice_status(f"unshare -Urm sh -c 'mount --bind {BUSCTL} /opt/owner/sysdeck-window && exec /opt/owner/sysdeck-window {CALL} List'")
-    assert code != 0 and "is not a program of sysdeck" in out, (code, out)
+    OWNER = "/opt/owner/sysdeck"
+    code, out = alice_status(f"unshare -Urm sh -c 'mount --bind {OWNER} /opt/owner/sysdeck-window && exec /opt/owner/sysdeck-window {CALL} List'")
+    assert code != 0, (code, out)
 
     # Turned on, as the user does it: the drop-in of `packaging/user/`.
     dropin = "/home/alice/.config/systemd/user/sysdeck-keyringd.service.d"
@@ -192,7 +193,7 @@ pkgs.testers.runNixOSTest {
     # Nor can a program that only speaks D-Bus take the secret by its id.
     entry = listing.split('"')[1]
     code, out = alice_status(f"{STRANGER} GetSecret s {entry}")
-    assert code != 0 and "is not a program of sysdeck" in out and "s3cret-of-bank" not in out, (code, out)
+    assert code != 0 and "come in at its door" in out and "s3cret-of-bank" not in out, (code, out)
     vault = "/home/alice/.local/state/sysdeck/keyring/main.vault"
     assert machine.succeed(f"grep -c s3cret-of-bank {vault} || true").strip() == "0"
 

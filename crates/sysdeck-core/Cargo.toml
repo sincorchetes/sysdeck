@@ -18,9 +18,12 @@ zbus.workspace = true
 zeroize = { version = "1", features = ["serde"] }
 serde_ignored = "0.1.14"
 sysdeck-turn.workspace = true
+# The door of the keyring (`keyring::door`): the owners reach it there, not by the bus.
+sysdeck-owners.workspace = true
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true
+sysdeck-owners = { workspace = true, features = ["testing"] }
 # `poll`, for the tests of the passphrase of ZFS: they wait until a pipe has no writer left.
 rustix = { workspace = true, features = ["event"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time", "test-util"] }
