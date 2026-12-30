@@ -10,20 +10,13 @@
 
 use std::{fs, path::Path};
 
+use sysdeck_testutil::units::settings;
+
 const FOLDERS: [&str; 3] = [
     "packaging/systemd",
     "packaging/user",
     "packaging/login/units",
 ];
-
-/// The settings of a unit: its lines that are not comments, sections or blank.
-fn settings(text: &str) -> Vec<(&str, &str)> {
-    text.lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty() && !line.starts_with('#') && !line.starts_with('['))
-        .filter_map(|line| line.split_once('='))
-        .collect()
-}
 
 fn units() -> Vec<(String, String)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

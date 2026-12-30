@@ -17,6 +17,7 @@ mod packagekit;
 mod polkit;
 mod script;
 mod temp;
+pub mod units;
 
 pub use locale::{assert_same_keys, locale_keys};
 pub use packagekit::RealPackageKit;

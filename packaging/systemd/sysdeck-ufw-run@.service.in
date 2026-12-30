@@ -12,9 +12,14 @@ RuntimeMaxSec=60
 # of the unit when the class is gone, which is right after it answers, and kills it after this.
 TimeoutStopSec=10
 KillMode=control-group
+# Nothing of what it holds goes to a core file, as for every class that runs as root.
+LimitCORE=0
 
 # ufw refuses to run as anyone but root, so it is root with only what iptables needs.
 User=root
+# What it makes (a rules file ufw writes for the first time, a lock) is root's alone; the rules
+# files ufw replaces keep the mode they had.
+UMask=0077
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
 NoNewPrivileges=true
 
