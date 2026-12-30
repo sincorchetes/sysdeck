@@ -105,6 +105,63 @@ fn the_list_is_as_long_as_the_most_and_no_longer_but_a_known_program_still_chang
     assert_eq!(grants.len(), MOST_PROGRAMS);
 }
 
+/// Every update of a program is another hash at the same path: the list keeps the one the user
+/// answered for last, and never fills up with versions that are gone.
+#[test]
+fn an_answer_for_a_new_version_forgets_the_earlier_versions_at_that_path_only() {
+    let mut grants = Grants::default();
+    grants
+        .set(program("/bin/b", "11"), READ, Standing::Always)
+        .unwrap();
+    for version in 0..=MOST_PROGRAMS {
+        let forgotten = grants
+            .set(
+                program("/bin/a", &version.to_string()),
+                READ,
+                Standing::Always,
+            )
+            .unwrap();
+        assert_eq!(forgotten, usize::from(version > 0), "{version}");
+    }
+    assert_eq!(grants.len(), 2);
+    let newest = program("/bin/a", &MOST_PROGRAMS.to_string());
+    assert_eq!(grants.standing(&newest, READ), Some(Standing::Always));
+    assert_eq!(grants.standing(&program("/bin/a", "0"), READ), None);
+    assert_eq!(
+        grants.standing(&program("/bin/b", "11"), READ),
+        Some(Standing::Always),
+        "another path stays"
+    );
+}
+
+#[test]
+fn the_other_action_of_the_same_version_stays_and_that_of_an_earlier_one_goes() {
+    let mut grants = Grants::default();
+    let old = program("/bin/a", "11");
+    let new = program("/bin/a", "22");
+    grants.set(old.clone(), WRITE, Standing::Never).unwrap();
+    grants.set(new.clone(), READ, Standing::Always).unwrap();
+    assert_eq!(grants.set(new.clone(), WRITE, Standing::Never), Ok(0));
+    assert_eq!(grants.standing(&new, READ), Some(Standing::Always));
+    assert_eq!(
+        grants.standing(&old, WRITE),
+        None,
+        "asked again if it comes back"
+    );
+}
+
+#[test]
+fn a_list_read_back_keeps_every_version_it_had() {
+    let text =
+        r#"[{"exe":"/a","hash":"1","read":"never"},{"exe":"/a","hash":"2","read":"always"}]"#;
+    let grants = Grants::from_text(text).unwrap();
+    assert_eq!(grants.len(), 2);
+    assert_eq!(
+        grants.standing(&program("/a", "1"), READ),
+        Some(Standing::Never)
+    );
+}
+
 #[test]
 fn the_text_goes_out_and_comes_back_the_same() {
     let mut grants = Grants::default();

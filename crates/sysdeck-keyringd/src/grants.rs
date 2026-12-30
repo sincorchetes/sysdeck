@@ -103,8 +103,27 @@ impl Grants {
     }
 
     /// Remembers what the user said of `action`, in place of what was said before of it; what
-    /// was said of the other action stays.
+    /// was said of the other action stays. What was said of other versions of the file at that
+    /// path (the same path, another hash) is forgotten, for both actions: the file there now is
+    /// the one the user answered for, and every update of a program would otherwise take one more
+    /// place of the list, until no answer could be kept. Nothing is let in by it: a version that
+    /// comes back is asked again. Says how many versions were forgotten.
     pub fn set(
+        &mut self,
+        program: Program,
+        action: Action,
+        standing: Standing,
+    ) -> Result<usize, Error> {
+        let before = self.0.len();
+        self.0
+            .retain(|(known, _)| known.exe != program.exe || known.hash == program.hash);
+        let forgotten = before.saturating_sub(self.0.len());
+        self.insert(program, action, standing)?;
+        Ok(forgotten)
+    }
+
+    /// Writes down what was said of `action` for this very program, and nothing else.
+    fn insert(
         &mut self,
         program: Program,
         action: Action,
@@ -178,14 +197,15 @@ impl Grants {
         Ok(grants)
     }
 
-    /// A line read from the text: a program named twice keeps the last word for each action.
+    /// A line read from the text: a program named twice keeps the last word for each action. A
+    /// list read back is the list that was kept, so no other version is forgotten here.
     fn put(&mut self, program: Program, standings: Standings) -> Result<(), Error> {
         for (action, said) in [
             (Action::Read, standings.read),
             (Action::Write, standings.write),
         ] {
             if let Some(standing) = said {
-                self.set(program.clone(), action, standing)
+                self.insert(program.clone(), action, standing)
                     .map_err(|_| Error::Unreadable)?;
             }
         }
