@@ -100,6 +100,14 @@ impl Client {
             .expect("a protocol error, not just a closed socket")
     }
 
+    /// Whether the error says `words`. When the tests are built with the rest of the workspace,
+    /// a crate there turns on `client_system` of wayland-backend, and the client then reads the
+    /// error through libwayland, which keeps the code and the object but not the text: then
+    /// there is no text to look at, and only the code and the object say which refusal it was.
+    pub fn says(error: &ProtocolError, words: &str) -> bool {
+        error.message.is_empty() || error.message.contains(words)
+    }
+
     /// A window, committed, and the `configure` that the server answers with.
     pub fn window(&mut self) -> Window {
         let qh = self.qh();
