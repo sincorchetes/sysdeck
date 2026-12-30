@@ -5,6 +5,11 @@ with `[patch.crates-io]`. The code is the dependency's: it keeps its own `unsafe
 `AGENTS.md` allows for a dependency, and is exempt from the size limit. Drop a copy once upstream has
 the change.
 
+`crates/sysdeck-core/tests/vendor_patches.rs` fails if a lock file takes `wayland-backend` or
+`libseat` from crates.io instead of from here, or a version other than the copy's: a `cargo update`
+past the copy would leave the patch unused with only a warning. To move to a newer version, copy it
+here with the change and its test again.
+
 ## rustables 0.9.0 (GPL-3.0-or-later)
 
 Two small changes:
