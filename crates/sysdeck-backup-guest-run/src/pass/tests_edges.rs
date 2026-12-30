@@ -134,8 +134,10 @@ fn a_journal_that_cannot_be_written_stops_the_pass_with_nothing_frozen_whatever_
     }
     for policy in [CONTINUE, ABORT] {
         let rig = rig(2);
-        // The lock file is there already, so that the lock can be taken in a folder that cannot be written.
+        // The lock files are there already, so that the locks can be taken in a folder that cannot
+        // be written.
         fs::write(rig.runtime.path().join(format!("{:016x}.lock", RUN)), "").unwrap();
+        fs::write(rig.runtime.path().join(crate::pass::GUESTS), "").unwrap();
         fs::set_permissions(rig.runtime.path(), fs::Permissions::from_mode(0o500)).unwrap();
         let pass = begin(&rig, all(2, policy)).unwrap();
         assert_eq!(
@@ -235,4 +237,33 @@ fn a_plan_that_stops_the_run_freezes_nothing_and_says_why() {
     assert_eq!(record(&rig).machines[0].1, Outcome::Aborted(Why::Partial));
     assert_eq!(pass.outcomes()[1].1, UNTOUCHED);
     assert!(lock_is_free(&rig));
+}
+
+#[test]
+fn a_second_run_does_not_freeze_while_a_pass_of_another_run_is_open() {
+    let rig = rig(1);
+    let dir = StateDir::open(rig.runtime.path()).unwrap();
+    // Another run, of another id, has its pass open on the machine.
+    let other = dir.lock(crate::pass::GUESTS).unwrap();
+    assert_eq!(begin(&rig, all(1, CONTINUE)).err(), Some(Refused::Busy));
+    assert_eq!(
+        rig.libvirt.calls(),
+        Vec::<String>::new(),
+        "nothing frozen, nothing thawed"
+    );
+    assert!(
+        !dir.is_locked(&format!("{:016x}.lock", RUN)).unwrap(),
+        "its own lock was not kept"
+    );
+    drop(other);
+    let mut pass = begin(&rig, all(1, CONTINUE)).unwrap();
+    assert!(
+        dir.is_locked(crate::pass::GUESTS).unwrap(),
+        "held while the pass is open"
+    );
+    pass.close();
+    assert!(
+        !dir.is_locked(crate::pass::GUESTS).unwrap(),
+        "and let go when it closes"
+    );
 }

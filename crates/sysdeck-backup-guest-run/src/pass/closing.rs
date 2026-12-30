@@ -21,6 +21,7 @@ impl<H: Hypervisor + ?Sized, C: Clock> Pass<'_, H, C> {
         }
         self.write_record();
         self._lock = None;
+        self._guests = None;
     }
 
     fn write_record(&mut self) {

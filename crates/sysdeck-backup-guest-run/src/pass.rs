@@ -99,9 +99,15 @@ pub struct Pass<'a, H: Hypervisor + ?Sized, C: Clock> {
     open: bool,
     record_failed: bool,
     _lock: Option<Lock>,
+    /// The lock of all the passes of the machine (`GUESTS`).
+    _guests: Option<Lock>,
 }
 
 /// A machine that the pass left out without having done anything to it: the record keeps what it said.
+/// The lock that one pass of the machine holds at a time. Not the name of a run: the sweep
+/// leaves it alone.
+pub(crate) const GUESTS: &str = "guests.lock";
+
 pub(crate) const UNTOUCHED: Outcome =
     Outcome::Skipped(sysdeck_backup_guest::Skipped::NothingOnTheRun);
 
@@ -120,12 +126,16 @@ impl<'a, H: Hypervisor + ?Sized, C: Clock> Pass<'a, H, C> {
             runtime,
             state,
         } = request;
-        let lock = Journal::new(runtime, run)
-            .hold()
-            .map_err(|error| match error {
-                FsError::Busy => Refused::Busy,
-                other => Refused::Journal(other),
-            })?;
+        let busy = |error| match error {
+            FsError::Busy => Refused::Busy,
+            other => Refused::Journal(other),
+        };
+        // One pass at a time on the machine, whatever its run: two runs over the same guest
+        // thawed each other, and the second freeze of a frozen guest fails and thaws it, so the
+        // first took its snapshot of a running guest and called it frozen (finding A-33 of the
+        // audit of 2026-12-29). Held to the end of the pass, the record included.
+        let guests = runtime.lock(GUESTS).map_err(busy)?;
+        let lock = Journal::new(runtime, run).hold().map_err(busy)?;
         let seen = gather(libvirt, host, &volume, &wanted).map_err(Refused::Unavailable)?;
         let plan = plan(&wanted, &seen).map_err(Refused::Plan)?;
         let mut pass = Self {
@@ -144,6 +154,7 @@ impl<'a, H: Hypervisor + ?Sized, C: Clock> Pass<'a, H, C> {
             open: false,
             record_failed: false,
             _lock: Some(lock),
+            _guests: Some(guests),
         };
         pass.freeze_all(&plan);
         Ok(pass)
