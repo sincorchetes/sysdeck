@@ -14,8 +14,12 @@ use std::fmt::Display;
 
 /// The most details one question has.
 pub const MOST: usize = 8;
-/// The longest value, in characters.
-pub const MOST_VALUE: usize = 96;
+/// The longest value, in characters: room for the longest change of a repository (its name,
+/// its address of up to 300 characters and the fingerprint of its key), all of which the user
+/// has to see to know what they authorize.
+pub const MOST_VALUE: usize = 480;
+/// What ends a value that was cut, so that the user knows something is not shown.
+const CUT: &str = "...";
 
 /// The details of one question: a few keys, each with a short value of plain text.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -51,10 +55,18 @@ impl Details {
 }
 
 /// The first characters of `text`, with `?` in the place of what is not printable ASCII: a
-/// control character, or a letter that could be taken for another.
+/// control character, or a letter that could be taken for another. One that does not fit ends
+/// with `...`, within the most.
 fn plain(text: &str) -> String {
-    text.chars()
-        .take(MOST_VALUE)
+    let fits = text.chars().count() <= MOST_VALUE;
+    let kept = if fits {
+        MOST_VALUE
+    } else {
+        MOST_VALUE.saturating_sub(CUT.len())
+    };
+    let mut said: String = text
+        .chars()
+        .take(kept)
         .map(|c| {
             if c.is_ascii_graphic() || c == ' ' {
                 c
@@ -62,7 +74,11 @@ fn plain(text: &str) -> String {
                 '?'
             }
         })
-        .collect()
+        .collect();
+    if !fits {
+        said.push_str(CUT);
+    }
+    said
 }
 
 #[cfg(test)]
@@ -92,7 +108,34 @@ mod tests {
             .with("odd", "a\nb\u{1b}[31m c\u{202e}é");
         let said = pairs(&details);
         assert_eq!(said[0].1.len(), MOST_VALUE);
+        assert!(said[0].1.ends_with("x..."), "a cut value says so");
         assert_eq!(said[1].1, "a?b?[31m c??");
+    }
+
+    #[test]
+    fn the_longest_change_of_a_repository_is_shown_whole() {
+        // `sysdeck-repod`: a name of 40, an address of 300 and a fingerprint in ten groups of 4.
+        let fingerprint = ["4B50"; 10].join(" ");
+        let change = format!(
+            "add repository {} from https://{} with key {fingerprint}",
+            "n".repeat(40),
+            "h".repeat(292)
+        );
+        let details = Details::none().with("change", &change);
+        assert_eq!(pairs(&details)[0].1, change);
+    }
+
+    #[test]
+    fn a_value_that_fits_exactly_is_whole_and_one_more_is_cut() {
+        let exactly = "y".repeat(MOST_VALUE);
+        let one_more = format!("{exactly}z");
+        let details = Details::none()
+            .with("exactly", &exactly)
+            .with("more", &one_more);
+        let said = pairs(&details);
+        assert_eq!(said[0].1, exactly);
+        assert_eq!(said[1].1.len(), MOST_VALUE);
+        assert_eq!(&said[1].1[MOST_VALUE - 4..], "y...");
     }
 
     #[test]
