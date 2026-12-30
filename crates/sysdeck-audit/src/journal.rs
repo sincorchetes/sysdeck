@@ -3,22 +3,34 @@
 use std::{
     io::{self, Write},
     sync::Mutex,
+    time::Instant,
 };
+
+use crate::limit::{Limiter, Verdict};
 
 pub trait Journal {
     /// Writes one line.
     fn note(&self, line: &str);
+
+    /// Whether one more refused request of `uid` is written (`limit.rs`). A journal that keeps
+    /// no count writes every one.
+    fn refusal(&self, _uid: Option<u32>, _now: Instant) -> Verdict {
+        Verdict::Write { skipped: 0 }
+    }
 }
 
-/// Writes the lines to a stream. With systemd, standard error goes to the journal.
+/// Writes the lines to a stream. With systemd, standard error goes to the journal. The refusals
+/// of each user are written up to a few in a while.
 pub struct WriterJournal<W> {
     out: Mutex<W>,
+    refusals: Mutex<Limiter>,
 }
 
 impl<W> WriterJournal<W> {
     pub fn new(out: W) -> Self {
         Self {
             out: Mutex::new(out),
+            refusals: Mutex::default(),
         }
     }
 }
@@ -35,6 +47,15 @@ impl<W: Write> Journal for WriterJournal<W> {
         if let Ok(mut out) = self.out.lock() {
             let _ = writeln!(out, "{line}");
         }
+    }
+
+    fn refusal(&self, uid: Option<u32>, now: Instant) -> Verdict {
+        // A count that cannot be taken writes the line: a refusal is never lost for it.
+        self.refusals
+            .lock()
+            .map_or(Verdict::Write { skipped: 0 }, |mut limiter| {
+                limiter.refusal(uid, now)
+            })
     }
 }
 
@@ -67,6 +88,23 @@ mod tests {
         journal.note("second");
         let written = String::from_utf8(out.0.lock().unwrap().clone()).unwrap();
         assert_eq!(written, "first\nsecond\n");
+    }
+
+    #[test]
+    fn the_journal_of_a_service_keeps_a_count_of_refusals_and_another_journal_writes_all() {
+        let journal = WriterJournal::new(Shared::default());
+        let now = Instant::now();
+        for _ in 0..crate::limit::BURST {
+            assert_eq!(journal.refusal(Some(7), now), Verdict::Write { skipped: 0 });
+        }
+        assert_eq!(journal.refusal(Some(7), now), Verdict::Skip);
+        struct Plain;
+        impl Journal for Plain {
+            fn note(&self, _: &str) {}
+        }
+        for _ in 0..=crate::limit::BURST {
+            assert_eq!(Plain.refusal(Some(7), now), Verdict::Write { skipped: 0 });
+        }
     }
 
     #[test]
