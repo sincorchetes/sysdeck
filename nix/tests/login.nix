@@ -39,7 +39,10 @@ pkgs.testers.runNixOSTest {
     users.users.alice = {
       isNormalUser = true;
       password = "secret-of-alice";
+      # A group besides her own, so that a session that dropped to her uid without her groups shows.
+      extraGroups = [ "marker-group" ];
     };
+    users.groups.marker-group = { };
     virtualisation.memorySize = 2048;
     boot.kernelParams = kernelParams;
     virtualisation.qemu.options = [
@@ -211,6 +214,27 @@ pkgs.testers.runNixOSTest {
     marker = machine.succeed("pgrep -u alice -x sleep").split()[0]
     for descriptor in (1, 2):
         assert machine.succeed(f"readlink /proc/{marker}/fd/{descriptor}").startswith("socket:")
+    # What `sysdeck-session-exec` promises before it runs the session (`run::verify`, and the
+    # roots of it that only run as root, which mutants cannot try): the real, effective, saved and
+    # file ids are all hers, her groups are hers and no other, nothing is left to become root
+    # again with, and no descriptor of the login manager is inherited (S-14).
+    status = dict(
+        line.split(":", 1) for line in machine.succeed(f"cat /proc/{marker}/status").splitlines() if ":" in line
+    )
+    gid = machine.succeed("id -g alice").strip()
+    assert status["Uid"].split() == [uid] * 4, status["Uid"]
+    assert status["Gid"].split() == [gid] * 4, status["Gid"]
+    groups = set(status["Groups"].split())
+    assert groups == set(machine.succeed("id -G alice").split()), (groups, status)
+    assert machine.succeed("getent group marker-group").split(":")[2] in groups, groups
+    for capabilities in ("CapPrm", "CapEff", "CapAmb"):
+        assert int(status[capabilities].strip(), 16) == 0, (capabilities, status[capabilities])
+    # The one capability that is left inheritable is `pam_systemd`'s: since systemd 254 it gives a
+    # session of a user CAP_WAKE_ALARM (35), and it is in the set when the session drops. With
+    # nothing permitted it gives the session nothing.
+    assert int(status["CapInh"].strip(), 16) & ~(1 << 35) == 0, status["CapInh"]
+    descriptors = sorted(int(fd) for fd in machine.succeed(f"ls /proc/{marker}/fd").split())
+    assert descriptors == [0, 1, 2], descriptors
 
     # A session that is ended from outside is closed in PAM all the same (M15): logind tells the
     # processes of the session to end, the worker is one of them (`pam_systemd` put it there), and

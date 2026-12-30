@@ -283,4 +283,10 @@ exclude_re = [
     "sysdeck-core/src/secrets/dialog.rs:.*replace < with <= in run",
     # The same for the deadline of a command of the backups.
     "sysdeck-backup-proc/src/lib.rs:.*replace < with <= in bounded",
+    # The probe of the helper of the sessions that nothing can take root back: for a user every way
+    # is refused, and on a machine that dropped right too, so a probe that always says no, or that
+    # needs all four ways to say yes, gives the same answers there. Only a drop that went wrong
+    # tells them apart, and none can be made: `os/tests.rs` tries the yes that a mutant would give
+    # wrongly, and `nix/tests/login.nix` reads the ids of the session.
+    "sysdeck-session-exec/src/os.rs:.*(replace <impl System for Os>::can_become_root_again -> bool with false|replace \\|\\| with && in <impl System for Os>::can_become_root_again)",
 ]
