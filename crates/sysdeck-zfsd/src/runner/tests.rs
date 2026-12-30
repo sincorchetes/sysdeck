@@ -121,7 +121,10 @@ fn a_listing_with_what_zfs_made_up_keeps_only_what_is_valid() {
         "zfs list -Hp -t snapshot -o name,used,guid".into(),
         "tank/home@a\t1\t10\n-r\t1\t2\nnonsense\n".into(),
     );
-    assert_eq!(serve(&zfs, &Request::List).unwrap().len(), 4);
+    let lines = serve(&zfs, &Request::List).unwrap();
+    // The four that are valid, and the line that says that two were left out.
+    assert_eq!(lines.len(), 5, "{lines:?}");
+    assert_eq!(lines[4], "left\t2");
 }
 
 #[test]

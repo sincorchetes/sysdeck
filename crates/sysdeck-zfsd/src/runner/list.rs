@@ -63,8 +63,5 @@ pub fn listing(zfs: &impl Zfs) -> Result<Vec<String>, String> {
     all.extend(lines("snapshot", &snapshots, |_| String::new()));
     // Written again from what was understood, so only checked lines go on.
     let parsed = Listing::parse(&all);
-    let mut checked: Vec<String> = parsed.pools.iter().map(|p| p.line()).collect();
-    checked.extend(parsed.datasets.iter().map(|d| d.line()));
-    checked.extend(parsed.snapshots.iter().map(|s| s.line()));
-    Ok(checked)
+    Ok(parsed.lines())
 }

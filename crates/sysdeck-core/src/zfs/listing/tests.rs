@@ -1,4 +1,5 @@
 use super::*;
+use crate::zfs::{MAX_ENTRIES, MAX_POOLS};
 
 fn sample() -> Listing {
     Listing {
@@ -25,14 +26,12 @@ fn sample() -> Listing {
             used: 1,
             guid: "9".into(),
         }],
+        left_out: 0,
     }
 }
 
 fn lines(listing: &Listing) -> Vec<String> {
-    let mut all: Vec<String> = listing.pools.iter().map(Pool::line).collect();
-    all.extend(listing.datasets.iter().map(Dataset::line));
-    all.extend(listing.snapshots.iter().map(Snapshot::line));
-    all
+    listing.lines()
 }
 
 #[test]
@@ -55,7 +54,14 @@ fn what_is_not_what_it_says_is_left_out() {
         "volume\ttank\t1",
         "",
     ];
-    assert_eq!(Listing::parse(&bad), Listing::default());
+    let read = Listing::parse(&bad);
+    assert_eq!(
+        read,
+        Listing {
+            left_out: bad.len(),
+            ..Listing::default()
+        }
+    );
 }
 
 #[test]
@@ -85,9 +91,16 @@ fn what_is_read_is_bounded() {
         .cloned()
         .chain(["snapshot\ttank/a@b\t1\t5".to_owned()])
         .collect();
-    assert!(
-        Listing::parse(&mixed).snapshots.is_empty(),
-        "datasets and snapshots share the bound"
+    let read = Listing::parse(&mixed);
+    assert_eq!(
+        read.snapshots.len(),
+        1,
+        "datasets leave room for the snapshots"
+    );
+    assert_eq!(
+        Listing::parse(&many).left_out,
+        5,
+        "what is left out is counted"
     );
 }
 
@@ -112,7 +125,7 @@ fn a_dataset_is_locked_when_it_is_encrypted_and_its_key_is_not_loaded() {
 }
 
 #[test]
-fn the_bound_holds_when_the_snapshots_come_before_the_datasets() {
+fn the_snapshots_that_come_first_leave_room_for_the_datasets() {
     let mut lines: Vec<String> = (0..MAX_ENTRIES)
         .map(|n| format!("snapshot\ttank/a@s{n}\t1\t{}", n + 1))
         .collect();
@@ -120,7 +133,7 @@ fn the_bound_holds_when_the_snapshots_come_before_the_datasets() {
     let listing = Listing::parse(&lines);
     assert_eq!(
         (listing.snapshots.len(), listing.datasets.len()),
-        (MAX_ENTRIES, 0)
+        (MAX_ENTRIES, 1)
     );
 }
 
@@ -134,4 +147,17 @@ fn a_dataset_is_mounted_only_when_zfs_says_yes() {
     for other in ["no", "-", "", "YES"] {
         assert!(!set(other), "{other}");
     }
+}
+
+#[test]
+fn what_the_runner_left_out_is_said_with_the_lines_and_read_back() {
+    let mut listing = sample();
+    assert!(!listing.lines().iter().any(|line| line.starts_with("left")));
+    listing.left_out = 3;
+    let mut written = listing.lines();
+    assert_eq!(written.last().unwrap(), "left\t3");
+    assert_eq!(Listing::parse(&written), listing);
+    // A line the reader does not take is counted with what the runner left out.
+    written.push("volume\ttank\t1".into());
+    assert_eq!(Listing::parse(&written).left_out, 4);
 }
