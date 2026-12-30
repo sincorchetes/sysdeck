@@ -47,7 +47,8 @@ runs:
           ~/.cargo/git/db
           target
           crates/sysdeck-wm/target
-        key: ${{ inputs.cache }}-${{ hashFiles('Cargo.lock', 'crates/sysdeck-wm/Cargo.lock', 'devenv.lock') }}
+          crates/sysdeck-kiosk/target
+        key: ${{ inputs.cache }}-${{ hashFiles('Cargo.lock', 'crates/sysdeck-wm/Cargo.lock', 'crates/sysdeck-kiosk/Cargo.lock', 'devenv.lock') }}
         restore-keys: |
           ${{ inputs.cache }}-
 

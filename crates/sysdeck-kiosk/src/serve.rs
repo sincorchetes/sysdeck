@@ -26,6 +26,7 @@ use crate::child::Client;
 use crate::cli::Bench;
 use crate::comeback::Comeback;
 use crate::fds;
+use crate::hotplug::Hotplug;
 use crate::keys::{self, Action, Chords};
 use crate::libinput::Input;
 use crate::output;
@@ -33,10 +34,9 @@ use crate::plug::Plug;
 use crate::screen::{Lost, Shared, Slot};
 use crate::session::{Change, Session};
 use crate::wall::Wall;
-use crate::hotplug::Hotplug;
 use open::{
-    Scanout, Seat, add_input, borrowed, build_wall, list_input, open_card, open_input, start_client,
-    step,
+    Scanout, Seat, add_input, borrowed, build_wall, list_input, open_card, open_input,
+    start_client, step,
 };
 use screens::keys_of;
 
