@@ -130,7 +130,10 @@ impl Disk {
         let _one = self.changing.lock().unwrap_or_else(PoisonError::into_inner);
         let (file, key_file) = family.paths(name);
         let mut found = false;
-        // The repository first: a key with no repository trusts nothing.
+        // The repository first, and then its key file. With apt the key is trusted only for the
+        // repository that names it (`signed-by`), so nothing of it is left; with dnf, a key
+        // that was used once was imported by rpm, which goes on trusting it for any package,
+        // and only root can take it away: the panel says so (finding A-22).
         for path in [file, key_file] {
             match fs::remove_file(self.root.join(path)) {
                 Ok(()) => found = true,

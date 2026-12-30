@@ -179,12 +179,12 @@ impl Act {
         }
         let (name, _) = self.named();
         match self {
-            Self::Packages(Change::Remove(_))
-            | Self::RemoveRepo(_)
-            | Self::RemoveAdded(_)
-            | Self::AptDelete { .. } => {
+            Self::Packages(Change::Remove(_)) | Self::RemoveRepo(_) | Self::AptDelete { .. } => {
                 t!("removed", name = name)
             }
+            // Its key file goes, and what rpm imported of it does not (finding A-22 of the
+            // audit of 2026-12-29): no service of sysdeck may change the keys of rpm.
+            Self::RemoveAdded(_) => t!("removed_added", name = name),
             Self::Packages(Change::Replace(_)) => t!("replaced", name = name),
             Self::Packages(Change::Install(_) | Change::Update(_)) => {
                 t!("installed_done", name = name)
@@ -264,5 +264,21 @@ impl Act {
             Self::Refresh => ("", ""),
             Self::RemoveAdded(name) => (name, ""),
         }
+    }
+}
+
+#[cfg(test)]
+mod done_tests {
+    use super::*;
+
+    #[test]
+    fn removing_a_repository_of_sysdeck_says_what_rpm_may_still_trust() {
+        let added = Act::RemoveAdded("acme".into()).done();
+        assert!(
+            added.contains("acme") && added.contains("rpmkeys --delete"),
+            "{added}"
+        );
+        let other = Act::RemoveRepo("fedora".into()).done();
+        assert!(!other.contains("rpmkeys"), "{other}");
     }
 }
