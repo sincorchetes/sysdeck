@@ -40,6 +40,14 @@ impl Item {
             .ok()?;
         Some(View::of(detail))
     }
+
+    /// What the item is now, for a caller that may already read; nothing for any other (IMP-05).
+    async fn seen(&self, header: Option<Header<'_>>) -> Option<View> {
+        if !self.ctx.sees(header.as_ref()).await {
+            return None;
+        }
+        self.view()
+    }
 }
 
 fn sender<'a>(header: &'a Header<'_>) -> &'a str {
@@ -54,30 +62,40 @@ impl Item {
     }
 
     #[zbus(property)]
-    fn attributes(&self) -> HashMap<String, String> {
-        self.view()
+    async fn attributes(
+        &self,
+        #[zbus(header)] header: Option<Header<'_>>,
+    ) -> HashMap<String, String> {
+        self.seen(header)
+            .await
             .map(|view| view.attributes.into_iter().collect())
             .unwrap_or_default()
     }
 
     #[zbus(property)]
-    fn label(&self) -> String {
-        self.view().map(|view| view.label).unwrap_or_default()
+    async fn label(&self, #[zbus(header)] header: Option<Header<'_>>) -> String {
+        self.seen(header)
+            .await
+            .map(|view| view.label)
+            .unwrap_or_default()
     }
 
     #[zbus(property, name = "Type")]
-    fn schema(&self) -> String {
-        self.view().map(|view| view.schema()).unwrap_or_default()
+    async fn schema(&self, #[zbus(header)] header: Option<Header<'_>>) -> String {
+        self.seen(header)
+            .await
+            .map(|view| view.schema())
+            .unwrap_or_default()
     }
 
     #[zbus(property)]
-    fn created(&self) -> u64 {
-        self.view().map_or(0, |view| view.created)
+    async fn created(&self, #[zbus(header)] header: Option<Header<'_>>) -> u64 {
+        self.seen(header).await.map_or(0, |view| view.created)
     }
 
     #[zbus(property)]
-    fn modified(&self) -> u64 {
-        self.view().map_or(0, |view| view.modified)
+    async fn modified(&self, #[zbus(header)] header: Option<Header<'_>>) -> u64 {
+        self.seen(header).await.map_or(0, |view| view.modified)
     }
 
     async fn delete(

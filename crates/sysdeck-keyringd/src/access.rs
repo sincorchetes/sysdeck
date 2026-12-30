@@ -36,6 +36,9 @@ pub struct Access {
     /// *This time*: a connection (its unique name, which the bus never reuses), the program it
     /// was and the action it was let do. Gone when the keyring locks.
     once: Mutex<Once>,
+    /// The turns of `peek`: telling a program apart costs a thread and a hash, and a property
+    /// can be read by anyone, so only a few are told apart at once (`peek.rs`).
+    peeking: tokio::sync::Semaphore,
 }
 
 /// The programs let through this time, and how many times the keyring had locked when they were.
@@ -52,6 +55,7 @@ impl Access {
             prompter,
             peers,
             once: Mutex::default(),
+            peeking: tokio::sync::Semaphore::new(peek::MOST_AT_ONCE),
         }
     }
 
@@ -188,11 +192,16 @@ fn judge(standing: Standing) -> Result<(), Refusal> {
     }
 }
 
+mod peek;
+
 #[cfg(test)]
 mod tests;
 
 #[cfg(test)]
 mod crowd_tests;
+
+#[cfg(test)]
+mod peek_tests;
 
 #[cfg(test)]
 mod action_tests;

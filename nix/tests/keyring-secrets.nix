@@ -169,7 +169,16 @@ pkgs.testers.runNixOSTest {
     machine.wait_until_succeeds("! pgrep -u alice -x secret-tool", timeout=30)
     assert machine.succeed("cat /tmp/store.log").strip() == "", machine.succeed("cat /tmp/store.log")
 
-    # Told always: it reads and clears with no question.
+    # Always to writing is not to reading (A-04 of the audit of 2026-12-29): the first read asks
+    # again, and "always" (2) to it.
+    background(f"{TOOL} lookup user ana server imap", "/tmp/lookup.log")
+    wait_for_question()
+    answer("2")
+    machine.wait_until_succeeds("! pgrep -u alice -x secret-tool", timeout=30)
+    value = machine.succeed("cat /tmp/lookup.log")
+    assert value == "s3cret-of-mail", repr(value)
+
+    # Told always to both: it reads again and clears with no question.
     value = alice(f"{TOOL} lookup user ana server imap")
     assert value == "s3cret-of-mail", repr(value)
     alice(f"{TOOL} clear user ana server imap")
@@ -186,6 +195,17 @@ pkgs.testers.runNixOSTest {
     assert code != 0 and "is not a program of sysdeck" in out and "s3cret-of-bank" not in out, (code, out)
     vault = "/home/alice/.local/state/sysdeck/keyring/main.vault"
     assert machine.succeed(f"grep -c s3cret-of-bank {vault} || true").strip() == "0"
+
+    # What an item says of itself goes to a program that may read (libsecret, told always), and
+    # to no other: a program that only speaks D-Bus is told an empty label, and nobody is asked
+    # (IMP-05 of the review of 2026-12-30): a question would keep the call waiting, and nobody
+    # answers here, so the answer comes at once or not at all.
+    found = alice(f"{TOOL} search --all user bob 2>&1")
+    assert "label = Bank" in found, found
+    # secret-tool says the path of the item under its collection: `[/<id>]`.
+    path = "/org/freedesktop/secrets/collection/main" + found.split("[", 1)[1].split("]", 1)[0]
+    label = alice(f"timeout 5 busctl --user get-property org.freedesktop.secrets {path} org.freedesktop.Secret.Item Label")
+    assert label.strip() == 's ""', label
 
     # Another binary is another program: a copy at another path is asked about, and "never" (3)
     # is kept, so the next call is denied with no window.

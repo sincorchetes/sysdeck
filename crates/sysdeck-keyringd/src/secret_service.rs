@@ -12,7 +12,7 @@ use std::{
 
 use sysdeck_core::keyring::prompt::Action;
 use sysdeck_vault::entry::is_id;
-use zbus::{Connection, ObjectPath, ObjectServer, OwnedObjectPath};
+use zbus::{Connection, ObjectPath, ObjectServer, OwnedObjectPath, message::Header};
 
 use crate::{access::Access, prompt::Prompter, shared::Shared};
 
@@ -85,6 +85,16 @@ impl Context {
     /// Lets the program of `sender` through for `action`, or says why not.
     pub async fn allow(&self, sender: &str, action: Action) -> Result<(), Failure> {
         Ok(self.access.check(sender, action).await?)
+    }
+
+    /// Whether whoever reads a property may already read the secrets: what an item says of itself
+    /// goes to no other program, and nobody is asked for it (IMP-05). A property read for no call
+    /// (`None`, as for a signal of a change) shows nothing.
+    pub async fn sees(&self, header: Option<&Header<'_>>) -> bool {
+        match header.and_then(|header| header.sender()) {
+            Some(sender) => self.access.peek(sender.as_str(), Action::Read).await,
+            None => false,
+        }
     }
 
     /// The object of an item, made on the bus the first time a program asks for it.

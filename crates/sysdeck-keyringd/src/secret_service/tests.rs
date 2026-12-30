@@ -26,6 +26,7 @@ mod claim;
 mod flow;
 mod gate;
 mod limits;
+mod metadata;
 mod order;
 mod unlock;
 mod unsaved;
