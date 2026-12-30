@@ -171,7 +171,13 @@ fn ending_a_session_tells_its_process_to_end_and_no_other() {
     let mut system = System::new(worker);
 
     system.hold(session.0.id());
+    // Another number is not the session that is held: nothing is signalled.
     system.end(another.0.id());
+    std::thread::sleep(SOON);
+    assert!(
+        session.0.try_wait().unwrap().is_none(),
+        "the session still runs"
+    );
     system.end(session.0.id());
 
     let status = ended_soon(&mut session.0);
