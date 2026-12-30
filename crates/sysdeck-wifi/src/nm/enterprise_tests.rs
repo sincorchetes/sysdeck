@@ -106,22 +106,25 @@ async fn an_invalid_login_or_a_path_outside_networkmanager_sends_nothing() {
 #[test]
 fn a_profile_with_a_login_is_of_its_user_alone() {
     let login = || sections(Security::Enterprise, &peap()).unwrap();
-    let profile = enterprise::for_user(connect::profile_with(b"corp", login()), Some("ana"));
+    let profile =
+        enterprise::for_user(connect::profile_with(b"corp", login()), Some("ana")).unwrap();
     let permissions: Vec<String> = profile["connection"]["permissions"]
         .try_clone()
         .unwrap()
         .try_into()
         .unwrap();
     assert_eq!(permissions, ["user:ana"]);
-    let of_system = enterprise::for_user(connect::profile_with(b"corp", login()), None);
-    assert!(!of_system["connection"].contains_key("permissions"));
 }
 
+/// With no name to make it the user's, it would be a profile of the system with her password in
+/// it: nothing is saved, as for a wired login.
 #[test]
-fn a_name_that_is_not_plain_is_not_put_in_a_profile() {
-    let login = sections(Security::Enterprise, &peap()).unwrap();
-    let profile = enterprise::for_user(connect::profile_with(b"corp", login), Some("ana,user:bob"));
-    assert!(!profile["connection"].contains_key("permissions"));
+fn without_a_plain_name_of_a_user_no_profile_with_a_login_is_made() {
+    let login = || sections(Security::Enterprise, &peap()).unwrap();
+    for user in [None, Some("ana,user:bob"), Some("")] {
+        let made = enterprise::for_user(connect::profile_with(b"corp", login()), user);
+        assert!(made.is_err(), "{user:?}");
+    }
 }
 
 #[test]

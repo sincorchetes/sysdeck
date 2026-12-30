@@ -6,7 +6,19 @@
 mod netconf_fake;
 
 use netconf_fake::{PROFILE, fixture};
-use sysdeck_core::eap::{Eap, Invalid, LoginError, Method, Password, own_user, save_login};
+use sysdeck_core::eap::{
+    Eap, Invalid, LoginError, Method, Password, own_user, save_login, user_named,
+};
+
+/// Root has no login of a person: the dashboard of root is nobody's session to save one in.
+#[test]
+fn the_user_a_profile_is_made_for_is_a_plain_name_and_never_root() {
+    let named = |root, name: Option<&str>| user_named(root, name.map(str::to_owned));
+    assert_eq!(named(false, Some("ana")).as_deref(), Some("ana"));
+    assert_eq!(named(true, Some("ana")), None);
+    assert_eq!(named(false, Some("ana bob")), None);
+    assert_eq!(named(false, None), None);
+}
 
 fn login() -> Eap {
     let mut eap = Eap::new(Method::Peap);

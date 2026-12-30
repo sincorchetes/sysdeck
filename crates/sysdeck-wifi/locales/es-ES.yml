@@ -54,6 +54,7 @@ hidden_hint: "Tab: campo · ←/→: seguridad · Enter: unirse · Esc: cancelar
 wep_refused: "Una clave WEP tiene 5 o 13 caracteres, o 10 o 26 dígitos hexadecimales."
 login_title: "Acceso a %{name}"
 eap_invalid: Ese acceso no es válido.
+eap_no_user: "No se guardó el acceso: el nombre de tu usuario no se puede escribir en el perfil, y el perfil debe ser solo tuyo."
 suite_b_needs_tls: WPA3 Enterprise de 192 bits entra con un certificado (TLS).
 key_settings: Editar cómo se comporta la red guardada (conexión automática, prioridad, de pago por uso, dirección física, punto de acceso, banda, ahorro de energía)
 settings_title: "Ajustes de %{name}"
