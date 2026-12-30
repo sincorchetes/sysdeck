@@ -106,6 +106,7 @@ fn what_pam_says_while_it_opens_reaches_the_greeter() {
     );
 }
 
+/// Both fail after the greeter left, which the supervisor must not take for a crash of it.
 #[test]
 fn a_session_that_cannot_be_run_is_still_closed_and_so_is_one_that_fails_to_close() {
     let machine = Machine {
@@ -113,7 +114,10 @@ fn a_session_that_cannot_be_run_is_still_closed_and_so_is_one_that_fails_to_clos
         ..Machine::default()
     };
     let done = run(machine, &[], Stays::No);
-    assert!(matches!(done.result, Err(SessionError::Launch(_))));
+    assert!(matches!(
+        done.result,
+        Err(SessionError::AfterGreeter(ref error)) if matches!(**error, SessionError::Launch(_))
+    ));
     assert_eq!(done.log.last().unwrap(), "close");
 
     let machine = Machine {
@@ -121,7 +125,10 @@ fn a_session_that_cannot_be_run_is_still_closed_and_so_is_one_that_fails_to_clos
         ..Machine::default()
     };
     let done = run(machine, &[], Stays::No);
-    assert!(matches!(done.result, Err(SessionError::Pam(_))));
+    assert!(matches!(
+        done.result,
+        Err(SessionError::AfterGreeter(ref error)) if matches!(**error, SessionError::Pam(_))
+    ));
 }
 
 #[test]
@@ -174,6 +181,10 @@ fn each_error_says_what_failed() {
         (
             SessionError::Launch(io::Error::other("no helper")),
             "the session could not be run: no helper",
+        ),
+        (
+            SessionError::AfterGreeter(Box::new(SessionError::Value(InvalidName::Empty))),
+            "the name is empty",
         ),
     ] {
         assert_eq!(error.to_string(), shown);

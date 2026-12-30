@@ -13,6 +13,10 @@ use crate::{Ended, Limit, peer_uid};
 /// failure of the worker, and is not written down as one: the worker said it itself. The worker
 /// has the same number (`sysdeck-entry-worker`, whose tests compare the two).
 pub const NOBODY_LOGGED_IN: i32 = 3;
+/// What a worker ends with when somebody logged in and their session failed after the greeter
+/// was told to leave: it could not be started, or PAM could not close it. The worker has the
+/// same number.
+pub const LOGGED_IN_THEN_FAILED: i32 = 4;
 
 /// What the supervisor does to the machine.
 pub trait Host {
@@ -67,6 +71,10 @@ pub fn handle(
     let how = match host.serve(connection) {
         Ok(status) if status.success() => Ended::LoggedIn,
         Ok(status) if status.code() == Some(NOBODY_LOGGED_IN) => Ended::Nobody,
+        Ok(status) if status.code() == Some(LOGGED_IN_THEN_FAILED) => {
+            note("a session failed after its login: the worker said why".to_owned());
+            Ended::LoggedInThenFailed
+        }
         Ok(status) => {
             note(format!("the worker ended with {status}"));
             Ended::Nobody

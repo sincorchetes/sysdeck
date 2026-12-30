@@ -49,6 +49,9 @@ pub enum SessionError {
     /// The greeter gave up, said something, or stayed on the screen: nothing was started.
     Greeter(ProtocolError),
     Launch(io::Error),
+    /// What went wrong once the greeter had been told that the session starts, and had left: the
+    /// login itself worked.
+    AfterGreeter(Box<SessionError>),
 }
 
 impl fmt::Display for SessionError {
@@ -59,6 +62,7 @@ impl fmt::Display for SessionError {
             Self::Value(error) => write!(f, "{error}"),
             Self::Greeter(error) => write!(f, "the greeter did not leave: {error}"),
             Self::Launch(error) => write!(f, "the session could not be run: {error}"),
+            Self::AfterGreeter(error) => write!(f, "{error}"),
         }
     }
 }
@@ -111,8 +115,9 @@ where
         .run(&opened.user, &session.command, &opened.environment)
         .map_err(SessionError::Launch);
     let closed = opened.login.close().map_err(SessionError::Pam);
-    let status = status?;
-    closed?;
+    let after_greeter = |error| SessionError::AfterGreeter(Box::new(error));
+    let status = status.map_err(after_greeter)?;
+    closed.map_err(after_greeter)?;
     Ok(status)
 }
 

@@ -202,6 +202,10 @@ fn only_a_worker_that_ended_well_is_a_login_and_one_hung_up_on_is_no_conversatio
     assert_eq!(ended_with(Some(0)), Some(Ended::LoggedIn));
     // The raw status of a process that exited with a code is the code times 256.
     assert_eq!(ended_with(Some(NOBODY_LOGGED_IN << 8)), Some(Ended::Nobody));
+    assert_eq!(
+        ended_with(Some(LOGGED_IN_THEN_FAILED << 8)),
+        Some(Ended::LoggedInThenFailed)
+    );
     assert_eq!(ended_with(Some(1 << 8)), Some(Ended::Nobody));
     assert_eq!(
         ended_with(Some(9)),

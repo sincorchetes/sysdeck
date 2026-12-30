@@ -34,9 +34,10 @@ impl Watch {
     /// logged in, whose session is over by now, makes the next start of the greeter not counted
     /// (finding A-05 of the audit of 2026-12-29: four short sessions in a minute gave the console
     /// back for good); one with nobody logged in, a worker that failed or a connection hung up on
-    /// never does.
+    /// never does. A login whose session then failed to start or to close counts as one: the
+    /// worker had stopped the greeter all the same, so its next start is no crash either.
     pub fn ended(&mut self, how: Option<Ended>) {
-        if how == Some(Ended::LoggedIn) {
+        if matches!(how, Some(Ended::LoggedIn | Ended::LoggedInThenFailed)) {
             self.after_session = true;
         }
     }

@@ -33,6 +33,9 @@ const FORGOTTEN_AFTER: Duration = Duration::from_secs(15 * 60);
 pub enum Ended {
     /// Somebody logged in (and their session is over by now).
     LoggedIn,
+    /// Somebody logged in, the greeter was told to leave, and then their session could not be
+    /// started or closed. The password was right, so it is no guess and makes nobody wait.
+    LoggedInThenFailed,
     /// Nobody did: wrong passwords, a greeter that left, a worker that failed.
     Nobody,
 }
