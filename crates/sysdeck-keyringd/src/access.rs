@@ -55,6 +55,11 @@ impl Access {
         }
     }
 
+    /// Which program `sender` runs, if it can be told: what a session is counted by.
+    pub async fn program_of(&self, sender: &str) -> Option<Program> {
+        self.peers.identify(sender).await.ok()
+    }
+
     /// Lets the program of `sender` through, or says why not. If the keyring is locked the user
     /// is asked to open it first (the grants are in the vault).
     pub async fn check(&self, sender: &str, action: Action) -> Result<(), Refusal> {

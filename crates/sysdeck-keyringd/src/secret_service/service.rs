@@ -64,10 +64,19 @@ impl Service {
             return Err(Failure::NotSupported("no such algorithm".into()));
         }
         drop(input);
+        let owner = sender(&header);
+        // A program that cannot be told gets nothing of the keyring, a session neither: and one
+        // that can is held to its own share of the sessions (finding A-36).
+        let program = self
+            .ctx
+            .access
+            .program_of(owner)
+            .await
+            .ok_or_else(|| Failure::Failed("the program cannot be told".into()))?;
         let path = self
             .ctx
             .sessions
-            .open(sender(&header))
+            .open(owner, &program)
             .ok_or_else(|| Failure::Failed("too many sessions".into()))?;
         let session = Session {
             ctx: self.ctx.clone(),
