@@ -1,6 +1,8 @@
 { pkgs
   # Where the programs are: a folder with `sysdeck-keyringd`, shared with the virtual machine.
-  # Built in the shell of the repository with `cargo build -p sysdeck-keyringd -p sysdeck-owners` and copied there.
+  # Built in the shell of the repository with `cargo build --release -p sysdeck-keyringd -p sysdeck-owners
+  # -p sysdeck-keyring-login` and `cargo build --release -p sysdeck-keyringd --example door-call` (the owner
+  # of these tests, installed as `/opt/owner/sysdeck`), and copied there.
   # The folder is outside the store, so the test is run with its `driver` (not `nix build` of
   # the test), outside the sandbox:
   #   nix build --impure -o /tmp/keyring-driver --expr \
@@ -81,7 +83,7 @@ pkgs.testers.runNixOSTest {
     machine.wait_for_unit("multi-user.target")
     # Only the programs of sysdeck may call the keyring, and they are told by their name and by
     # being root's: `busctl` and the helper of the login are installed so, as the packages do.
-    machine.succeed("mkdir -p /opt/owner && chmod 755 /opt/owner && install -m755 $(readlink -f $(command -v busctl)) /opt/owner/sysdeck && install -m755 /mnt/bin/sysdeck-keyring-login /opt/owner/sysdeck-keyring-login")
+    machine.succeed("mkdir -p /opt/owner && chmod 755 /opt/owner && install -m755 /mnt/bin/door-call /opt/owner/sysdeck && install -m755 /mnt/bin/sysdeck-keyring-login /opt/owner/sysdeck-keyring-login")
     machine.wait_until_succeeds("loginctl list-sessions | grep -q alice", timeout=60)
     machine.wait_for_unit("user@1000.service")
 
@@ -96,6 +98,9 @@ pkgs.testers.runNixOSTest {
     owner = machine.succeed(f"stat -c %U /proc/{pid}/environ").strip()
     assert owner == "root", f"it is not dumpable: /proc/{pid}/environ is of {owner}"
     assert "0 0" in machine.succeed(f"awk '/Max core file size/ {{print $5, $6}}' /proc/{pid}/limits")
+    # Its door is the user's alone (N-01): the folder systemd made for it, and the socket in it.
+    assert machine.succeed("stat -c %a /run/user/1000/sysdeck-keyring").strip() == "700"
+    assert machine.succeed("stat -c %F /run/user/1000/sysdeck-keyring/door.sock").strip() == "socket"
 
     # What the bus carries holds no secret: the passwords are in pipes. The monitor sees every
     # message of the session bus while the calls are made.
@@ -125,7 +130,8 @@ pkgs.testers.runNixOSTest {
     monitor = machine.succeed("cat /tmp/monitor.log")
     for secret in ("hunter2-of-alice", "s3cret-of-bank", "GEZDGNBVGY3TQOJQ"):
         assert secret not in monitor, f"{secret} went through the bus"
-    assert "Create" in monitor, "the monitor saw the calls"
+    # The owner's calls do not go through the bus at all: it came in at the door (N-01).
+    assert "Create" not in monitor and "List" not in monitor, "an owner called on the bus"
 
     # The file is the user's alone and is not readable text.
     assert machine.succeed(f"stat -c %a {folder}/main.vault").strip() == "600"

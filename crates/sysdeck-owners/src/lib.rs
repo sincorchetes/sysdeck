@@ -161,7 +161,9 @@ pub fn reason(denied: &Denied) -> String {
     match denied {
         Denied::NotOwner(path) => format!("{path} is not a program of sysdeck"),
         Denied::Unknown => "the program could not be told".into(),
-        Denied::AtTheDoor => "the owners of this service come in at its door, not by the bus".into(),
+        Denied::AtTheDoor => {
+            "the owners of this service come in at its door, not by the bus".into()
+        }
     }
 }
 

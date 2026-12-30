@@ -44,6 +44,12 @@ impl Proc {
         let process = root.join("7");
         fs::create_dir_all(&process).unwrap();
         symlink(&exe, process.join("exe")).unwrap();
+        // Process 7 and the probe live in the same mount namespace.
+        for who in ["7", "self"] {
+            let ns = root.join(who).join("ns");
+            fs::create_dir_all(&ns).unwrap();
+            symlink("mnt:[4026531841]", ns.join("mnt")).unwrap();
+        }
         fs::write(process.join("status"), "TracerPid:\t0\n").unwrap();
         fs::write(process.join("environ"), b"HOME=/x\0").unwrap();
         let meta = fs::metadata(&exe).unwrap();

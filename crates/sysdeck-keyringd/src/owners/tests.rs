@@ -110,3 +110,21 @@ fn the_service_needs_the_sockets_that_its_units_start() {
         "After=sysdeck-owners-keyringd.socket sysdeck-owners-keyringd-programs.socket"
     ));
 }
+
+/// The folder systemd makes for the service is the one where the owners look for its door, the
+/// user's alone.
+#[test]
+fn the_unit_makes_the_folder_of_the_door_where_the_owners_look_for_it() {
+    let folder = sysdeck_core::keyring::door::FOLDER;
+    assert!(
+        SERVICE
+            .lines()
+            .any(|line| line == format!("RuntimeDirectory={folder}")),
+        "{SERVICE}"
+    );
+    assert!(
+        SERVICE
+            .lines()
+            .any(|line| line == "RuntimeDirectoryMode=0700")
+    );
+}

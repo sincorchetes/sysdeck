@@ -39,7 +39,11 @@ impl Probes {
 
 /// Opens the door on `listener`: what comes in is sent to the receiver, which the service reads.
 /// `name` is the service, for the journal.
-pub fn listen(listener: UnixListener, probes: Probes, name: &'static str) -> mpsc::Receiver<Entered> {
+pub fn listen(
+    listener: UnixListener,
+    probes: Probes,
+    name: &'static str,
+) -> mpsc::Receiver<Entered> {
     let (tell, told) = mpsc::channel(MOST_INSIDE);
     let entering = Turns::new(MOST_ENTERING);
     let inside = Turns::new(MOST_INSIDE);
@@ -77,6 +81,9 @@ fn welcome(
             };
             let _ = tell.blocking_send(Entered { role, stream, turn });
         }
-        Err(refused) => eprintln!("{name}: a connection to the door is not let in: {}", refused.0),
+        Err(refused) => eprintln!(
+            "{name}: a connection to the door is not let in: {}",
+            refused.0
+        ),
     }
 }
