@@ -26,5 +26,5 @@ mod watch;
 pub use host::{SYSTEMCTL, SystemHost};
 pub use limit::{Ended, Limit};
 pub use socket::{arrives, bind, peer_uid};
-pub use supervise::{Host, NOBODY_LOGGED_IN, handle};
+pub use supervise::{Host, LOGGED_IN_THEN_FAILED, NOBODY_LOGGED_IN, handle};
 pub use watch::Watch;

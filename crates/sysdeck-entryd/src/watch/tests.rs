@@ -182,6 +182,21 @@ fn a_start_after_a_session_that_fails_is_written_down() {
     );
 }
 
+/// A worker whose session failed after the login had stopped the greeter too: three of them in
+/// a minute are no crashes, and do not give the console back for good.
+#[test]
+fn a_login_whose_session_failed_excuses_the_start_after_it() {
+    let mut host = Fake::default();
+    let mut watch = Watch::default();
+    let start = Instant::now();
+    let mut journal = Vec::new();
+    for second in [0, 5, 10, 15] {
+        watch.ended(Some(Ended::LoggedInThenFailed));
+        watch.look(&mut host, start + Duration::from_secs(second), &mut journal);
+    }
+    assert_eq!(host.log, ["greeter"; 4]);
+}
+
 #[test]
 fn only_a_login_excuses_a_start() {
     for how in [None, Some(Ended::Nobody)] {

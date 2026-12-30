@@ -96,6 +96,9 @@ fn a_login_that_works_forgets_nothing_and_a_quarter_of_an_hour_forgets_them() {
     assert_eq!(limit.admit(then), seconds(40));
     limit.ended(then, Ended::LoggedIn);
     assert_eq!(limit.admit(then), seconds(40));
+    // A session that failed after its login is a right password too: no more and no less.
+    limit.ended(then, Ended::LoggedInThenFailed);
+    assert_eq!(limit.admit(then), seconds(40));
     limit.ended(then, Ended::Nobody);
     assert_eq!(
         limit.admit(then),

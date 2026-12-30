@@ -27,8 +27,8 @@ use std::{
 
 use sysdeck_entry::catalog::{Catalog, Trust, default_dirs};
 use sysdeck_entry_worker::{
-    AfterGreeter, Audited, HandOver, HelperLauncher, KeyringLogin, NOBODY_LOGGED_IN, SWITCH, Seat,
-    SystemAccounts, SystemPam, ThisProcess, enabled,
+    AfterGreeter, Audited, HandOver, HelperLauncher, KeyringLogin, LOGGED_IN_THEN_FAILED,
+    NOBODY_LOGGED_IN, SWITCH, Seat, SessionError, SystemAccounts, SystemPam, ThisProcess, enabled,
     ending::{Ending, System, watch},
     harden, note, run_session, serve,
 };
@@ -56,6 +56,8 @@ fn main() -> ExitCode {
         Ok(Ended::LoggedIn) => ExitCode::SUCCESS,
         // Not a failure: the supervisor is told so that it can make the next ones wait.
         Ok(Ended::Nobody) => ExitCode::from(NOBODY_LOGGED_IN),
+        // Not a crash of the greeter, which was told to leave: the supervisor starts it again.
+        Ok(Ended::LoggedInThenFailed) => ExitCode::from(LOGGED_IN_THEN_FAILED),
         Err(error) => {
             log(&error.to_string());
             ExitCode::FAILURE
@@ -67,6 +69,8 @@ fn main() -> ExitCode {
 enum Ended {
     /// Somebody logged in, and their session is over.
     LoggedIn,
+    /// Somebody logged in, and their session failed once the greeter had left.
+    LoggedInThenFailed,
     Nobody,
 }
 
@@ -93,9 +97,17 @@ fn run(words: Vec<String>) -> Result<Ended, Box<dyn Error>> {
     let session = HelperLauncher::new(helper()?).telling(ending);
     let mut launcher = AfterGreeter::new(session, SYSTEMCTL);
     let keyring = keyring.as_mut().map(|keyring| keyring as &mut dyn HandOver);
-    let status = run_session(ready, &seat, &SystemAccounts, &mut launcher, keyring)?;
-    log(&format!("the session ended: {status}"));
-    Ok(Ended::LoggedIn)
+    match run_session(ready, &seat, &SystemAccounts, &mut launcher, keyring) {
+        Ok(status) => {
+            log(&format!("the session ended: {status}"));
+            Ok(Ended::LoggedIn)
+        }
+        Err(error @ SessionError::AfterGreeter(_)) => {
+            log(&error.to_string());
+            Ok(Ended::LoggedInThenFailed)
+        }
+        Err(error) => Err(error.into()),
+    }
 }
 
 /// Locks the file the supervisor names, for as long as this process lives: a supervisor that is

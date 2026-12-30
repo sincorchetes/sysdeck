@@ -41,6 +41,10 @@ pub use dialogue::{MAX_ATTEMPTS, Ready, serve};
 /// this, and makes the next conversations wait when it happens again and again
 /// (`sysdeck-entryd`, `limit.rs`; a test holds the two numbers together).
 pub const NOBODY_LOGGED_IN: u8 = 3;
+/// What it ends with when somebody logged in and the session failed once the greeter had been
+/// told to leave (`SessionError::AfterGreeter`): the supervisor starts the greeter again without
+/// counting it as a crash, and makes nobody wait, since the password was right.
+pub const LOGGED_IN_THEN_FAILED: u8 = 4;
 pub use environment::Environment;
 pub use harden::{CoreLimit, Process, ThisProcess, harden};
 pub use keyring::{HandOver, KeyringLogin, SWITCH, enabled};
