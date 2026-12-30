@@ -175,15 +175,20 @@ pkgs.testers.runNixOSTest {
     helper = "/opt/owner/sysdeck-keyring-login"
     alice(f"printf %s 'the-login-password' | env {ENV} {helper}")
     assert status() == "bb true true", status()
-    # A login password that changed: it opens nothing and is remembered; the next opening, with
-    # the previous password, writes it into the slot, and then it opens.
+    # A login password that changed: it opens nothing and is remembered. Writing it into the slot
+    # asks the user in the window of the keyring first (S-05 of the audit of 2026-12-30, tested with
+    # the window by `the_box_is_told_when_the_password_of_the_login_changed`); this machine has no
+    # window, so the next opening, with the previous password, opens and writes nothing, and the new
+    # one still opens nothing.
     alice(f"{CALL} Lock")
     code, out = alice_status(f"printf %s 'the-new-login-password' | env {ENV} {helper}")
     assert code != 0 and "did not open" in out, out
     assert status() == "bb true false", status()
     alice(f"{CALL} Unlock h 3 3< <(printf %s 'the-login-password')")
     alice(f"{CALL} Lock")
-    alice(f"printf %s 'the-new-login-password' | env {ENV} {helper}")
+    code, out = alice_status(f"printf %s 'the-new-login-password' | env {ENV} {helper}")
+    assert code != 0 and "did not open" in out, out
+    alice(f"printf %s 'the-login-password' | env {ENV} {helper}")
     assert status() == "bb true true", status()
     # Nothing on the input is refused, and so is a terminal.
     code, out = alice_status(f"env {ENV} {helper} < /dev/null")

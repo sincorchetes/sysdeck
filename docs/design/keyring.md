@@ -406,6 +406,8 @@ Two things about the modal window were open to any program of the session, and a
 
 ## Who may ask `org.sysdeck.Keyring1` (decided 2026-12-17, asked by the user)
 
+**Since 2026-12-30 the owners come in at the door of the keyring and not by the bus** ("Who holds the connection", below): who they are and what is open to everyone stay as written here; how they are told is the handshake of the door, and on the bus nobody is an owner.
+
 Until now every program of the user could call `org.sysdeck.Keyring1` and take any secret with `GetSecret`, so the grants of the Secret Service protected nothing against a program that spoke to the keyring directly. This closes it.
 
 - **The owners are four executables:** `sysdeck` (the TUI, which hosts the panel), `sysdeck-window` (the same panel in a window), `sysdeck-keyring-login` (the helper of the login) and, since 2026-12-18, `sysdeck-keyring-search` (the search box). They are the only callers of the interface; `sysdeck-keyringd lock` and the programs that lock the session only use `Lock`.
@@ -485,6 +487,8 @@ bounds (decided with the user's review):
 
 ### The owners that keep their memory private (found and decided 2026-12-18)
 
+**For the keyring this is replaced by the door** (2026-12-30, "Who holds the connection", below): an owner makes its memory private between the two looks of the handshake, and nothing is remembered by connection. The clipboard and the other services still work as written here until they come to the door.
+
 **Found** by a virtual machine test with Landlock off: `sysdeck-keyring-login` was refused. The cause is the one that the guess in `nixos-module-audit.md` named, and it is checked (the integration test `crates/sysdeck-owners/tests/probe.rs` first failed on it: a program that made itself non-dumpable was "not told"): `keep_memory_private` sets `PR_SET_DUMPABLE 0`, and for a process that is not dumpable the kernel lets only a process with `CAP_SYS_PTRACE` read `/proc/<pid>/exe` (the same rule as `ptrace`, `__ptrace_may_access`). So **an owner that is not dumpable cannot be told by anything that is not root**, the probe included. It hit three owners: `sysdeck-keyring-login`, `sysdeck-keyring-search` and `sysdeck-clipboard-search`.
 
 **What was chosen, and why it weakens the least.** The password and the secrets are what non-dumpable protects, and they must never be in a process whose memory others can read. So the order changed instead of the protection:
@@ -497,9 +501,9 @@ bounds (decided with the user's review):
 
 **What this leaves open:** an owner that leaks its bus socket to a child that makes itself non-dumpable and calls with it rides the verdict. The same program could always have called the service itself, since it is an owner; it is the weakness of finding 12 of `toctou-audit.md` (the trust is in the connection), not a new one. The owners do not hand their sockets to anybody (`CLOEXEC`).
 
-## Who holds the connection: the door of the keyring (N-01, designed 2026-12-30, part 1 built)
+## Who holds the connection: the door of the keyring (N-01, designed 2026-12-30, parts 1 and 2 built)
 
-**Decided with the owner 2026-12-30.** Built: the door and the new looks of the probe, in `sysdeck-owners` (pull request 1 below). Not built: everything that uses it, so the keyring, its owners and the prompter still go through the bus.
+**Decided with the owner 2026-12-30.** Built: the door and the new looks of the probe, in `sysdeck-owners` (pull request 1 below), and the keyring with its owners over it (pull request 2). Not built: the prompter over it (3), which still goes through the bus, and the other services (4).
 
 ### What was found
 
@@ -525,11 +529,11 @@ The design below closes the first two, and the third where the machine allows it
 
 The services do not decide who is an owner from a connection of the bus. The owners and the prompter reach the keyring through a socket of its own, **the door**. On the door a connection is let in only after a handshake. In it, the kernel says which process wrote each frame, and the probe looks at that process twice: before and after the handshake.
 
-**Where it is.**
-- `%t/sysdeck-keyring/door.sock`, a `SOCK_STREAM` socket of mode 0600 in a folder of mode 0700.
-- The user manager makes it, from a socket unit: `sysdeck-keyringd-door.socket`, `ListenStream=`, `PassCredentials=yes`, `Accept=no`, `Service=sysdeck-keyringd.service`.
-- The keyring is given the listening descriptor (`LISTEN_FDS`, read without libsystemd). It cannot make it itself: `ProtectSystem=strict` and `ReadOnlyPaths=/run`.
-- `PassCredentials=yes` on the listening socket makes every accepted connection carry the credentials of each frame from the first byte.
+**Where it is** (as built).
+- `%t/sysdeck-keyring/door.sock`, a `SOCK_STREAM` socket in a folder of mode 0700.
+- The folder is the service's `RuntimeDirectory=sysdeck-keyring` (`RuntimeDirectoryMode=0700`): systemd makes it, keeps it writable under `ProtectSystem=strict` and `ReadOnlyPaths=/run`, says it in `$RUNTIME_DIRECTORY`, and takes it away with the service. A folder that is not this user's alone is refused.
+- The keyring makes the socket itself, **before** it confines itself with Landlock (as it starts its probes), so Landlock still lets it write in the folder of the vault only. It was designed as a socket unit that passes its descriptor (`LISTEN_FDS`). That was not built, because taking a descriptor by its number is `unsafe` in Rust (`from_raw_fd`), and the keyring has none.
+- An owner asks the bus to start the service (`StartServiceByName`, as before), waits for the socket, and knocks. `SO_PASSCRED` is turned on for each connection before `READY` is sent (step 1).
 
 **What stays on the bus.**
 - The Secret Service and the agent of NetworkManager.
@@ -590,10 +594,25 @@ So there is nothing left to remember by connection: the identity is the handshak
 1. **`sysdeck-owners`** (built): the door as a library (`door::enter` on the side of the service, with a deadline and `Turns` for the limits of handshakes and connections; `door::knock` on the side of the client), the look of the door in the probe (`looks.rs`, its own frame `SDD1` on the channel to the probe, `door_wire.rs`), and the three new checks.
    - The tests (`tests/door/`, with real processes): an owner comes in, and one that makes its memory private between the challenge and the proof too; a program that is not an owner does not; **N-01**, with the first look made to wait until the attacker became the installed file: the proof, written by the accomplice that holds the socket, is refused because the kernel says another process wrote it; frames that are not the frame, cut in two, or never sent. In `looks/tests.rs`: `TracerPid`, the paths of the loader, anonymous, `memfd`, `(deleted)` and replaced mappings, and a root program with a library of the user in `LD_PRELOAD`, refused, next to the same program with none, let in.
    - The test of N-01 against the bus stays out of the repository until the keyring uses the door (2 and 3).
-2. **The keyring and its owners over the door:**
-   - the panel in the TUI and in the window, `sysdeck-keyring-login` and `sysdeck-keyring-search`;
-   - the socket unit, the NixOS module, and the VM tests (`keyring`, `keyring-secrets`, `keyring-prompt`, `keyring-nm`);
-   - the owner-only methods leave the bus, and a VM test checks that a program that only speaks D-Bus finds them gone.
+2. **The keyring and its owners over the door** (built):
+   - **The service.**
+     - `sysdeck-keyringd` serves `org.sysdeck.Keyring1` and `.Unsaved` on each connection that came in (`door.rs`, with the owners as `CameIn`), peer to peer. On the bus the same objects answer only what is open (`Status`, `Slots`, `Lock`); everything else is `NotOwner` with "the owners of this service come in at its door, not by the bus" (`OnlyAtTheDoor`, `Denied::AtTheDoor`).
+     - `Locked` and `Unlocked` are still said on the bus, where the bar listens, also for a call that came at the door.
+     - A call at the door has no name of a bus: the journal says "an owner at the door".
+   - **The owners.**
+     - The panel (`job.rs`) knocks as it is: the TUI and the window do not make their memory private.
+     - `sysdeck-keyring-login` and `sysdeck-keyring-search` make it private between the two looks. They take what does it as a value (`Plan::private`, the argument of `bus::open`), so that their tests stay readable to the probe.
+     - `Touch` before going private is no longer needed, and `proven.rs` no longer serves the keyring.
+   - **Shared pieces.**
+     - `sysdeck-core::keyring::door` is where the door is and how an owner connects to it.
+     - `sysdeck-owners::door::{listen, connection}` are the accept loop with its limits and the client with D-Bus on top: zbus `p2p`, whose `zocket` and `uuid` were already in the build (MIT, Apache-2.0 or MIT).
+     - `sysdeck-keyringd`'s feature `testing` opens the door next to the bus of a test (`door::testing`) for the tests of the owners.
+   - **The mappings.** Built as "in the mount namespace of the probe" rather than "the same device and inode". On an overlay (the store of a virtual machine, a live system), `maps` writes the device and inode of the layer underneath and `stat` those of the overlay, so a real owner was refused. The namespace keeps out what the comparison was for: a library of the user mounted over a path of root's, which needs a namespace of its own.
+   - **The tests of the virtual machines.**
+     - The owner of `keyring`, `keyring-secrets`, `keyring-prompt` and `keyring-nm` is `door-call` (an example of `sysdeck-keyringd`, installed by no package), which takes the arguments of `busctl call` and comes in at the door.
+     - `keyring` checks that no call of the owner goes through the bus (the monitor), and that the folder and the socket of the door are there.
+     - `keyring-secrets` checks that a program that only speaks D-Bus is told the owners come in at the door, and that a name of an owner over another program, in a namespace of its own, is refused at the door.
+     - `keyring` had been failing since S-05 at the rewriting of the slot of the login, which asks in the window this machine does not have; it now checks that without the window nothing is written.
 3. **The prompter over the door.**
 4. **The other services that `sysdeck-owners` guards**, one in each PR: the clipboard (`sysdeck-clipboardd` and its boxes), printing and the watch of the backups.
 5. **The option `ptrace_scope = 2`** of the NixOS module, off by default, with what it costs.
