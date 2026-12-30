@@ -21,6 +21,8 @@ sysdeck-pam.workspace = true
 # The tests read the environment with the parser of the program that receives it.
 [dev-dependencies]
 sysdeck-session-exec.workspace = true
+# Programs of the tests written so that they can be run at once (no "text file busy").
+sysdeck-testutil.workspace = true
 # The number the worker ends with for "nobody logged in" is the one the supervisor looks for.
 sysdeck-entryd = { path = "../sysdeck-entryd" }
 
