@@ -59,6 +59,23 @@ impl System for Os {
         Ok(open)
     }
 
+    fn inherited_descriptors(&self) -> io::Result<Vec<i32>> {
+        let mut inherited = vec![];
+        for number in self.open_descriptors()? {
+            if number <= 2 {
+                continue;
+            }
+            // Gone since it was listed: it reaches nothing.
+            let Ok(info) = fs::read_to_string(format!("/proc/self/fdinfo/{number}")) else {
+                continue;
+            };
+            if !closes_on_exec(&info) {
+                inherited.push(number);
+            }
+        }
+        Ok(inherited)
+    }
+
     fn account(&mut self, name: &str) -> io::Result<Option<Account>> {
         let Some(user) = User::from_name(name).map_err(io::Error::from)? else {
             return Ok(None);
@@ -156,5 +173,48 @@ impl System for Os {
             command.env(name, OsStr::from_bytes(value));
         }
         command.exec()
+    }
+}
+
+/// `O_CLOEXEC` in the `flags` line of `/proc/self/fdinfo/N`, which the kernel writes in octal.
+const CLOSE_ON_EXEC: u32 = 0o2_000_000;
+
+/// Whether the descriptor that `info` (its `fdinfo`) describes is closed on `exec`. A line that
+/// cannot be read is taken for one that is not: it is refused.
+pub(crate) fn closes_on_exec(info: &str) -> bool {
+    info.lines()
+        .find_map(|line| line.strip_prefix("flags:"))
+        .and_then(|flags| u32::from_str_radix(flags.trim(), 8).ok())
+        .is_some_and(|flags| flags & CLOSE_ON_EXEC != 0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_flag_of_close_on_exec_is_read_from_the_octal_line() {
+        assert!(closes_on_exec("pos:\t0\nflags:\t02100002\nmnt_id:\t30\n"));
+        assert!(closes_on_exec("flags:\t02000000"));
+        assert!(!closes_on_exec("pos:\t0\nflags:\t0100002\nmnt_id:\t30\n"));
+        assert!(!closes_on_exec("flags:\t01000000"));
+        assert!(!closes_on_exec("flags:\tnot octal"));
+        assert!(!closes_on_exec("pos:\t0\n"));
+    }
+
+    #[test]
+    fn a_descriptor_of_the_process_is_told_by_whether_it_closes_on_exec() {
+        let listed = Os.inherited_descriptors().unwrap();
+        // std opens its files closed on exec.
+        let file = std::fs::File::open("/dev/null").unwrap();
+        let number = std::os::fd::AsRawFd::as_raw_fd(&file);
+        assert!(!Os.inherited_descriptors().unwrap().contains(&number));
+        // A copy made with `dup` stays open across exec, and is.
+        let kept = nix::unistd::dup(&file).unwrap();
+        let kept_number = std::os::fd::AsRawFd::as_raw_fd(&kept);
+        assert!(Os.inherited_descriptors().unwrap().contains(&kept_number));
+        drop(kept);
+        assert!(!Os.inherited_descriptors().unwrap().contains(&kept_number));
+        assert!(listed.iter().all(|n| *n > 2));
     }
 }

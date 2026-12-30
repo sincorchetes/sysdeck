@@ -43,6 +43,9 @@ pub trait System {
     fn effective_uid(&self) -> u32;
     /// The numbers of the open descriptors, without the one that is used to list them.
     fn open_descriptors(&self) -> io::Result<Vec<i32>>;
+    /// The numbers of the open descriptors above 2 that are **not** closed on `exec`: they would
+    /// be in the session.
+    fn inherited_descriptors(&self) -> io::Result<Vec<i32>>;
     fn account(&mut self, name: &str) -> io::Result<Option<Account>>;
     /// The process that started this one.
     fn parent(&mut self) -> u32;

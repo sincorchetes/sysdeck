@@ -65,7 +65,7 @@ impl NetworkManager {
         login: &Eap,
     ) -> Result<(), String> {
         let sections = sections(security, login)?;
-        let user = own_user();
+        let user = eap::own_user();
         match target {
             Target::AccessPoint(path) => {
                 let access_point = object(path)?;
@@ -88,28 +88,16 @@ impl NetworkManager {
     }
 }
 
-/// The longest name of a user that is put in a profile.
-const MOST_USER: usize = 64;
-
-/// The user of the TUI, as the session names them, if it is a plain name.
-fn own_user() -> Option<String> {
-    std::env::var("USER").ok().filter(|name| plain_user(name))
-}
-
-pub(super) fn plain_user(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= MOST_USER
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
-}
-
 /// A login is the user's own: a profile with it is theirs alone to use, not one of the
 /// system that every user of the machine could bring up in their name (finding A-59 of the
-/// audit of 2026-12-29). Without a name for the user the profile stays of the system.
+/// audit of 2026-12-29). The name and the rule are the ones the wired profiles use
+/// (`sysdeck_core::eap`). Without a name for the user the profile stays of the system.
 pub(super) fn for_user(mut profile: NewProfile, user: Option<&str>) -> NewProfile {
-    if let (Some(user), Some(connection)) = (user, profile.get_mut("connection")) {
-        connection.insert("permissions", Variant::from(vec![format!("user:{user}")]));
+    if let (Some(user), Some(connection)) = (
+        user.filter(|name| eap::plain_user(name)),
+        profile.get_mut("connection"),
+    ) {
+        connection.insert("permissions", Variant::from(eap::of_user(user)));
     }
     profile
 }

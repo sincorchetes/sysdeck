@@ -15,13 +15,15 @@ use sysdeck_capture::{Capturer, Picture};
 
 pub fn run(file: &Path) -> Result<(), Box<dyn Error>> {
     let mut capturer = Capturer::connect(&Connection::connect_to_env()?)?;
-    for screen in capturer.screens() {
+    let screens = capturer.screens();
+    for screen in &screens {
         println!(
             "screen {:?} {:?} at {:?}",
             screen.name, screen.size, screen.position
         );
     }
-    let picture = capturer.grab(0)?;
+    let first = screens.first().ok_or("the compositor has no screen")?;
+    let picture = capturer.grab(&first.name)?;
     let ppm = to_ppm(&picture)?;
     // Only the user reads it, and nothing is overwritten.
     let mut out = OpenOptions::new()

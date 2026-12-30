@@ -220,3 +220,55 @@ fn an_anonymous_identity_is_sent_only_when_there_is_one() {
     let values = login_values(&eap).unwrap();
     assert_eq!(text_of(&values, "anonymous-identity"), "anonymous@corp");
 }
+
+/// S-15 of the audit of 2026-12-30: the domain says whose the network is, so one label (`org`)
+/// says nothing, and the bundle of the system given as "the file of the authority" is the trust of
+/// the system and needs a domain as it does.
+#[test]
+fn a_domain_is_a_name_of_two_labels_and_the_bundle_of_the_system_needs_one() {
+    for good in ["example.org", "corp.example.org", "a-1.b2.example"] {
+        assert!(is_domain(good), "{good}");
+    }
+    let long_label = format!("{}.org", "a".repeat(64));
+    for bad in [
+        "org",
+        "",
+        ".org",
+        "example..org",
+        "-a.org",
+        "a-.org",
+        "a b.org",
+        "a;b.org",
+    ] {
+        assert!(!is_domain(bad), "{bad:?}");
+    }
+    assert!(!is_domain(&long_label));
+    assert!(is_domain(&format!("{}.org", "a".repeat(63))));
+    let mut eap = peap();
+    eap.domain_suffix = "org".into();
+    assert_eq!(validate(&eap), Err(Invalid::Domain));
+    for bundle in [
+        "/etc/ssl/certs/ca-certificates.crt",
+        "/etc/pki/tls/certs/ca-bundle.crt",
+    ] {
+        let mut eap = peap();
+        eap.domain_suffix.clear();
+        eap.ca_certificate = bundle.into();
+        assert_eq!(validate(&eap), Err(Invalid::NoDomain), "{bundle}");
+        eap.domain_suffix = "corp.example.org".into();
+        assert_eq!(validate(&eap), Ok(()));
+    }
+}
+
+#[test]
+fn only_a_plain_name_of_a_user_makes_a_profile_theirs() {
+    for name in ["ana", "ana.b", "a_1-x"] {
+        assert!(plain_user(name), "{name}");
+    }
+    let long = "a".repeat(65);
+    for name in ["", "ana,user:bob", "ana bob", "ána", long.as_str()] {
+        assert!(!plain_user(name), "{name}");
+    }
+    assert!(plain_user(&"a".repeat(64)));
+    assert_eq!(of_user("ana"), ["user:ana"]);
+}
