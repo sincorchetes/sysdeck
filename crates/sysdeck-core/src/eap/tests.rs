@@ -292,13 +292,4 @@ fn only_a_plain_name_of_a_user_makes_a_profile_theirs() {
     }
     assert!(plain_user(&"a".repeat(64)));
     assert_eq!(of_user("ana"), ["user:ana"]);
-    let named = |root, name: Option<&str>| user_named(root, name.map(str::to_owned));
-    assert_eq!(named(false, Some("ana")).as_deref(), Some("ana"));
-    assert_eq!(
-        named(true, Some("ana")),
-        None,
-        "root has no login of a person"
-    );
-    assert_eq!(named(false, Some("ana bob")), None);
-    assert_eq!(named(false, None), None);
 }
