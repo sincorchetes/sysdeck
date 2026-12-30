@@ -161,9 +161,11 @@ exclude_re = [
     "battery.rs:.*replace follow with",
     "battery.rs:.* in follow$",
     # The keyboard of the lock screen, tried by `nix/tests/lock.nix`.
-    "<impl (SeatHandler|KeyboardHandler) for Screen>",
+    # Anchored to the lock screen: unanchored, they also hid mutants of the restorer, the check
+    # of a ZFS property and notifyd (audit of 2026-12-30, S-17).
+    "sysdeck-lock/src/seat.rs:.*<impl (SeatHandler|KeyboardHandler) for Screen>",
     # PAM accepting a password needs a real one: `nix/tests/lock.nix` types it.
-    "replace accepts -> bool with false",
+    "sysdeck-lock/src/auth.rs:.*replace accepts -> bool with false",
     "src/i18n.rs.*replace init with",
     "<impl Backend for Kernel>",
     "replace dump_rules",

@@ -3,8 +3,11 @@ Description=sysdeck login screen
 PartOf=sysdeck-entryd.service
 After=systemd-user-sessions.service plymouth-quit-wait.service getty@tty1.service
 Conflicts=getty@tty1.service
-StartLimitIntervalSec=60
-StartLimitBurst=5
+# No start limit of systemd's: the supervisor is the only one that starts the greeter, and its
+# watch already gives the console back after 3 crashes in a minute. A limit here also counted the
+# start after every session, and a refused start (start-limit-hit) is not seen through `--no-block`
+# (audit of 2026-12-30, S-13).
+StartLimitIntervalSec=0
 
 [Service]
 # systemd opens the logind session of the greeter, so the compositor gets the screen and the

@@ -33,7 +33,7 @@ pre_remove() {
     # The grants that root gave are taken away while the tool is still there. Each file goes back as
     # it was written down; what a package before this one gave at install, which has no record, goes
     # back to root's group and loses the group's right to write.
-    for grant in groupd repod netd selinuxd sysctld logindd; do
+    for grant in groupd repod netd selinuxd sysctld logindd powerd fand gpud; do
         /usr/bin/sysdeck-grant disable "$grant" >/dev/null 2>&1 || :
     done
     if [ -d /run/systemd/system ]; then

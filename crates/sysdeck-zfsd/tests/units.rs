@@ -120,7 +120,10 @@ fn no_class_can_reach_systemd_the_network_or_write_anything() {
             "{word}"
         );
         assert!(
-            has(service, "SystemCallFilter=~kill pidfd_send_signal"),
+            has(
+                service,
+                "SystemCallFilter=~kill tkill tgkill rt_sigqueueinfo rt_tgsigqueueinfo pidfd_send_signal"
+            ),
             "{word}"
         );
         assert!(has(service, "ProtectSystem=strict"), "{word}");

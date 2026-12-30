@@ -64,5 +64,5 @@ MemoryDenyWriteExecute=true
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 # Being root, it could signal other processes of root; it never needs to.
-SystemCallFilter=~kill pidfd_send_signal
+SystemCallFilter=~kill tkill tgkill rt_sigqueueinfo rt_tgsigqueueinfo pidfd_send_signal
 SystemCallErrorNumber=EPERM

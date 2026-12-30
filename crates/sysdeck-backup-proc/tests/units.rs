@@ -5,7 +5,8 @@
 
 use std::{fs, path::PathBuf};
 
-const NO_SIGNALS: &str = "SystemCallFilter=~kill pidfd_send_signal";
+const NO_SIGNALS: &str =
+    "SystemCallFilter=~kill tkill tgkill rt_sigqueueinfo rt_tgsigqueueinfo pidfd_send_signal";
 
 fn units_folder() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../packaging/systemd")

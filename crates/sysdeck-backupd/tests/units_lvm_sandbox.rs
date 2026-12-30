@@ -49,6 +49,13 @@ fn what_protect_system_leaves_open_is_closed_by_name() {
 }
 
 #[test]
+fn neither_systemd_nor_the_system_bus_can_be_reached_from_the_class() {
+    assert!(has(SNAPSHOT, "TemporaryFileSystem=/run/systemd:ro"));
+    assert!(has(SNAPSHOT, "InaccessiblePaths=-/run/dbus"));
+    assert!(has(SNAPSHOT, "IPAddressDeny=any"));
+}
+
+#[test]
 fn no_option_that_was_seen_to_open_run_again_or_to_break_lvm_is_in_the_unit() {
     // Measured on systemd 262: each of the first four mounts the API file systems again, and
     // `/run` and `/dev` are then writable whatever the lines above say. With `PrivateDevices=`
