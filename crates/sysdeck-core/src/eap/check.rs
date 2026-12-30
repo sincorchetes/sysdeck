@@ -6,14 +6,19 @@ use super::{Eap, Invalid, MAX_PATH, MAX_TEXT, Method};
 /// The files of the authorities that the system trusts, as the distributions install them. One of
 /// them given as "the file of the authority" is the system's trust under another name: any public
 /// authority could have signed a certificate for a network of someone else, so it needs a domain
-/// as the system's does (audit of 2026-12-30, S-15).
-const SYSTEM_BUNDLES: [&str; 6] = [
+/// as the system's does (audit of 2026-12-30, S-15). With the files the links point at: Arch's
+/// and openSUSE's extracted bundles, and NixOS's `/etc/static`.
+const SYSTEM_BUNDLES: [&str; 10] = [
     "/etc/ssl/certs/ca-certificates.crt",
     "/etc/ssl/certs/ca-bundle.crt",
     "/etc/ssl/cert.pem",
+    "/etc/ssl/ca-bundle.pem",
     "/etc/pki/tls/certs/ca-bundle.crt",
     "/etc/pki/tls/cert.pem",
     "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
+    "/etc/ca-certificates/extracted/tls-ca-bundle.pem",
+    "/var/lib/ca-certificates/ca-bundle.pem",
+    "/etc/static/ssl/certs/ca-certificates.crt",
 ];
 
 /// Free text: bounded, with nothing that could act on a terminal.
@@ -57,8 +62,19 @@ pub fn is_domain(domain: &str) -> bool {
 }
 
 /// Whether the network is checked against what the system trusts, under its own name or another.
+/// The path is compared as the kernel reads it: `/etc/ssl//cert.pem` and `/etc/ssl/./cert.pem` are
+/// that file too. A link of the user's to a bundle is not followed: sysdeck never looks at the file,
+/// and the rule is there to catch a mistake, not to stop the user.
 fn trusts_the_system(ca_certificate: &str) -> bool {
-    ca_certificate.is_empty() || SYSTEM_BUNDLES.contains(&ca_certificate)
+    let plain = plain_path(ca_certificate);
+    ca_certificate.is_empty() || SYSTEM_BUNDLES.contains(&plain.as_str())
+}
+
+/// `path` without empty parts and `.`: the same file, written one way.
+fn plain_path(path: &str) -> String {
+    path.split('/')
+        .filter(|part| !part.is_empty() && *part != ".")
+        .fold(String::new(), |plain, part| plain + "/" + part)
 }
 
 /// Checks a login before anything is sent.

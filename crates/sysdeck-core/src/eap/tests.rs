@@ -260,6 +260,27 @@ fn a_domain_is_a_name_of_two_labels_and_the_bundle_of_the_system_needs_one() {
     }
 }
 
+/// The bundle of the system written another way, or the file a distribution's link points at.
+#[test]
+fn the_bundle_of_the_system_is_known_however_its_path_is_written() {
+    for bundle in [
+        "/etc/ssl//cert.pem",
+        "/etc/ssl/./certs/ca-certificates.crt",
+        "/etc/ca-certificates/extracted/tls-ca-bundle.pem",
+        "/var/lib/ca-certificates/ca-bundle.pem",
+        "/etc/static/ssl/certs/ca-certificates.crt",
+    ] {
+        let mut eap = peap();
+        eap.domain_suffix.clear();
+        eap.ca_certificate = bundle.into();
+        assert_eq!(validate(&eap), Err(Invalid::NoDomain), "{bundle}");
+    }
+    let mut eap = peap();
+    eap.domain_suffix.clear();
+    eap.ca_certificate = "/etc/ssl/corp/cert.pem".into();
+    assert_eq!(validate(&eap), Ok(()), "a file of its own");
+}
+
 #[test]
 fn only_a_plain_name_of_a_user_makes_a_profile_theirs() {
     for name in ["ana", "ana.b", "a_1-x"] {
