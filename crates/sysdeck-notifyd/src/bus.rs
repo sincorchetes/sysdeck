@@ -1,17 +1,19 @@
 //! `org.freedesktop.Notifications` on the session bus, as any program speaks it.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::Receiver;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 
 use futures_lite::future::block_on;
 use sysdeck_wayland::reexports::calloop::channel::Sender;
 use zbus::fdo::RequestNameFlags;
+use zbus::message::Header;
 use zbus::{Connection, OwnedVariant, interface};
 
 use crate::notice::{Notice, Timing, notice};
+use crate::owners::Owners;
 use crate::store::Why;
 
 pub const NAME: &str = "org.freedesktop.Notifications";
@@ -37,6 +39,15 @@ pub enum Outcome {
 struct Service {
     tell: Mutex<Sender<Request>>,
     next: AtomicU32,
+    /// Which connection each notification is of (`owners.rs`).
+    owners: Arc<Mutex<Owners>>,
+}
+
+fn sender_of(header: &Header<'_>) -> String {
+    header
+        .sender()
+        .map(|sender| sender.to_string())
+        .unwrap_or_default()
 }
 
 impl Service {
@@ -77,11 +88,16 @@ impl Service {
         actions: Vec<String>,
         hints: HashMap<String, OwnedVariant>,
         expire_timeout: i32,
+        #[zbus(header)] header: Header<'_>,
     ) -> u32 {
-        let id = match replaces_id {
-            0 => self.next.fetch_add(1, Ordering::Relaxed),
-            kept => kept,
-        };
+        let sender = sender_of(&header);
+        let id = self
+            .owners
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take(&sender, replaces_id, || {
+                self.next.fetch_add(1, Ordering::Relaxed)
+            });
         let timing = Timing::of_user();
         let shown = notice(
             &app_name,
@@ -96,16 +112,27 @@ impl Service {
         id
     }
 
-    fn close_notification(&self, id: u32) {
-        self.ask(Request::Close(id));
+    /// Closes a notification of the caller's; one of another program is not its to close.
+    fn close_notification(&self, id: u32, #[zbus(header)] header: Header<'_>) {
+        let owners = self.owners.lock().unwrap_or_else(PoisonError::into_inner);
+        if owners.is_of(id, &sender_of(&header)) {
+            drop(owners);
+            self.ask(Request::Close(id));
+        }
     }
 }
 
 /// Takes the name on the bus. Fails if another program already shows the notifications.
-pub async fn serve(connection: &Connection, tell: Sender<Request>) -> zbus::Result<()> {
+/// `owners` is shared with what tells the programs how their notifications ended.
+pub async fn serve(
+    connection: &Connection,
+    tell: Sender<Request>,
+    owners: Arc<Mutex<Owners>>,
+) -> zbus::Result<()> {
     let service = Service {
         tell: Mutex::new(tell),
         next: AtomicU32::new(FIRST_ID),
+        owners,
     };
     connection.object_server().at(PATH, service).await?;
     // Not waiting in line, and not letting another take it from us.
@@ -115,19 +142,30 @@ pub async fn serve(connection: &Connection, tell: Sender<Request>) -> zbus::Resu
     Ok(())
 }
 
-/// Tells the programs, on a thread of its own, until there is nothing more to tell.
-pub fn report(connection: Connection, outcomes: Receiver<Outcome>) {
+/// Tells the programs, on a thread of its own, until there is nothing more to tell: each is
+/// told of its own notifications only.
+pub fn report(connection: Connection, outcomes: Receiver<Outcome>, owners: Arc<Mutex<Owners>>) {
     thread::spawn(move || {
         for outcome in outcomes {
-            if let Err(error) = block_on(emit(&connection, outcome)) {
+            let id = match outcome {
+                Outcome::Closed(id, _) | Outcome::Clicked(id, _) => id,
+            };
+            let mut known = owners.lock().unwrap_or_else(PoisonError::into_inner);
+            let to = known.of(id).map(str::to_owned);
+            if matches!(outcome, Outcome::Closed(..)) {
+                known.forget(id);
+            }
+            drop(known);
+            if let Err(error) = block_on(emit(&connection, to.as_deref(), outcome)) {
                 eprintln!("sysdeck-notifyd: {error}");
             }
         }
     });
 }
 
-async fn emit(connection: &Connection, outcome: Outcome) -> zbus::Result<()> {
-    let to = None::<&str>;
+/// Says how `outcome` went, to `to`, the connection that showed it; to everybody if it is not
+/// known (a notification older than what is kept).
+async fn emit(connection: &Connection, to: Option<&str>, outcome: Outcome) -> zbus::Result<()> {
     match outcome {
         Outcome::Closed(id, why) => {
             let body = (id, why as u32);

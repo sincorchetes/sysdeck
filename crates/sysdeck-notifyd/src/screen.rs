@@ -2,7 +2,7 @@
 //! passing notice, each only while there is something in it.
 
 use std::error::Error;
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 use std::time::Instant;
 
 use futures_lite::future::block_on;
@@ -70,9 +70,10 @@ pub struct Screen {
 pub fn run() -> Result<(), Box<dyn Error>> {
     let session = block_on(sysdeck_serving::session())?;
     let (tell, requests) = channel::channel();
-    block_on(bus::serve(&session, tell.clone()))?;
+    let owners = Arc::default();
+    block_on(bus::serve(&session, tell.clone(), Arc::clone(&owners)))?;
     let (outcomes, told) = mpsc::channel();
-    bus::report(session.clone(), told);
+    bus::report(session.clone(), told, owners);
     songs::follow(session, tell);
 
     let connection = Connection::connect_to_env()?;
