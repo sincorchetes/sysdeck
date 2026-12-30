@@ -22,6 +22,12 @@ UMask=0077
 # A root process that could reach a network or another service could leave this sandbox. LVM
 # needs no socket family (measured).
 RestrictAddressFamilies=AF_UNIX
+# A read-only `/run` does not stop a connect(): the private socket of systemd and the system bus
+# are covered, as in the classes of Btrfs and ZFS (an empty folder over `/run/systemd`, which
+# starts on systemd 257 and is allowed by SELinux), so a process of root here cannot ask the
+# manager for a unit outside this sandbox (audit of 2026-12-30, S-10).
+TemporaryFileSystem=/run/systemd:ro
+InaccessiblePaths=-/run/dbus
 IPAddressDeny=any
 SystemCallFilter=@system-service
 SystemCallErrorNumber=EPERM

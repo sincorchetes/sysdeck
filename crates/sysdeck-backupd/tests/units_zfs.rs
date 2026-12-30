@@ -198,7 +198,7 @@ fn the_class_that_makes_snapshots_is_sandboxed_and_writes_nothing() {
         "TemporaryFileSystem=/run/systemd:ro",
         "RestrictNamespaces=true",
         "ProtectProc=invisible",
-        "SystemCallFilter=~kill pidfd_send_signal",
+        "SystemCallFilter=~kill tkill tgkill rt_sigqueueinfo rt_tgsigqueueinfo pidfd_send_signal",
     ] {
         assert!(has(SNAPSHOT, line), "{line}");
     }

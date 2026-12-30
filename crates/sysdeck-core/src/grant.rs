@@ -14,7 +14,8 @@ use zbus::{
 };
 
 use crate::wire::{
-    GROUPS_NAME, LOGIND_NAME, NETWORK_NAME, REPOSITORIES_NAME, SELINUX_NAME, SYSCTL_NAME,
+    FANS_NAME, GPU_NAME, GROUPS_NAME, LOGIND_NAME, NETWORK_NAME, POWER_NAME, REPOSITORIES_NAME,
+    SELINUX_NAME, SYSCTL_NAME,
 };
 
 /// The end of the name of the error, after the bus name of the service.
@@ -33,10 +34,24 @@ pub const NETWORK: Grant = Grant::new(NETWORK_NAME, "netd");
 pub const SELINUX: Grant = Grant::new(SELINUX_NAME, "selinuxd");
 pub const SYSCTL: Grant = Grant::new(SYSCTL_NAME, "sysctld");
 pub const LOGIND: Grant = Grant::new(LOGIND_NAME, "logindd");
+/// The three whose files udev gives (in `/sys`), only while the grant is on.
+pub const POWER: Grant = Grant::new(POWER_NAME, "powerd");
+pub const FANS: Grant = Grant::new(FANS_NAME, "fand");
+pub const GPU: Grant = Grant::new(GPU_NAME, "gpud");
 
 /// Every grant there is. `packaging/grants/` has one file for each, and `sysdeck-grant` the same
 /// list of names.
-pub const ALL: [Grant; 6] = [GROUPS, REPOSITORIES, NETWORK, SELINUX, SYSCTL, LOGIND];
+pub const ALL: [Grant; 9] = [
+    GROUPS,
+    REPOSITORIES,
+    NETWORK,
+    SELINUX,
+    SYSCTL,
+    LOGIND,
+    POWER,
+    FANS,
+    GPU,
+];
 
 impl Grant {
     const fn new(service: &'static str, name: &'static str) -> Self {

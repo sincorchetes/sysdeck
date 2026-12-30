@@ -178,7 +178,7 @@ done
 # file goes back as it was written down; what a package before this one gave at install, which has
 # no record, goes back to root's group and loses the group's right to write.
 if [ $1 -eq 0 ]; then
-    for g in groupd repod netd selinuxd sysctld logindd; do
+    for g in groupd repod netd selinuxd sysctld logindd powerd fand gpud; do
         %{_bindir}/sysdeck-grant disable $g >/dev/null 2>&1 || :
     done
 fi

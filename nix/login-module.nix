@@ -212,8 +212,8 @@ in
       description = "sysdeck login screen";
       partOf = [ "sysdeck-entryd.service" ];
       unitConfig = {
-        StartLimitIntervalSec = 60;
-        StartLimitBurst = 5;
+        # No start limit: the watch of the supervisor is the only one (packaging/login/units/sysdeck-greeter.service).
+        StartLimitIntervalSec = 0;
       };
       # busctl and sed, for the keyboard of the machine.
       path = [ config.systemd.package pkgs.gnused ];

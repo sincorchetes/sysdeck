@@ -17,6 +17,9 @@ fn each_grant_has_the_name_of_its_service_and_the_word_root_types() {
         (SELINUX, "org.sysdeck.Selinux1.Error.NotGranted", "selinuxd"),
         (SYSCTL, "org.sysdeck.Sysctl1.Error.NotGranted", "sysctld"),
         (LOGIND, "org.sysdeck.Logind1.Error.NotGranted", "logindd"),
+        (POWER, "org.sysdeck.Power1.Error.NotGranted", "powerd"),
+        (FANS, "org.sysdeck.Fans1.Error.NotGranted", "fand"),
+        (GPU, "org.sysdeck.Gpu1.Error.NotGranted", "gpud"),
     ];
     for (grant, error, name) in expected {
         assert_eq!(grant.error_name(), error);
