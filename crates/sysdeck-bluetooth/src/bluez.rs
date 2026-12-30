@@ -238,6 +238,8 @@ mod power;
 mod stale;
 
 #[cfg(test)]
+mod agent_gate_tests;
+#[cfg(test)]
 mod flow_tests;
 #[cfg(test)]
 mod network_flow_tests;

@@ -15,15 +15,15 @@ use crate::{
     job::Message,
 };
 
-const WAIT: Duration = Duration::from_secs(5);
+pub(super) const WAIT: Duration = Duration::from_secs(5);
 
 /// What the user was asked, in order, as the panel would have seen it.
-type Asked = Arc<Mutex<Vec<Ask>>>;
+pub(super) type Asked = Arc<Mutex<Vec<Ask>>>;
 
 /// Serves the agent on the client's connection, with a user who answers every question
 /// with `answer`, or never answers when it is `None`. `wait` is how long a question
 /// waits for the user.
-async fn serve(bluez: &Bluez, answer: Option<Answer>, wait: Duration) -> Asked {
+pub(super) async fn serve(bluez: &Bluez, answer: Option<Answer>, wait: Duration) -> Asked {
     let (tx, mut rx) = mpsc::channel(16);
     let pairing = Arc::clone(&bluez.pairing);
     let agent = Agent::waiting(Outbox::new("bluetooth", tx), wait, pairing);
@@ -108,43 +108,6 @@ async fn the_agent_is_registered_with_everything_it_can_do_and_forgotten_after()
     let registered = format!("RegisterAgent {PATH} KeyboardDisplay");
     assert!(fake.log().contains(&registered));
     assert_eq!(fake.agent(), None, "BlueZ asks it nothing more");
-}
-
-#[tokio::test]
-async fn a_question_that_is_not_from_bluez_or_not_of_the_pairing_is_refused() {
-    let fake = Fake::pairing(None, Scenario::Confirm(1)).await;
-    let bluez = Bluez::new(fake.bus.connect().await);
-    let asked = serve(&bluez, Some(Answer::Pin("1234".into())), WAIT).await;
-    let us = bluez.connection.unique_name().unwrap().to_string();
-    let ask_from = |caller: zbus::Connection, device: &'static str| {
-        let us = us.clone();
-        async move {
-            let agent = Proxy::new(&caller, us, PATH, "org.bluez.Agent1")
-                .await
-                .unwrap();
-            let device = ObjectPath::try_from(device).unwrap();
-            agent
-                .call::<_, _, String>("RequestPinCode", &(device,))
-                .await
-        }
-    };
-    // Not BlueZ, while it pairs or not.
-    let stranger = fake.bus.connect().await;
-    bluez.set_pairing(Some(NEW));
-    assert!(ask_from(stranger.clone(), NEW).await.is_err());
-    // BlueZ, but of no pairing, or of another device.
-    let as_bluez = fake.connection();
-    bluez.set_pairing(None);
-    assert!(ask_from(as_bluez.clone(), NEW).await.is_err());
-    bluez.set_pairing(Some("/org/bluez/hci0/dev_00_00_00_00_00_09"));
-    assert!(ask_from(as_bluez.clone(), NEW).await.is_err());
-    assert!(
-        asked.lock().unwrap().is_empty(),
-        "the user was asked nothing"
-    );
-    // BlueZ, of the pairing going on.
-    bluez.set_pairing(Some(NEW));
-    assert_eq!(ask_from(as_bluez, NEW).await.unwrap(), "1234");
 }
 
 #[tokio::test]
