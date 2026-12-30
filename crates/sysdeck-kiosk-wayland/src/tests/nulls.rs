@@ -29,7 +29,7 @@ fn request(object: u32, opcode: u16, words: &[u32]) -> Vec<u8> {
 fn string(text: &str) -> Vec<u32> {
     let mut bytes = text.as_bytes().to_vec();
     bytes.push(0);
-    while bytes.len() % 4 != 0 {
+    while !bytes.len().is_multiple_of(4) {
         bytes.push(0);
     }
     let mut words = vec![u32::try_from(text.len() + 1).unwrap()];
@@ -56,8 +56,10 @@ fn events(socket: &mut UnixStream) -> Vec<(u32, u16, Vec<u32>)> {
         bytes.extend_from_slice(&chunk[..read]);
     }
     let words: Vec<u32> = bytes
-        .chunks_exact(4)
-        .map(|four| u32::from_ne_bytes(four.try_into().unwrap()))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|four| u32::from_ne_bytes(*four))
         .collect();
     let mut found = Vec::new();
     let mut at = 0;
