@@ -61,6 +61,7 @@ pub mod repository;
 pub mod secrets;
 pub mod security;
 pub mod session_power;
+pub mod shown;
 pub mod sysctl;
 pub mod system_settings;
 pub mod systemd_time;

@@ -35,11 +35,12 @@ pub fn root_of(children: Vec<Entry>) -> Entry {
     }
 }
 
-/// What a device or a network calls itself, which is not ours: without control characters
-/// and at most [`LONGEST_NAME`] characters.
+/// What a device or a network calls itself, which is not ours: without control characters, nor
+/// what changes how a line is drawn without being seen (finding A-53), and at most
+/// [`LONGEST_NAME`] characters.
 pub fn short(name: &str) -> String {
     name.chars()
-        .filter(|c| !c.is_control())
+        .filter(|c| !c.is_control() && !sysdeck_core::shown::is_hidden(*c))
         .take(LONGEST_NAME)
         .collect()
 }

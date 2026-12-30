@@ -22,6 +22,8 @@ impl Entry {
         let label = label
             .chars()
             .take(MOST_LABEL)
+            // The service takes them out, and a reply is not trusted (finding A-53).
+            .filter(|c| !sysdeck_core::shown::is_hidden(*c))
             .map(|c| if c.is_control() { ' ' } else { c })
             .collect();
         Self { id, label }

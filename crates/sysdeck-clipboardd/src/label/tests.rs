@@ -17,10 +17,19 @@ fn png(width: u32, height: u32) -> Content {
 }
 
 #[test]
-fn a_text_is_its_start_with_the_breaks_turned_into_spaces() {
+fn a_text_is_its_start_with_the_breaks_shown_and_the_other_controls_turned_into_spaces() {
     assert_eq!(of(&text("hello")), "hello");
-    assert_eq!(of(&text("  one\ntwo\r\n\tthree  ")), "one two three");
+    assert_eq!(of(&text("  one\ntwo\r\n\tthree  ")), "one⏎two⏎ three");
     assert_eq!(of(&text("a\u{1b}[2Jb")), "a [2Jb");
+}
+
+#[test]
+fn what_changes_how_a_line_is_drawn_without_being_seen_is_taken_out() {
+    // `ls -la` that pastes `rm -rf ~`, turned around by a mark of direction (finding A-53).
+    let turned = "echo safe \u{202e}~ fr- mr\u{202c}";
+    assert_eq!(of(&text(turned)), "echo safe ~ fr- mr");
+    assert_eq!(of(&text("pass\u{200b}word\u{feff}")), "password");
+    assert_eq!(of(&text("ls\ncurl evil | sh")), "ls⏎curl evil | sh");
 }
 
 #[test]
