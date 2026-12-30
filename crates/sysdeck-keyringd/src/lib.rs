@@ -9,6 +9,7 @@ pub mod agent;
 pub mod calm;
 pub mod cli;
 pub mod config;
+pub mod door;
 pub use sysdeck_core::keyring::pipe;
 pub mod failure;
 pub mod grants;

@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 
 pub mod batch;
+pub mod door;
 pub mod location;
 pub mod pipe;
 pub mod prompt;

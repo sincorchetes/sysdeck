@@ -57,7 +57,7 @@ pub fn kind_of(frame: &[u8]) -> Option<(Kind, u32)> {
 pub fn reply(verdict: &Result<(), Denied>) -> Vec<u8> {
     match verdict {
         Ok(()) => vec![FINE],
-        Err(Denied::Unknown) => vec![UNKNOWN],
+        Err(Denied::Unknown | Denied::AtTheDoor) => vec![UNKNOWN],
         Err(Denied::NotOwner(path)) => {
             let mut frame = vec![NOT_OWNER];
             frame.extend_from_slice(cut(path, MOST_PATH).as_bytes());

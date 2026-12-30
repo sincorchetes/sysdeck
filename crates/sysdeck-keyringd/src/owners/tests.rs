@@ -15,13 +15,11 @@ fn the_owners_are_the_tui_the_window_the_helper_of_the_login_and_the_search() {
     );
 }
 
+/// On the bus nobody is an owner, whatever it runs: the owners come in at the door (N-01).
 #[tokio::test(flavor = "multi_thread")]
-async fn on_the_bus_without_a_probe_nobody_is_told_and_so_nobody_is_let_in() {
-    let bus = sysdeck_testutil::PrivateBus::start();
-    let other = bus.connect().await;
-    let name = other.unique_name().unwrap().to_string();
-    let owners = on_the_bus(bus.connect().await, Arc::new(Probe::gone()));
-    assert_eq!(owners.check(&name).await, Err(Denied::Unknown));
+async fn on_the_bus_nobody_is_an_owner() {
+    let owners = sysdeck_owners::OnlyAtTheDoor;
+    assert_eq!(owners.check(":1.1").await, Err(Denied::AtTheDoor));
 }
 
 #[test]

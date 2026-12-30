@@ -8,7 +8,7 @@ use sysdeck_panel::{Job, Outbox};
 use tokio::sync::mpsc;
 use zbus::Connection;
 
-use sysdeck_core::keyring::batch;
+use sysdeck_core::keyring::{batch, door};
 
 use crate::{
     ID, client,
@@ -157,14 +157,25 @@ pub enum Message {
 
 pub fn job(commands: mpsc::Receiver<Command>) -> Job {
     Job::new(ID, move |out| async move {
-        match Connection::session().await {
+        match through_the_door().await {
             Ok(connection) => watch(connection, commands, out).await,
-            Err(error) => {
-                let failure = Failure::Other(error.to_string());
+            Err(failure) => {
                 let _ = out.send(Message::State(Err(failure))).await;
             }
         }
     })
+}
+
+/// The keyring as its owner: through its door, not the bus (`docs/design/keyring.md`, "The door").
+/// The bus only starts the service.
+async fn through_the_door() -> Result<Connection, Failure> {
+    let session = Connection::session()
+        .await
+        .map_err(|error| Failure::Other(error.to_string()))?;
+    let runtime = door::runtime().ok_or_else(|| Failure::Other("no runtime folder".into()))?;
+    door::connection(&session, &runtime, || {})
+        .await
+        .map_err(|error| Failure::Other(error.to_string()))
 }
 
 /// Reports how things are now, after each command and every `FAST` or `SLOW`, and carries the

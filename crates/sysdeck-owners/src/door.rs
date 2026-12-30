@@ -27,8 +27,10 @@ use std::{
 };
 
 mod enter;
+mod listen;
 
 pub use enter::{Refused, enter};
+pub use listen::{Entered, Probes, listen};
 
 /// The service says it hears the client.
 pub(crate) const READY: [u8; 1] = [0xd0];
@@ -98,6 +100,28 @@ pub fn knock(path: &Path, role: Role, private: impl FnOnce()) -> io::Result<Unix
     stream.set_read_timeout(None)?;
     stream.set_write_timeout(None)?;
     Ok(stream)
+}
+
+/// The client's side, with D-Bus on top: knocks at the door at `path` (on a thread of its own,
+/// since the handshake waits) and speaks D-Bus peer to peer on the socket it was let in with.
+/// The service serves its objects on it; there is no bus and no name in between.
+pub async fn connection(
+    path: &Path,
+    role: Role,
+    private: impl FnOnce() + Send + 'static,
+) -> zbus::Result<zbus::Connection> {
+    let path = path.to_owned();
+    let (done, knocked) = tokio::sync::oneshot::channel();
+    std::thread::spawn(move || {
+        let _ = done.send(knock(&path, role, private));
+    });
+    let stream = knocked
+        .await
+        .map_err(|_| zbus::Error::Failure("the door was not knocked at".into()))??;
+    zbus::connection::Builder::unix_stream(stream)
+        .p2p()
+        .build()
+        .await
 }
 
 /// Reads exactly `frame`, or fails: a door that says something else, or closes, did not let in.

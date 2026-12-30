@@ -65,7 +65,11 @@ async fn serve(tell: Sender<Event>, mut wanted: UnboundedReceiver<Act>) {
         eprintln!("sysdeck-keyring-search: there is no session bus");
         return;
     };
-    match bus::open(&session).await {
+    let Some(runtime) = sysdeck_core::keyring::door::runtime() else {
+        eprintln!("sysdeck-keyring-search: the session has no runtime folder");
+        return;
+    };
+    match bus::open(&session, &runtime, bus::go_private).await {
         Err(fail) => {
             let _ = tell.send(Event::Failed(fail));
             // The reason stays on the screen until the user closes it.

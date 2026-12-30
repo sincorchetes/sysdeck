@@ -1,10 +1,9 @@
-//! Who may talk to `org.sysdeck.Keyring1`: the programs of sysdeck that are installed (the rule
+//! Who may talk to `org.sysdeck.Keyring1` at its door (`door`): the programs of sysdeck that are installed (the rule
 //! is `sysdeck-owners`'s) and, of them, these.
 
 use std::sync::Arc;
 
 use sysdeck_owners::{Probe, ROOT};
-use zbus::Connection;
 
 pub use sysdeck_owners::{Denied, Everyone, Owners, reason};
 
@@ -44,11 +43,6 @@ pub fn start_probe() -> Arc<Probe> {
 pub fn start_program_probe() -> Arc<Probe> {
     let socket = sysdeck_owners::socket_of(PROGRAMS_SERVICE);
     Arc::new(Probe::start_through_for_programs(socket.as_deref(), &ASKED))
-}
-
-/// The daemon of the session bus, with the owners of the keyring.
-pub fn on_the_bus(connection: Connection, probe: Arc<Probe>) -> sysdeck_owners::OnTheBus {
-    sysdeck_owners::OnTheBus::new(connection, probe)
 }
 
 #[cfg(test)]

@@ -47,7 +47,7 @@ impl Proven {
                 proven.remove(sender);
                 Err(Denied::NotOwner(path))
             }
-            Err(Denied::Unknown) => Err(Denied::Unknown),
+            Err(other) => Err(other),
         }
     }
 }

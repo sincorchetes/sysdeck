@@ -18,6 +18,8 @@ zbus.workspace = true
 zeroize = { version = "1", features = ["serde"] }
 serde_ignored = "0.1.14"
 sysdeck-turn.workspace = true
+# The door of the keyring (`keyring::door`): the owners reach it there, not by the bus.
+sysdeck-owners.workspace = true
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true

@@ -39,6 +39,7 @@ fn main() -> ExitCode {
         folder: vault_folder(None, variable("XDG_STATE_HOME"), variable("HOME")),
         address: address_of(variable("XDG_RUNTIME_DIR")),
         wait: WAIT_FOR_THE_BUS,
+        private: go_private,
     };
     let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -62,6 +63,12 @@ fn main() -> ExitCode {
     } else {
         ExitCode::FAILURE
     }
+}
+
+/// Makes the memory of this process private: done at the door of the keyring, and again before
+/// the password is read (which changes nothing once it was done).
+fn go_private() {
+    keep_memory_private("sysdeck-keyring-login");
 }
 
 /// Makes the memory private, then reads the password from the input.

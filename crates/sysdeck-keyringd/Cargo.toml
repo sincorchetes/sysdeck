@@ -4,6 +4,10 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+# The door for the tests of the owners of the keyring (`door::testing`); never in the service.
+testing = []
+
 [dependencies]
 sysdeck-cli.workspace = true
 futures-util.workspace = true

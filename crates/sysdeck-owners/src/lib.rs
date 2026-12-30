@@ -49,6 +49,29 @@ pub enum Denied {
     NotOwner(String),
     /// The process is gone, or this sandbox cannot see it.
     Unknown,
+    /// The call came by the bus, and the owners of this service come in at its door (`door`).
+    AtTheDoor,
+}
+
+/// The owners of a connection that came in at the door: the handshake told who it is, and the
+/// socket is that process's for the rest of its life, so every call on it is an owner's.
+pub struct CameIn;
+
+impl Owners for CameIn {
+    fn check(&self, _sender: &str) -> BoxFuture<'_, Result<(), Denied>> {
+        Box::pin(async { Ok(()) })
+    }
+}
+
+/// The owners of a service on the bus, once they come in at its door: nobody on the bus is one,
+/// whatever it runs (N-01: the bus names the process that opened a connection, not the one that
+/// holds it).
+pub struct OnlyAtTheDoor;
+
+impl Owners for OnlyAtTheDoor {
+    fn check(&self, _sender: &str) -> BoxFuture<'_, Result<(), Denied>> {
+        Box::pin(async { Err(Denied::AtTheDoor) })
+    }
 }
 
 /// Whoever can say whether the connection `sender` is an owner.
@@ -138,6 +161,7 @@ pub fn reason(denied: &Denied) -> String {
     match denied {
         Denied::NotOwner(path) => format!("{path} is not a program of sysdeck"),
         Denied::Unknown => "the program could not be told".into(),
+        Denied::AtTheDoor => "the owners of this service come in at its door, not by the bus".into(),
     }
 }
 

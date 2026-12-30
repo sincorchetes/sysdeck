@@ -137,7 +137,7 @@ impl Service {
     ) {
         note(&header, "locks");
         if self.shared.lock() {
-            announce(connection, "Locked").await;
+            announce(self.announced_on(connection), "Locked").await;
         }
     }
 
