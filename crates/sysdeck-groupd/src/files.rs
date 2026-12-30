@@ -141,7 +141,9 @@ impl Disk {
         // A change that failed is undone now, not at the next start: the copies are left for
         // `recover` only if even that cannot be done.
         if written.is_ok() || undo(&plan).is_ok() {
-            forget(&state);
+            // The change is done or undone: copies that could not be put away only make the
+            // next start look again.
+            let _ = forget(&state);
         }
         Ok(written?)
     }
@@ -174,47 +176,16 @@ impl Disk {
         }
         Ok(plan)
     }
-
-    /// Puts the files back as they were if a change was cut short: one that did not finish
-    /// leaves the copies in the folder of state, and any file that is not now what the change
-    /// would have made it (all of them, or none) is given back its old text.
-    pub fn recover(&self) -> io::Result<()> {
-        let state = self.state();
-        let kept: Vec<(&str, String, String)> = FILES
-            .iter()
-            .filter_map(|name| {
-                let old = read_kept(&state, name, "old")?;
-                let new = read_kept(&state, name, "new")?;
-                Some((*name, old, new))
-            })
-            .collect();
-        let done = kept
-            .iter()
-            .all(|(name, _, new)| self.read_etc(name).is_ok_and(|now| now == *new));
-        if !kept.is_empty() && !done {
-            for (name, old, _) in &kept {
-                let file = open(&self.etc(name), true)?;
-                if read_bounded(file.try_clone()?)? != *old {
-                    write_in_place(&file, old)?;
-                }
-            }
-        }
-        forget(&state);
-        Ok(())
-    }
-
-    /// A file of `etc` as it is now: opened as `open` does, and read up to the most that is read.
-    fn read_etc(&self, name: &str) -> io::Result<String> {
-        read_bounded(open(&self.etc(name), false)?)
-    }
 }
 
 /// Writes the copies, and then the new text of each file.
 fn write_all(state: &Path, plan: &[Pending]) -> io::Result<()> {
-    // What each file said, and what it will say, are kept before the first is touched.
+    // What each file said, what it will say and which file it is are kept before the first is
+    // touched (`recover`).
     for p in plan {
         keep(state, p.name, "old", &p.old)?;
         keep(state, p.name, "new", &p.new)?;
+        keep(state, p.name, "inode", &inode_of(&p.file)?)?;
     }
     plan.iter()
         .try_for_each(|p| write_in_place(&p.file, &p.new))
@@ -224,11 +195,6 @@ fn write_all(state: &Path, plan: &[Pending]) -> io::Result<()> {
 fn undo(plan: &[Pending]) -> io::Result<()> {
     plan.iter()
         .try_for_each(|p| write_in_place(&p.file, &p.old))
-}
-
-/// A copy kept in the folder of state, if it is there and is not too big.
-fn read_kept(state: &Path, name: &str, which: &str) -> Option<String> {
-    read_bounded(File::open(state.join(format!("{name}.{which}"))).ok()?).ok()
 }
 
 /// Opens a file of `etc`. Never through a link (a link there could lead anywhere), and only a
@@ -282,19 +248,16 @@ fn keep(state: &Path, name: &str, which: &str, text: &str) -> io::Result<()> {
     file.sync_all()
 }
 
-/// The copies are not wanted any more.
-fn forget(state: &Path) {
-    for name in FILES {
-        for which in ["old", "new"] {
-            let _ = fs::remove_file(state.join(format!("{name}.{which}")));
-        }
-    }
-}
-
 mod lock;
+mod recover;
+
+use recover::{forget, inode_of};
 
 #[cfg(test)]
 mod tests;
 
 #[cfg(test)]
 mod confine_tests;
+
+#[cfg(test)]
+mod recover_tests;

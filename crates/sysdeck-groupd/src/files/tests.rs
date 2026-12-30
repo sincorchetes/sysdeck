@@ -3,12 +3,12 @@ use std::os::unix::fs::MetadataExt;
 use super::*;
 
 const PASSWD: &str = "root:x:0:0:root:/root:/bin/sh\nana:x:1000:100:Ana:/home/ana:/bin/sh\nbob:x:1001:1001:Bob:/home/bob:/bin/sh\n";
-const GROUP: &str = "root:x:0:\naudio:x:17:ana\nusers:x:100:\nbob:x:1001:\n";
+pub(super) const GROUP: &str = "root:x:0:\naudio:x:17:ana\nusers:x:100:\nbob:x:1001:\n";
 
-struct Tree(PathBuf);
+pub(super) struct Tree(pub(super) PathBuf);
 
 impl Tree {
-    fn new(label: &str, gshadow: Option<&str>) -> Self {
+    pub(super) fn new(label: &str, gshadow: Option<&str>) -> Self {
         let root =
             std::env::temp_dir().join(format!("sysdeck-groupd-{label}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
@@ -22,11 +22,11 @@ impl Tree {
         Self(root)
     }
 
-    fn read(&self, name: &str) -> String {
+    pub(super) fn read(&self, name: &str) -> String {
         fs::read_to_string(self.0.join("etc").join(name)).unwrap()
     }
 
-    fn kept(&self) -> Vec<String> {
+    pub(super) fn kept(&self) -> Vec<String> {
         let mut names: Vec<String> = fs::read_dir(self.0.join(STATE))
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
@@ -42,7 +42,7 @@ impl Drop for Tree {
     }
 }
 
-fn create(name: &str) -> Edit {
+pub(super) fn create(name: &str) -> Edit {
     Edit::Create { name: name.into() }
 }
 
