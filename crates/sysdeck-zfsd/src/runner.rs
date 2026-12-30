@@ -2,7 +2,11 @@
 //! `zfs`**, with an argument list built by `sysdeck_core::zfs`, no shell and nothing from the
 //! environment. Before it changes anything it reads again what it is to change.
 
-use sysdeck_core::zfs::{Class, Command, Program, Request, protocol::Reply};
+use std::path::Path;
+
+use sysdeck_core::zfs::{
+    Class, Command, Program, Request, mountpoint::plain_on_disk, prop::Property, protocol::Reply,
+};
 
 mod disks;
 mod list;
@@ -85,6 +89,22 @@ fn check_alone(zfs: &impl Zfs, request: &Request) -> Result<(), String> {
     Ok(())
 }
 
+/// A mountpoint is set only where nothing on the way leads elsewhere: no link, and folders of
+/// root that nobody else may change (`mountpoint.rs`).
+fn check_mountpoint(request: &Request) -> Result<(), String> {
+    match request {
+        Request::SetProperty {
+            property: Property::Mountpoint,
+            value,
+            ..
+        } if value.starts_with('/') => plain_on_disk(Path::new("/"), value, ROOT),
+        _ => Ok(()),
+    }
+}
+
+/// The user that owns the folders a mountpoint may go through.
+const ROOT: u32 = 0;
+
 fn check_devices(zfs: &impl Zfs, request: &Request) -> Result<(), String> {
     match request {
         Request::CreatePool { devices, .. } => devices.iter().try_for_each(|d| zfs.device_free(d)),
@@ -101,6 +121,7 @@ pub fn answer(zfs: &impl Zfs, request: &Request, class: Class) -> Reply {
     if let Some(command) = request.command() {
         verify(zfs, request)?;
         check_alone(zfs, request)?;
+        check_mountpoint(request)?;
         check_devices(zfs, request)?;
         zfs.run(&command)?;
     }

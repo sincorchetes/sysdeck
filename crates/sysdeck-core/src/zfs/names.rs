@@ -4,10 +4,11 @@
 /// Longest name of anything, and of a path.
 pub const MAX_NAME: usize = 200;
 
-/// Where nothing is ever mounted by us, nor under.
-const KEPT: [&str; 14] = [
+/// Where nothing is ever mounted by us, nor under. The text is only the first check: the path is
+/// walked on the disk too before it is set (`mountpoint.rs`), since a link would lead elsewhere.
+const KEPT: [&str; 20] = [
     "/", "/boot", "/nix", "/usr", "/var", "/etc", "/proc", "/sys", "/dev", "/run", "/bin", "/sbin",
-    "/lib", "/root",
+    "/lib", "/root", "/lib64", "/lib32", "/libx32", "/efi", "/opt", "/tmp",
 ];
 
 /// Words ZFS reads as something else in the line of a new pool.

@@ -265,3 +265,17 @@ fn a_key_is_loaded_only_into_the_dataset_that_was_chosen() {
     assert!(said.contains("not what was chosen"));
     assert!(zfs.changes().is_empty());
 }
+
+#[test]
+fn a_mountpoint_through_a_link_is_not_set_and_one_that_is_not_there_yet_is() {
+    let set = |value: &str| Request::SetProperty {
+        dataset: "tank/data".into(),
+        guid: "7".into(),
+        property: sysdeck_core::zfs::prop::Property::Mountpoint,
+        value: value.into(),
+    };
+    // `/proc/self` is a link on every Linux.
+    assert!(check_mountpoint(&set("/proc/self/data")).is_err());
+    assert_eq!(check_mountpoint(&set("/sysdeck-not-there-x/data")), Ok(()));
+    assert_eq!(check_mountpoint(&set("none")), Ok(()));
+}
