@@ -6,9 +6,10 @@ use std::time::{Duration, Instant};
 
 use drm::buffer::DrmFourcc;
 use drm::control::dumbbuffer::{DumbBuffer, DumbMapping};
-use drm::control::{Device as ControlDevice, Event, PageFlipFlags, framebuffer};
+use drm::control::{Device as ControlDevice, Event, PageFlipFlags, crtc, framebuffer};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 
+use crate::flips::Flips;
 use crate::frame::History;
 use crate::output::Output;
 use crate::step::during;
@@ -37,6 +38,7 @@ pub struct DumbScanout<D: ControlDevice> {
     flip_pending: bool,
     modeset: bool,
     history: History,
+    flips: Flips<crtc::Handle>,
 }
 
 impl<D: ControlDevice> DumbScanout<D> {
@@ -81,7 +83,14 @@ impl<D: ControlDevice> DumbScanout<D> {
             flip_pending: false,
             modeset: false,
             history: History::default(),
+            flips: Flips::default(),
         })
+    }
+
+    /// Shares the flips that are read with the other scanouts of the same card.
+    pub fn sharing(mut self, flips: Flips<crtc::Handle>) -> Self {
+        self.flips = flips;
+        self
     }
 
     /// Shows `src` (XRGB8888, `stride` bytes a row) with `damage` changed since the last call, and
@@ -141,6 +150,11 @@ impl<D: ControlDevice> DumbScanout<D> {
             .checked_add(FLIP_TIMEOUT)
             .ok_or_else(missing)?;
         loop {
+            // Another scanout of the card may have read this flip already.
+            if self.flips.take(self.output.crtc) {
+                self.flip_pending = false;
+                return Ok(());
+            }
             let left = deadline.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 return Err(io::Error::new(
@@ -165,11 +179,13 @@ impl<D: ControlDevice> DumbScanout<D> {
                 .card
                 .receive_events()
                 .map_err(during("read the events of the card"))?;
-            for event in events {
-                if matches!(event, Event::PageFlip(_)) {
-                    self.flip_pending = false;
-                    return Ok(());
-                }
+            let flipped = events.filter_map(|event| match event {
+                Event::PageFlip(flip) => Some(flip.crtc),
+                _ => None,
+            });
+            if self.flips.sort_out(flipped, self.output.crtc) {
+                self.flip_pending = false;
+                return Ok(());
             }
         }
     }

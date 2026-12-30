@@ -6,6 +6,7 @@ mod client;
 mod events;
 mod greeter;
 mod harness;
+mod nulls;
 mod raw;
 mod refusals;
 mod resize;

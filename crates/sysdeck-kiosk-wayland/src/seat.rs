@@ -180,15 +180,31 @@ impl Dispatch<WlKeyboard, ()> for State {
 }
 
 impl State {
-    /// The window has the keyboard of this one: it is told, with the keys that are held (none).
+    /// The window has the keyboard of this one: it is told, with the keys that are held (none),
+    /// and then the modifiers, as the protocol asks after every `enter`. Without them the client
+    /// keeps the modifiers it had when the keyboard left it: Ctrl and Alt of the chord that
+    /// switched the terminal stayed down in the greeter (audit of 2026-12-30, S-01).
     fn focus(&mut self, keyboard: &WlKeyboard) {
         if self.keys.blurred {
             return;
         }
         let serial = self.next_serial();
+        let held = self.held();
         if let Some(window) = &self.window {
             keyboard.enter(serial, &window.surface, Vec::new());
+            keyboard.modifiers(serial, held.0, held.1, held.2, held.3);
         }
+    }
+
+    /// The modifiers that are depressed, latched and locked, and the layout, as xkb says.
+    fn held(&self) -> (u32, u32, u32, u32) {
+        let state = &self.keys.state;
+        (
+            state.serialize_mods(xkb::STATE_MODS_DEPRESSED),
+            state.serialize_mods(xkb::STATE_MODS_LATCHED),
+            state.serialize_mods(xkb::STATE_MODS_LOCKED),
+            state.serialize_layout(xkb::STATE_LAYOUT_EFFECTIVE),
+        )
     }
 
     /// The keyboard leaves the window, and what was held is forgotten (see `Kiosk::blur_keyboard`).
@@ -245,14 +261,7 @@ impl State {
         } else {
             KeyState::Released
         };
-        let held = (
-            self.keys.state.serialize_mods(xkb::STATE_MODS_DEPRESSED),
-            self.keys.state.serialize_mods(xkb::STATE_MODS_LATCHED),
-            self.keys.state.serialize_mods(xkb::STATE_MODS_LOCKED),
-            self.keys
-                .state
-                .serialize_layout(xkb::STATE_LAYOUT_EFFECTIVE),
-        );
+        let held = self.held();
         for keyboard in &self.keyboards {
             keyboard.key(serial, time, code, key_state);
             if changed != 0 {

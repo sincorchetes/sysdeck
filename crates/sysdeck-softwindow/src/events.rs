@@ -67,6 +67,8 @@ impl KeyboardHandler for App {
 
     fn leave(&mut self, _: &Seat, _: &wl_surface::WlSurface) {
         self.focused = false;
+        // What was held is not known once the keyboard is gone: the next `modifiers` says it.
+        self.modifiers = Default::default();
         self.repeat.stop(&self.events);
         self.dirty = true;
     }

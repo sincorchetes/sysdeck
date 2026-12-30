@@ -82,7 +82,10 @@ fn a_keyboard_is_given_its_keymap_and_how_to_repeat_and_goes_to_the_window_that_
     let _keyboard = client.seat.get_keyboard(&client.qh(), ());
     client.roundtrip().unwrap();
     assert!(
-        matches!(client.raw.keyboard.last(), Some(Keyboard::Enter(_))),
+        matches!(
+            client.raw.keyboard[client.raw.keyboard.len() - 2..],
+            [Keyboard::Enter(_), Keyboard::Modifiers { depressed: 0, .. }]
+        ),
         "{:?}",
         client.raw.keyboard
     );
@@ -96,19 +99,24 @@ fn the_keys_of_the_machine_arrive_in_order_with_serials_that_grow_and_the_time_t
     client.roundtrip().unwrap();
     client.served.key(A, true);
     client.served.key(A, false);
-    while client.raw.keyboard.len() < 5 {
+    while client.raw.keyboard.len() < 6 {
         client.roundtrip().unwrap();
     }
     let events = &client.raw.keyboard;
     let Keyboard::Enter(entered) = events[2] else {
         panic!("{events:?}");
     };
+    // The modifiers follow the enter, with its serial and nothing held.
+    assert!(
+        matches!(events[3], Keyboard::Modifiers { serial, depressed: 0 } if serial == entered),
+        "{events:?}"
+    );
     let Keyboard::Key {
         serial: down,
         time,
         key,
         pressed: true,
-    } = events[3]
+    } = events[4]
     else {
         panic!("{events:?}");
     };
@@ -116,17 +124,19 @@ fn the_keys_of_the_machine_arrive_in_order_with_serials_that_grow_and_the_time_t
         serial: up,
         pressed: false,
         ..
-    } = events[4]
+    } = events[5]
     else {
         panic!("{events:?}");
     };
     assert_eq!((time, key), (1, A));
     assert!(entered < down && down < up, "{entered} {down} {up}");
-    // `a` is not a modifier: nothing was said of them.
-    assert!(
+    // `a` is not a modifier: nothing more was said of them.
+    assert_eq!(
         events
             .iter()
-            .all(|e| !matches!(e, Keyboard::Modifiers { .. })),
+            .filter(|e| matches!(e, Keyboard::Modifiers { .. }))
+            .count(),
+        1,
         "{events:?}"
     );
 }
@@ -139,13 +149,13 @@ fn a_modifier_is_told_after_its_key_and_only_when_it_changes() {
     client.roundtrip().unwrap();
     client.served.key(CONTROL, true);
     client.served.key(A, true);
-    while client.raw.keyboard.len() < 6 {
+    while client.raw.keyboard.len() < 7 {
         client.roundtrip().unwrap();
     }
     let events = &client.raw.keyboard;
     assert!(
         matches!(
-            events[3],
+            events[4],
             Keyboard::Key {
                 key: CONTROL,
                 pressed: true,
@@ -154,17 +164,17 @@ fn a_modifier_is_told_after_its_key_and_only_when_it_changes() {
         ),
         "{events:?}"
     );
-    let Keyboard::Modifiers { depressed, .. } = events[4] else {
+    let Keyboard::Modifiers { depressed, .. } = events[5] else {
         panic!("{events:?}");
     };
     assert_eq!(depressed, 4, "the bit of Control");
     assert!(
-        matches!(events[5], Keyboard::Key { key: A, .. }),
+        matches!(events[6], Keyboard::Key { key: A, .. }),
         "{events:?}"
     );
     assert_eq!(
         events.len(),
-        6,
+        7,
         "no change of modifiers with `a`: {events:?}"
     );
 }

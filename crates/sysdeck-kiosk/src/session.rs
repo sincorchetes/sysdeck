@@ -31,10 +31,11 @@ pub enum Change {
 
 /// A device that the seat opened, and a descriptor of the kiosk's own for it.
 ///
-/// The descriptor that `libseat` gives is a number that the crate does not tie to the life of the seat
-/// (`Device::as_fd` is `BorrowedFd::borrow_raw`), so one that outlived the seat would name a closed
-/// descriptor, or another file that took its number. A duplicate is the same open file (so the same
-/// state of the card, its master included) and is the kiosk's: it stays good until it is dropped.
+/// The descriptor that `libseat` gives belongs to its record, which `release_devices` hands back and
+/// closes (vendor/libseat: the crate kept a bare number and never closed it, so every hand-back
+/// leaked the card and each device of input; audit of 2026-12-30, S-04). A duplicate is the same open
+/// file (so the same state of the card, its master included) and is the kiosk's: it stays good until
+/// it is dropped, whatever the record does.
 pub struct Device {
     fd: OwnedFd,
 }
@@ -142,9 +143,9 @@ impl Session {
             .map_err(|error| io_error(error.0))
     }
 
-    /// Tells the seat that every device it opened is let go. What was opened is to be dropped first: the
-    /// descriptors are the kiosk's and the seat closes only its own. It tries every one, and says the first
-    /// that failed.
+    /// Tells the seat that every device it opened is let go, and closes the descriptor of each record.
+    /// What was opened is to be dropped first: the duplicates are the kiosk's. It tries every one, and
+    /// says the first that failed.
     pub fn release_devices(&mut self) -> io::Result<()> {
         let mut first = Ok(());
         for record in std::mem::take(&mut self.records) {
