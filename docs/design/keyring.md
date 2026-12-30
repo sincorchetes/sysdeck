@@ -468,8 +468,13 @@ bounds (decided with the user's review):
   the name and what is hashed.
 - **A budget before the first byte and while reading.** A file bigger than 256 MiB is refused before
   anything is read; the reading stops at one byte over, and **the probe itself gives up on a file
-  after 8 seconds** (the service waits 12), so a slow file system or a hostile file cannot hold the
-  probe, whatever the service does.
+  after 8 seconds** (the service waits 12). That budget is looked at between reads, and an `open` or
+  a `read` of a file served by FUSE may never return (2026-12-30, audit A-34: this said that nothing
+  could hold the probe, which was not true): such a probe is stuck, and a probe that is given up was
+  gone for good, every program then refused. A probe behind the socket of its unit is now asked of
+  again, a new one for each connection (`Accept=yes`), up to three times in the life of the service
+  (`MaxConnections=4`, one of them the one that is stuck), and only then is it gone; the caller that
+  found it stuck is refused. A probe that is a child of the service is not started again.
 - **A path is clean or it is not told.** It is text, not empty, at most 512 bytes and with no
   control character: it goes into the question that the user is asked, so a name with a line break
   or an escape sequence is a program that cannot be told, not a name to be cleaned.

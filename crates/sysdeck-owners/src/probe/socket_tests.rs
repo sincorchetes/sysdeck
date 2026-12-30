@@ -157,7 +157,8 @@ fn the_probe_of_owners_behind_a_socket_gives_up_on_a_slow_answer() {
     let _unit = a_slow_unit_at(&path, SLOW);
     let probe = Probe::connect(&path).unwrap();
     assert!(!program_of_myself(&probe));
-    assert!(probe.is_gone());
+    // Given up, and a new probe is asked for behind the same socket (`renew.rs`).
+    assert!(!probe.is_gone());
 }
 
 #[test]
