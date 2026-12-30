@@ -176,6 +176,18 @@ async fn a_real_socket_is_talked_to() {
 }
 
 #[tokio::test]
+async fn an_agent_of_another_user_is_not_spoken_to() {
+    let folder = Folder::new();
+    let path = folder.0.join("theirs.sock");
+    let listener = UnixListener::bind(&path).unwrap();
+    let accepting = tokio::spawn(async move { listener.accept().await.map(|_| ()) });
+    let someone_else = rustix::process::getuid().as_raw() + 1;
+    let connected = connect_as(Some(&path), someone_else).await;
+    assert_eq!(connected.err(), Some(Error::Stranger));
+    accepting.await.unwrap().unwrap();
+}
+
+#[tokio::test]
 async fn an_answer_of_the_largest_size_is_read_and_one_byte_more_is_not() {
     let mut body = vec![FAILURE];
     body.resize(MAX_ANSWER, 0);

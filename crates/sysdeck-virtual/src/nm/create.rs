@@ -48,6 +48,7 @@ impl NetworkManager {
                 return Err(refusal_text(Refusal::BadName));
             }
         }
+        self.check_free(members).await?;
         let mut made = Vec::new();
         let result = self.build_bridge(name, stp, members, &mut made).await;
         self.undo_if_failed(&result, made).await;

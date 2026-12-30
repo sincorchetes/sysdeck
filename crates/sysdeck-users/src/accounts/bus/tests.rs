@@ -122,9 +122,11 @@ impl FakeUser {
 pub(super) struct Fake {
     _bus: PrivateBus,
     _service: Connection,
+    _polkit: Connection,
     _etc: TempDir,
     pub(super) bus: Bus,
     pub(super) calls: Calls,
+    pub(super) asked: Arc<Mutex<Vec<sysdeck_testutil::Asked>>>,
 }
 
 /// The files of accounts of a machine, in a folder of its own for each test and removed with
@@ -144,7 +146,13 @@ fn etc() -> TempDir {
 }
 
 pub(super) async fn fake(fail: bool) -> Fake {
+    fake_with_polkit(fail, (true, false)).await
+}
+
+/// With a polkit that gives `answer`: authorized, and whether a password is needed.
+pub(super) async fn fake_with_polkit(fail: bool, answer: (bool, bool)) -> Fake {
     let bus = PrivateBus::start();
+    let (polkit, asked) = sysdeck_testutil::serve_polkit(&bus, answer).await;
     let calls = Calls::default();
     let user = |uid, name, system, kind| FakeUser {
         uid,
@@ -174,9 +182,11 @@ pub(super) async fn fake(fail: bool) -> Fake {
     Fake {
         _bus: bus,
         _service: service,
+        _polkit: polkit,
         bus: Bus::over(client, etc.path().to_owned()),
         _etc: etc,
         calls,
+        asked,
     }
 }
 
@@ -198,6 +208,8 @@ async fn the_people_are_read_with_their_groups_and_the_system_accounts_are_left_
     assert_eq!(snapshot.users[0].last_login, Some(1_700_000_000));
 }
 
+/// Polkit is asked first, with the password if it wants one; the deletion that follows does not
+/// let it ask again.
 #[tokio::test]
 async fn a_user_is_made_and_deleted_with_polkit_allowed_to_ask() {
     let fake = fake(false).await;
@@ -222,8 +234,14 @@ async fn a_user_is_made_and_deleted_with_polkit_allowed_to_ask() {
         *fake.calls.lock().unwrap(),
         [
             ("create cora|Cora|1".to_owned(), true),
-            ("delete 1001 true".to_owned(), true)
+            ("delete 1001 true".to_owned(), false)
         ]
+    );
+    let asked = fake.asked.lock().unwrap();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(
+        (asked[0].action.as_str(), asked[0].flags),
+        (ADMINISTRATION, 1)
     );
 }
 

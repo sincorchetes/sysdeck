@@ -103,13 +103,25 @@ impl RpcHypervisor {
     }
 
     /// Runs `read` on the connection, making it first if there is none. A connection that the
-    /// call broke is dropped, so the next call starts again.
+    /// call broke is dropped, so the next call starts again. The connection is made without
+    /// the lock held: making it can take its whole budget, and polkit up to two minutes, and
+    /// the other calls would wait on the lock all that time (finding A-61 of the audit).
     fn with<T>(
         &self,
         read: impl FnOnce(&mut Connection<Timed>) -> Result<T, HvError>,
     ) -> Result<T, HvError> {
+        let missing = self
+            .link
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_none();
+        let fresh = if missing { Some(self.connect()?) } else { None };
         let mut link = self.link.lock().unwrap_or_else(PoisonError::into_inner);
         if link.is_none() {
+            *link = fresh;
+        }
+        if link.is_none() {
+            // Another call dropped the connection meanwhile.
             *link = Some(self.connect()?);
         }
         let Some(connection) = link.as_mut() else {

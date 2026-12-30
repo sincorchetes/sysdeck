@@ -9,17 +9,21 @@
 //! Each question is sent to the panel, which shows it and answers. Waiting for the answer
 //! is bounded: with nobody there the pairing is refused.
 
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use futures_util::future::{Either, select};
+use sysdeck_core::dbus::owner::require_owner;
 use sysdeck_panel::Outbox;
 use tokio::{runtime::Handle, sync::oneshot};
-use zbus::{ObjectPath, interface};
+use zbus::{Connection, ObjectPath, message::Header};
 
 use crate::{job::Message, model::clean_name};
 
 /// Where this agent is served on our own connection.
 pub const PATH: &str = "/org/sysdeck/bluetooth/agent";
+/// The only caller whose questions are put to the user.
+const BLUEZ: &str = "org.bluez";
 /// What this agent can do: show a code, ask yes or no, and take typed input.
 pub const CAPABILITY: &str = "KeyboardDisplay";
 /// How long a question waits for its answer.
@@ -85,25 +89,56 @@ fn canceled() -> Refusal {
     Refusal::Canceled("canceled".into())
 }
 
+/// The device that a pairing started here is going on with, if one is: only questions about it
+/// are put to the user.
+pub type Pairing = Arc<Mutex<Option<String>>>;
+
 pub struct Agent {
     out: Outbox,
     wait: Duration,
     /// The runtime that keeps time. BlueZ's calls are answered on the executor of the bus
     /// connection, which is not Tokio's and has no clock, so the timer is started here.
     runtime: Handle,
+    pairing: Pairing,
 }
 
 impl Agent {
     /// An agent whose questions wait [`ANSWER_WITHIN`]. Made from inside the Tokio runtime.
-    pub fn new(out: Outbox) -> Self {
-        Self::waiting(out, ANSWER_WITHIN)
+    pub fn new(out: Outbox, pairing: Pairing) -> Self {
+        Self::waiting(out, ANSWER_WITHIN, pairing)
     }
 
-    pub fn waiting(out: Outbox, wait: Duration) -> Self {
+    pub fn waiting(out: Outbox, wait: Duration, pairing: Pairing) -> Self {
         Self {
             out,
             wait,
             runtime: Handle::current(),
+            pairing,
+        }
+    }
+
+    /// Whether the question may be put: it comes from BlueZ, and is about the device of the
+    /// pairing going on. The object is on the system bus for as long as the panel lives, and
+    /// what the user types in answer goes back to whoever asked (finding A-60 of the audit of
+    /// 2026-12-29).
+    async fn admitted(
+        &self,
+        header: &Header<'_>,
+        connection: &Connection,
+        device: Option<&ObjectPath<'_>>,
+    ) -> Result<(), Refusal> {
+        require_owner(connection, header.sender(), BLUEZ)
+            .await
+            .map_err(|_| rejected())?;
+        let pairing = self
+            .pairing
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        match (pairing, device) {
+            (Some(pairing), Some(device)) if pairing == device.as_str() => Ok(()),
+            (Some(_), None) => Ok(()),
+            _ => Err(rejected()),
         }
     }
 
@@ -157,11 +192,9 @@ fn name(device: &ObjectPath<'_>) -> String {
     device.to_string()
 }
 
-#[interface(name = "org.bluez.Agent1")]
+/// What is asked once a question is admitted.
 impl Agent {
-    fn release(&self) {}
-
-    async fn request_pin_code(&self, device: ObjectPath<'_>) -> Result<String, Refusal> {
+    async fn pin_code(&self, device: ObjectPath<'_>) -> Result<String, Refusal> {
         match self
             .ask(Ask::Pin {
                 device: name(&device),
@@ -173,7 +206,7 @@ impl Agent {
         }
     }
 
-    async fn display_pin_code(&self, device: ObjectPath<'_>, pincode: String) {
+    async fn show_pin(&self, device: ObjectPath<'_>, pincode: String) {
         let ask = Ask::ShowPin {
             device: name(&device),
             pin: clean_name(&pincode),
@@ -181,7 +214,7 @@ impl Agent {
         self.show(ask).await;
     }
 
-    async fn request_passkey(&self, device: ObjectPath<'_>) -> Result<u32, Refusal> {
+    async fn passkey(&self, device: ObjectPath<'_>) -> Result<u32, Refusal> {
         match self
             .ask(Ask::Passkey {
                 device: name(&device),
@@ -193,7 +226,7 @@ impl Agent {
         }
     }
 
-    async fn display_passkey(&self, device: ObjectPath<'_>, passkey: u32, entered: u16) {
+    async fn show_passkey(&self, device: ObjectPath<'_>, passkey: u32, entered: u16) {
         let ask = Ask::ShowPasskey {
             device: name(&device),
             passkey,
@@ -202,11 +235,7 @@ impl Agent {
         self.show(ask).await;
     }
 
-    async fn request_confirmation(
-        &self,
-        device: ObjectPath<'_>,
-        passkey: u32,
-    ) -> Result<(), Refusal> {
+    async fn confirmation(&self, device: ObjectPath<'_>, passkey: u32) -> Result<(), Refusal> {
         let ask = Ask::Confirm {
             device: name(&device),
             passkey,
@@ -214,23 +243,19 @@ impl Agent {
         self.yes_or_no(ask).await
     }
 
-    async fn request_authorization(&self, device: ObjectPath<'_>) -> Result<(), Refusal> {
+    async fn authorization(&self, device: ObjectPath<'_>) -> Result<(), Refusal> {
         self.yes_or_no(Ask::Authorize {
             device: name(&device),
         })
         .await
     }
 
-    /// Letting a device use a service is not part of pairing, and nothing here asks for
-    /// it: it is refused.
-    fn authorize_service(&self, _device: ObjectPath<'_>, _uuid: String) -> Result<(), Refusal> {
-        Err(rejected())
-    }
-
-    async fn cancel(&self) {
+    /// BlueZ ended the pairing: what is shown for it goes.
+    async fn take_down(&self) {
         self.show(Ask::Cancel).await;
     }
 }
 
+mod bus;
 #[cfg(test)]
 mod tests;

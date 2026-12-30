@@ -220,4 +220,9 @@ fn the_unit_the_actions_and_the_rule_match_the_code() {
     let rule = include_str!("../../../packaging/polkit-rules.js");
     assert!(rule.contains(&format!("subject.user != \"{NETWORK_USER}\"")));
     assert!(rule.contains("netplan-configure.service"));
+    // The unit is only restarted, and the rule lets nothing else be done to it.
+    let apply = include_str!("../src/apply.rs");
+    assert!(apply.contains(".call(\"RestartUnit\", &(UNIT, \"replace\"))"));
+    assert!(!apply.contains("\"StopUnit\"") && !apply.contains("\"ReloadUnit\""));
+    assert!(rule.contains("action.lookup(\"verb\") == \"restart\""));
 }

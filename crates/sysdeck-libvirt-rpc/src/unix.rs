@@ -9,7 +9,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use rustix::net::sockopt::socket_peercred;
+use rustix::{
+    io::Errno,
+    net::{AddressFamily, SocketAddrUnix, SocketFlags, SocketType, sockopt::socket_peercred},
+};
 
 use crate::{
     client_error::ClientError,
@@ -100,7 +103,7 @@ pub fn connect_at(
     mode: Mode,
     budget: Duration,
 ) -> Result<Connection<Timed>, ClientError> {
-    let stream = UnixStream::connect(path)?;
+    let stream = connect_within(path, budget)?;
     let found = socket_peercred(&stream)
         .map_err(io::Error::from)?
         .uid
@@ -119,4 +122,73 @@ pub fn connect_at(
     let mut connection = Connection::new(channel, budget);
     connection.open(uri, mode)?;
     Ok(connection)
+}
+
+/// How long to wait before trying again a socket whose queue was full.
+const RETRY: Duration = Duration::from_millis(50);
+
+/// Connects to `path` within `budget`. A connect to a unix socket whose queue of waiting
+/// clients is full blocks until there is room, and any local user can fill it when the socket
+/// is open to all (finding A-61 of the audit of 2026-12-29); so the socket does not wait, and
+/// a full queue is tried again until the budget is spent.
+pub(crate) fn connect_within(path: &Path, budget: Duration) -> io::Result<UnixStream> {
+    let address = SocketAddrUnix::new(path)?;
+    let until = Instant::now() + budget;
+    let flags = SocketFlags::NONBLOCK | SocketFlags::CLOEXEC;
+    let socket = rustix::net::socket_with(AddressFamily::UNIX, SocketType::STREAM, flags, None)?;
+    loop {
+        match rustix::net::connect(&socket, &address) {
+            Ok(()) => break,
+            Err(Errno::AGAIN) if Instant::now() + RETRY < until => std::thread::sleep(RETRY),
+            Err(Errno::AGAIN) => return Err(io::ErrorKind::TimedOut.into()),
+            Err(Errno::INTR) => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    let stream = UnixStream::from(socket);
+    stream.set_nonblocking(false)?;
+    Ok(stream)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::unix::net::UnixListener;
+
+    use super::*;
+
+    #[test]
+    fn a_socket_whose_queue_is_full_is_given_up_on_within_the_budget() {
+        let folder = sysdeck_testutil::TempDir::new("libvirt-queue");
+        let path = folder.path().join("full.sock");
+        let _listener = UnixListener::bind(&path).unwrap();
+        // Nobody accepts: the queue fills, as with clients that hold it.
+        let mut held = Vec::new();
+        while let Ok(stream) = connect_within(&path, Duration::ZERO) {
+            held.push(stream);
+            assert!(held.len() < 100_000, "the queue never filled");
+        }
+        let start = Instant::now();
+        let refused = connect_within(&path, Duration::from_millis(300)).unwrap_err();
+        assert_eq!(refused.kind(), io::ErrorKind::TimedOut);
+        let waited = start.elapsed();
+        assert!(waited >= Duration::from_millis(200), "{waited:?}");
+        assert!(waited < Duration::from_secs(3), "{waited:?}");
+    }
+
+    #[test]
+    fn a_socket_that_takes_clients_is_connected_to_and_blocks_as_before() {
+        let folder = sysdeck_testutil::TempDir::new("libvirt-open");
+        let path = folder.path().join("open.sock");
+        let listener = UnixListener::bind(&path).unwrap();
+        let stream = connect_within(&path, DEFAULT_BUDGET).unwrap();
+        let _accepted = listener.accept().unwrap();
+        let mut buffer = [0_u8; 1];
+        stream
+            .set_read_timeout(Some(Duration::from_millis(50)))
+            .unwrap();
+        // Blocking again: a read waits for the timeout instead of failing at once.
+        let error = (&stream).read(&mut buffer).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::WouldBlock);
+        assert!(connect_within(&folder.path().join("none.sock"), DEFAULT_BUDGET).is_err());
+    }
 }

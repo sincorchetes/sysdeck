@@ -10,8 +10,11 @@ polkit.addRule(function (action, subject) {
         action.id == "org.freedesktop.network1.reconfigure") {
         return polkit.Result.YES;
     }
+    // Only the restart the service does (finding A-69 of the audit of 2026-12-29): not a stop,
+    // a reload or any other verb on the unit.
     if (action.id == "org.freedesktop.systemd1.manage-units" &&
-        action.lookup("unit") == "netplan-configure.service") {
+        action.lookup("unit") == "netplan-configure.service" &&
+        action.lookup("verb") == "restart") {
         return polkit.Result.YES;
     }
 });

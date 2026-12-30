@@ -59,7 +59,7 @@ impl Tmpfiles for SystemdTmpfiles {
 }
 
 /// The start of what a program said, on one line and with nothing a terminal would obey.
-fn clean(said: &[u8]) -> String {
+pub(crate) fn clean(said: &[u8]) -> String {
     let text = String::from_utf8_lossy(said);
     let line: String = text
         .trim()

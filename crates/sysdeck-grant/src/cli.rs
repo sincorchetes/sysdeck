@@ -34,11 +34,16 @@ pub const OPTIONS: &[Opt<'static>] = &[
         "PATH",
         "The program systemd-tmpfiles, if it is not where it is looked for.",
     ),
+    option(
+        "udevadm",
+        "PATH",
+        "The program udevadm, if it is not where it is looked for.",
+    ),
 ];
 
 const SPEC: Spec<'static> = Spec {
     name: "sysdeck-grant",
-    about: "Gives a service of sysdeck the files of the system that it writes, and takes them away again; root runs it. Nothing is given when the package is installed. list says which grants are on; enable NAME writes down how the files are, puts the rules of the grant where systemd-tmpfiles reads them at every boot and has it apply them; disable NAME removes them and puts the files back as they were. NAME is one of groupd, repod, netd, selinuxd, sysctld or logindd.",
+    about: "Gives a service of sysdeck the files of the system that it writes, and takes them away again; root runs it. Nothing is given when the package is installed. list says which grants are on; enable NAME writes down how the files are, puts the rules of the grant where systemd-tmpfiles reads them at every boot and has it apply them; disable NAME removes them and puts the files back as they were. NAME is one of groupd, repod, netd, selinuxd, sysctld or logindd; or powerd, fand or gpud, whose files of /sys udev gives while the grant is on, and which have udevadm run its rules again.",
     usage: "list | enable NAME | disable NAME [OPTIONS]",
     options: OPTIONS,
     rest: Rest::Collect,

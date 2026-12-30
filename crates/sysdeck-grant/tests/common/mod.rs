@@ -15,13 +15,16 @@ use sysdeck_grant::rules::{self, Kind};
 use sysdeck_grant::{Grant, Layout, Tmpfiles};
 use sysdeck_testutil::TempDir;
 
-pub const GROUPS: [&str; 6] = [
+pub const GROUPS: [&str; 9] = [
     "sysdeck-group",
     "sysdeck-repo",
     "sysdeck-net",
     "sysdeck-selinux",
     "sysdeck-sysctl",
     "sysdeck-logind",
+    "sysdeck-power",
+    "sysdeck-fan",
+    "sysdeck-gpu",
 ];
 /// A group that holds nothing in the folder of a test.
 pub const NOBODYS: u32 = 4_000_000_000;

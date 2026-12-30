@@ -104,6 +104,32 @@ async fn an_invalid_login_or_a_path_outside_networkmanager_sends_nothing() {
 }
 
 #[test]
+fn a_profile_with_a_login_is_of_its_user_alone() {
+    let login = || sections(Security::Enterprise, &peap()).unwrap();
+    let profile = enterprise::for_user(connect::profile_with(b"corp", login()), Some("ana"));
+    let permissions: Vec<String> = profile["connection"]["permissions"]
+        .try_clone()
+        .unwrap()
+        .try_into()
+        .unwrap();
+    assert_eq!(permissions, ["user:ana"]);
+    let of_system = enterprise::for_user(connect::profile_with(b"corp", login()), None);
+    assert!(!of_system["connection"].contains_key("permissions"));
+}
+
+#[test]
+fn only_a_plain_name_of_a_user_is_taken() {
+    for name in ["ana", "ana.b", "a_1-x"] {
+        assert!(enterprise::plain_user(name), "{name}");
+    }
+    let long = "a".repeat(65);
+    for name in ["", "ana,user:bob", "ana bob", "ána", long.as_str()] {
+        assert!(!enterprise::plain_user(name), "{name}");
+    }
+    assert!(enterprise::plain_user(&"a".repeat(64)));
+}
+
+#[test]
 fn a_login_makes_the_two_sections_with_wpa_eap_and_the_login() {
     let list = sections(Security::Enterprise, &peap()).unwrap();
     assert_eq!(

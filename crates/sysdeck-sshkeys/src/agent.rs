@@ -31,6 +31,8 @@ const WAIT: Duration = Duration::from_secs(3);
 pub enum Error {
     /// There is no agent: no socket named, or nobody on it.
     NoAgent,
+    /// The program on the socket is of another user: nothing is said to it.
+    Stranger,
     /// The agent said no.
     Refused,
     /// It did not answer in time, or what it said makes no sense.
@@ -144,11 +146,23 @@ where
 }
 
 async fn connect(socket: Option<&Path>) -> Result<UnixStream, Error> {
+    connect_as(socket, rustix::process::getuid().as_raw()).await
+}
+
+/// The agent at `socket`, if the program on the other end is of `user`. `$SSH_AUTH_SOCK` comes
+/// from the environment, which another can have set to a socket of theirs: a key given to it
+/// would be theirs (finding A-54 of the audit of 2026-12-29).
+async fn connect_as(socket: Option<&Path>, user: u32) -> Result<UnixStream, Error> {
     let socket = socket.ok_or(Error::NoAgent)?;
-    match timeout(WAIT, UnixStream::connect(socket)).await {
-        Ok(Ok(stream)) => Ok(stream),
-        _ => Err(Error::NoAgent),
+    let stream = match timeout(WAIT, UnixStream::connect(socket)).await {
+        Ok(Ok(stream)) => stream,
+        _ => return Err(Error::NoAgent),
+    };
+    let peer = stream.peer_cred().map_err(|_| Error::NoAgent)?;
+    if peer.uid() != user {
+        return Err(Error::Stranger);
     }
+    Ok(stream)
 }
 
 /// The fingerprints held by the agent at `socket`.

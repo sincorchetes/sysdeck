@@ -42,6 +42,7 @@ fail_changed: "The key is not the one that was shown: it changed. Read the folde
 fail_passphrase: The passphrase is not right.
 fail_no_private: There is no private key to do this with.
 fail_no_agent: "There is no SSH agent: SSH_AUTH_SOCK is not set or nobody answers there."
+fail_agent_stranger: "The SSH agent at SSH_AUTH_SOCK belongs to another user: nothing was sent to it."
 fail_agent_refused: The agent refused the key.
 fail_agent_broken: The agent did not answer well.
 fail_other: "It could not be done: %{reason}"

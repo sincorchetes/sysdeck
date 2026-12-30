@@ -1,13 +1,23 @@
 #!/bin/sh
-# `power1_cap` of the chips that belong to a display controller (PCI class 0x03), and nothing else.
+# `power1_cap` of the chips that belong to a display controller (PCI class 0x03), and nothing else,
+# while root has given the grant (`sysdeck-grant enable gpud`, whose copy is the file below);
+# otherwise it is taken back.
+granted=/etc/tmpfiles.d/sysdeck-gpud.conf
+group=sysdeck-gpu
+own() {
+  if [ -e "$granted" ]; then
+    /usr/bin/chgrp "$group" "$1"
+    /usr/bin/chmod g+w "$1"
+  elif [ "$(/usr/bin/stat -c %G "$1")" = "$group" ]; then
+    /usr/bin/chgrp root "$1"
+    /usr/bin/chmod g-w "$1"
+  fi
+}
 for chip in /sys/class/hwmon/hwmon*; do
   file="$chip/power1_cap"
   [ -e "$file" ] || continue
   class=$(/usr/bin/cat "$chip/device/class" 2>/dev/null) || continue
   case "$class" in
-    0x03*)
-      /usr/bin/chgrp sysdeck-gpu "$file"
-      /usr/bin/chmod g+w "$file"
-      ;;
+    0x03*) own "$file" ;;
   esac
 done

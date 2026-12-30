@@ -6,7 +6,7 @@ use std::io::Write;
 use std::path::PathBuf;
 
 use crate::cli::{self, Verb};
-use crate::{Grant, Layout, State, SystemdTmpfiles, disable, enable, state};
+use crate::{Grant, Layout, State, SystemdTmpfiles, Udev, Udevadm, disable, enable, state};
 
 const NAME: &str = "sysdeck-grant";
 /// The code a run ends with when what was asked could not be done.
@@ -15,10 +15,11 @@ pub const FAILED: u8 = 1;
 struct Options {
     layout: Layout,
     program: Option<PathBuf>,
+    udevadm: Option<PathBuf>,
 }
 
 fn options(mut layout: Layout, given: &[(String, String)]) -> Result<Options, &'static str> {
-    let mut program = None;
+    let (mut program, mut udevadm) = (None, None);
     for (name, value) in given {
         let path = PathBuf::from(value);
         if !path.is_absolute() {
@@ -28,10 +29,15 @@ fn options(mut layout: Layout, given: &[(String, String)]) -> Result<Options, &'
             "grants" => layout.grants = path,
             "tmpfiles-dir" => layout.tmpfiles = path,
             "systemd-tmpfiles" => program = Some(path),
+            "udevadm" => udevadm = Some(path),
             _ => return Err("an option of this program"),
         }
     }
-    Ok(Options { layout, program })
+    Ok(Options {
+        layout,
+        program,
+        udevadm,
+    })
 }
 
 /// Reads the line and does what it asks. `layout` is where things are when no option says
@@ -63,10 +69,35 @@ pub fn run(
         let _ = writeln!(err, "{NAME}: enable and disable are for root");
         return FAILED;
     }
-    if matches!(request.verb, Verb::Enable(_)) {
+    let udevadm = options.udevadm.clone();
+    let code = if matches!(request.verb, Verb::Enable(_)) {
         give(options, grant, out, err)
     } else {
         take(&options.layout, grant, out, err)
+    };
+    if code != sysdeck_cli::OK || grant.devices().is_empty() {
+        return code;
+    }
+    rerun_udev(grant, Udevadm::find(udevadm).as_mut().map(|u| u as _), err)
+}
+
+/// Has udev run the rules of the devices of `grant` again, so that what it gives or takes back
+/// is so now and not at the next boot.
+fn rerun_udev(grant: Grant, udev: Option<&mut dyn Udev>, err: &mut dyn Write) -> u8 {
+    let Some(udev) = udev else {
+        return fail(
+            grant,
+            "udevadm was not found: say where with --udevadm",
+            err,
+        );
+    };
+    match udev.trigger(grant.devices()) {
+        Ok(()) => sysdeck_cli::OK,
+        Err(why) => {
+            let why =
+                format!("udevadm could not run the rules again ({why}): it is so at the next boot");
+            fail(grant, &why, err)
+        }
     }
 }
 
@@ -149,6 +180,35 @@ mod tests {
         list.iter()
             .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
             .collect()
+    }
+
+    struct FakeUdev(Vec<Vec<String>>, Option<String>);
+
+    impl Udev for FakeUdev {
+        fn trigger(&mut self, subsystems: &[&str]) -> Result<(), String> {
+            self.0
+                .push(subsystems.iter().map(|s| (*s).to_owned()).collect());
+            self.1.clone().map_or(Ok(()), Err)
+        }
+    }
+
+    #[test]
+    fn the_rules_of_the_devices_of_a_grant_are_run_again_or_it_says_why_not() {
+        let mut udev = FakeUdev(Vec::new(), None);
+        let mut err = Vec::new();
+        let code = rerun_udev(Grant::Gpud, Some(&mut udev), &mut err);
+        assert_eq!(
+            (code, udev.0.clone()),
+            (sysdeck_cli::OK, vec![vec!["hwmon".to_owned()]])
+        );
+        assert!(err.is_empty());
+
+        let mut broken = FakeUdev(Vec::new(), Some("no".into()));
+        assert_eq!(rerun_udev(Grant::Fand, Some(&mut broken), &mut err), FAILED);
+        assert!(String::from_utf8_lossy(&err).contains("at the next boot"));
+        let mut err = Vec::new();
+        assert_eq!(rerun_udev(Grant::Powerd, None, &mut err), FAILED);
+        assert!(String::from_utf8_lossy(&err).contains("--udevadm"));
     }
 
     #[test]

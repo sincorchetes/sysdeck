@@ -25,6 +25,7 @@ pub fn failure(failure: &Failure) -> String {
     match failure {
         Failure::Store(error) => store(error),
         Failure::Agent(agent::Error::NoAgent) => t!("fail_no_agent").into_owned(),
+        Failure::Agent(agent::Error::Stranger) => t!("fail_agent_stranger").into_owned(),
         Failure::Agent(agent::Error::Refused) => t!("fail_agent_refused").into_owned(),
         Failure::Agent(agent::Error::Broken) => t!("fail_agent_broken").into_owned(),
     }

@@ -15,17 +15,18 @@ use crate::{
     job::Message,
 };
 
-const WAIT: Duration = Duration::from_secs(5);
+pub(super) const WAIT: Duration = Duration::from_secs(5);
 
 /// What the user was asked, in order, as the panel would have seen it.
-type Asked = Arc<Mutex<Vec<Ask>>>;
+pub(super) type Asked = Arc<Mutex<Vec<Ask>>>;
 
 /// Serves the agent on the client's connection, with a user who answers every question
 /// with `answer`, or never answers when it is `None`. `wait` is how long a question
 /// waits for the user.
-async fn serve(bluez: &Bluez, answer: Option<Answer>, wait: Duration) -> Asked {
+pub(super) async fn serve(bluez: &Bluez, answer: Option<Answer>, wait: Duration) -> Asked {
     let (tx, mut rx) = mpsc::channel(16);
-    let agent = Agent::waiting(Outbox::new("bluetooth", tx), wait);
+    let pairing = Arc::clone(&bluez.pairing);
+    let agent = Agent::waiting(Outbox::new("bluetooth", tx), wait, pairing);
     bluez
         .connection
         .object_server()
@@ -93,7 +94,8 @@ async fn confirming_the_number_pairs_and_trusts_the_device() {
             "RegisterAgent /org/sysdeck/bluetooth/agent KeyboardDisplay",
             "Pair",
             "RequestConfirmation 123456",
-            "Trusted true"
+            "Trusted true",
+            "UnregisterAgent /org/sysdeck/bluetooth/agent"
         ]
     );
     let asked = asked.lock().unwrap();
@@ -101,11 +103,11 @@ async fn confirming_the_number_pairs_and_trusts_the_device() {
 }
 
 #[tokio::test]
-async fn the_agent_is_registered_with_everything_it_can_do() {
+async fn the_agent_is_registered_with_everything_it_can_do_and_forgotten_after() {
     let (fake, _, _) = paired_with(Scenario::Confirm(1), Answer::Yes).await;
-    let agent = fake.agent().unwrap();
-    assert_eq!(agent.path, PATH);
-    assert_eq!(agent.capability, "KeyboardDisplay");
+    let registered = format!("RegisterAgent {PATH} KeyboardDisplay");
+    assert!(fake.log().contains(&registered));
+    assert_eq!(fake.agent(), None, "BlueZ asks it nothing more");
 }
 
 #[tokio::test]
@@ -185,18 +187,14 @@ async fn with_nobody_to_answer_the_pairing_is_refused_and_the_question_taken_dow
 }
 
 #[tokio::test]
-async fn pairing_twice_registers_the_agent_once_and_does_not_mind() {
+async fn each_pairing_registers_the_agent_and_has_it_forgotten_after() {
     let fake = Fake::pairing(None, Scenario::Confirm(1)).await;
     let bluez = Bluez::new(fake.bus.connect().await);
     serve(&bluez, Some(Answer::Yes), WAIT).await;
     assert_eq!(bluez.run(&pair(NEW)).await, Ok(()));
     assert_eq!(bluez.run(&pair(NEW)).await, Ok(()));
-    let registrations = fake
-        .log()
-        .iter()
-        .filter(|l| l.starts_with("RegisterAgent"))
-        .count();
-    assert_eq!(registrations, 1);
+    let count = |what: &str| fake.log().iter().filter(|l| l.starts_with(what)).count();
+    assert_eq!((count("RegisterAgent"), count("UnregisterAgent")), (2, 2));
 }
 
 #[tokio::test]

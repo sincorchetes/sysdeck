@@ -28,6 +28,7 @@ mod session;
 mod system;
 mod tab_bar;
 mod workspace;
+mod writer;
 
 /// The terminal underneath the panel, for the window that runs sysdeck.
 pub mod host {

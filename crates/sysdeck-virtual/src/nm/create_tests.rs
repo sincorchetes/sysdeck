@@ -27,28 +27,41 @@ fn bridge(name: &str, members: Vec<Member>) -> Command {
     }
 }
 
+/// An interface that no bridge or bond holds, beside `eth0`.
+const FREE: &str = "/org/freedesktop/NetworkManager/Devices/9";
+
 #[tokio::test]
 async fn a_bridge_gets_its_own_profile_and_one_for_each_member_and_all_are_brought_up() {
     let fake = Fake::start().await;
-    let command = bridge("br1", vec![member("eth0", ETH0), member("eth1", ETH1)]);
+    let command = bridge("br1", vec![member("eth0", ETH0), member("eth2", FREE)]);
     assert_eq!(run(&fake, command).await, Ok(Reply::Done));
     assert_eq!(
         fake.log(),
         [
             "AddConnection bridge br1 master=- parent=-".to_owned(),
             "AddConnection 802-3-ethernet br1 slave eth0 master=br1 parent=-".to_owned(),
-            "AddConnection 802-3-ethernet br1 slave eth1 master=br1 parent=-".to_owned(),
+            "AddConnection 802-3-ethernet br1 slave eth2 master=br1 parent=-".to_owned(),
             format!("Activate {ADDED} / /"),
             format!("Activate {ADDED} {ETH0} /"),
-            format!("Activate {ADDED} {ETH1} /"),
+            format!("Activate {ADDED} {FREE} /"),
         ]
     );
 }
 
 #[tokio::test]
+async fn a_member_that_a_bridge_holds_now_is_refused_before_anything_is_made() {
+    let fake = Fake::start().await;
+    // `eth1` is in `br0`.
+    let command = bridge("br1", vec![member("eth0", ETH0), member("eth1", ETH1)]);
+    let refused = run(&fake, command).await.unwrap_err();
+    assert!(refused.contains("eth1"), "{refused}");
+    assert!(fake.log().is_empty(), "nothing was made");
+}
+
+#[tokio::test]
 async fn a_step_that_fails_takes_away_what_was_already_made() {
     let fake = Fake::start().await;
-    let command = bridge("br1", vec![member("eth0", ETH0), member("boom", ETH1)]);
+    let command = bridge("br1", vec![member("eth0", ETH0), member("boom", FREE)]);
     assert!(run(&fake, command).await.is_err());
     assert_eq!(
         fake.log(),

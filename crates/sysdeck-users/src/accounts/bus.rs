@@ -3,6 +3,7 @@
 //! the flag that lets polkit prompt, only from the key press that asked.
 
 use futures_util::{StreamExt, future::BoxFuture};
+use sysdeck_authz::{Authorizer, PolkitAuthorizer};
 use sysdeck_core::daemon;
 use tokio::sync::{OnceCell, mpsc};
 use zbus::{
@@ -20,6 +21,8 @@ use parse::{group_trouble, own_uid, trouble, user, user_properties};
 
 const SERVICE: &str = "org.freedesktop.Accounts";
 const PATH: &str = "/org/freedesktop/Accounts";
+/// The action of polkit under which AccountsService changes the accounts of others.
+const ADMINISTRATION: &str = "org.freedesktop.accounts.user-administration";
 /// Signals kept while waiting, so a flood of them cannot fill memory.
 const QUEUED_SIGNALS: std::num::NonZeroUsize = std::num::NonZeroUsize::new(64).unwrap();
 
@@ -113,6 +116,24 @@ impl Bus {
         }
     }
 
+    /// Asks polkit, with the password if it wants one, whether this program may change other
+    /// accounts, before the account is read again: so that the reading is right before the
+    /// deletion and not before a dialog that may stay open as long as the person likes (finding
+    /// A-58 of the audit of 2026-12-29). AccountsService keeps the answer for a while
+    /// (`auth_admin_keep`), so its own question then needs no password.
+    async fn authorize(&self, connection: &Connection) -> Result<(), Trouble> {
+        let me = connection
+            .unique_name()
+            .map(ToString::to_string)
+            .unwrap_or_default();
+        PolkitAuthorizer::new(connection.clone())
+            .check(&me, ADMINISTRATION, true)
+            .await
+            .map_err(|error| Trouble::Other(error.to_string()))
+    }
+
+    /// Without a password asked for: polkit was asked just before, and if it did not keep its
+    /// answer the deletion fails instead of asking while the account could change.
     async fn delete_user(
         &self,
         connection: &Connection,
@@ -123,13 +144,8 @@ impl Bus {
             .await
             .map_err(trouble)?;
         accounts
-            .call_with_flags::<_, _, ()>(
-                "DeleteUser",
-                MethodFlags::ALLOW_INTERACTIVE_AUTH,
-                &(i64::from(uid), remove_files),
-            )
+            .call::<_, _, ()>("DeleteUser", &(i64::from(uid), remove_files))
             .await
-            .map(|_| ())
             .map_err(trouble)
     }
 }
@@ -169,6 +185,7 @@ impl Accounts for Bus {
                     home,
                     remove_files,
                 } => {
+                    self.authorize(connection).await?;
                     self.confirm_still_there(uid, &name, &home).await?;
                     self.delete_user(connection, uid, remove_files).await
                 }
