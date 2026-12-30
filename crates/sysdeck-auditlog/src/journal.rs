@@ -17,7 +17,8 @@ const TIME: Duration = Duration::from_millis(1500);
 const MOST_TEXT: usize = 300;
 
 /// The units that write what they were asked down (`sysdeck_audit::note_request`).
-pub const UNITS: [&str; 11] = [
+pub const UNITS: [&str; 14] = [
+    "sysdeck-backupd.service",
     "sysdeck-fand.service",
     "sysdeck-gpud.service",
     "sysdeck-groupd.service",
@@ -26,9 +27,11 @@ pub const UNITS: [&str; 11] = [
     "sysdeck-powerd.service",
     "sysdeck-priorityd.service",
     "sysdeck-repod.service",
+    "sysdeck-selinuxd.service",
     "sysdeck-signalsd.service",
     "sysdeck-sysctld.service",
     "sysdeck-ufwd.service",
+    "sysdeck-zfsd.service",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -111,7 +114,9 @@ pub fn is_request(message: &str) -> bool {
 }
 
 /// Whether the request was refused. What it asked is in quotes (and may say anything), so it is
-/// looked for after them: the rest is ` for pid 7 (comm): refused…` or `: refused…`.
+/// looked for after them: the rest is ` for pid 7 (comm): refused…` or `: refused…`. The name of
+/// the process is its owner's to choose, and `sysdeck_audit` writes it with no parenthesis in it,
+/// so the outcome is what follows the first `)`.
 pub fn is_refused(message: &str) -> bool {
     let Some(start) = message.find(" asked \"").map(|at| at + " asked \"".len()) else {
         return false;
@@ -126,7 +131,11 @@ pub fn is_refused(message: &str) -> bool {
         return false;
     };
     let rest = &message[start + at + 1..];
-    rest.starts_with(": refused") || rest.contains("): refused")
+    let outcome = match rest.strip_prefix(" for pid ") {
+        Some(process) => process.find(')').map_or("", |close| &process[close + 1..]),
+        None => rest,
+    };
+    outcome.starts_with(": refused")
 }
 
 /// Text from the journal, safe to draw: control characters (escape sequences among them)
@@ -149,6 +158,7 @@ mod tests {
         assert!(is_request("uid 1000 asked \"set\": done"));
         assert!(!is_request("Started sysdeck service."));
         assert!(!is_request("asked uid 1"));
+        assert!(!is_request("uid 1000 said hello"));
     }
     #[test]
     fn a_request_is_refused_by_what_follows_what_it_asked_in_either_shape() {
@@ -165,6 +175,41 @@ mod tests {
         assert!(is_refused("uid 1 asked \"q\\\"\": refused: no"));
         assert!(!is_refused("uid 1 asked \"never closed: refused"));
         assert!(!is_refused("not a request: refused"));
+    }
+
+    #[test]
+    fn the_name_of_the_process_cannot_make_a_done_request_look_refused() {
+        // What `sysdeck_audit` writes for a process called `x): refused`: no parenthesis.
+        assert!(!is_refused(
+            "uid 1 asked \"nice\" for pid 7 (x?: refused): done"
+        ));
+        assert!(is_refused(
+            "uid 1 asked \"nice\" for pid 7 (x?: done): refused: no"
+        ));
+        assert!(!is_refused(
+            "uid 1 asked \"nice\" for pid 7 (never closed: refused"
+        ));
+    }
+
+    #[test]
+    fn every_service_that_writes_its_requests_down_is_read() {
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut writers = Vec::new();
+        for entry in std::fs::read_dir(&crates).unwrap() {
+            let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+            let main = crates.join(&name).join("src/main.rs");
+            let writes = std::fs::read_to_string(&main)
+                .is_ok_and(|text| text.contains("WriterJournal::stderr()"));
+            if writes {
+                writers.push(format!("{name}.service"));
+            }
+        }
+        writers.sort_unstable();
+        assert!(!writers.is_empty());
+        assert_eq!(
+            writers, UNITS,
+            "the services that write requests are the units read"
+        );
     }
 
     #[test]
