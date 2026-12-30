@@ -34,7 +34,7 @@ fn a_unit_at(path: &Path, broken: usize, served: usize) -> JoinHandle<()> {
     .unwrap();
     bind(&listener, &SocketAddrUnix::new(path).unwrap()).unwrap();
     listen(&listener, 8).unwrap();
-    let names = vec![this_program()];
+    let names = [this_program()];
     thread::spawn(move || {
         for at in 0..broken.saturating_add(served) {
             let connection: OwnedFd = accept(&listener).unwrap();
