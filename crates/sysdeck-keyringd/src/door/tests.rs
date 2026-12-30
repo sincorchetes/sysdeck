@@ -1,11 +1,15 @@
-//! The door of the keyring with the real handshake: this test program is the owner (a probe of the
-//! test tells it, as the user's own build standing in for root's), and the interfaces of the
-//! owners answer on what came in. On the bus the same calls are refused.
+//! The door of the keyring with the real handshake: this test program is the owner and the
+//! prompter (a probe of the test tells it, as the user's own build standing in for root's), and
+//! the interfaces of the owners answer on what came in. On the bus the same calls are refused.
 
-use std::{os::unix::fs::MetadataExt, sync::Arc, thread, time::Duration};
+use std::{sync::Arc, time::Duration};
 
+use futures_util::future::BoxFuture;
 use sysdeck_core::keyring::{KeyringProxy, door as place};
-use sysdeck_owners::{CameIn, OnlyAtTheDoor, Probe, channel, door, serve};
+use sysdeck_owners::{
+    CameIn, OnlyAtTheDoor, door,
+    testing::{probe, this_program},
+};
 use sysdeck_testutil::PrivateBus;
 use sysdeck_vault::crypto::Params;
 
@@ -18,24 +22,8 @@ const LIGHT: Params = Params {
     lanes: 1,
 };
 
-/// The name and the user of this program, and whether it is kept as an installed one is.
-fn this_program() -> (&'static str, u32, bool) {
-    let exe = std::env::current_exe().unwrap();
-    let name: &'static str = exe.file_name().unwrap().to_str().unwrap().to_owned().leak();
-    let file = fs::metadata(&exe).unwrap();
-    let folder = fs::metadata(exe.parent().unwrap()).unwrap();
-    (name, file.uid(), (file.mode() | folder.mode()) & 0o022 == 0)
-}
-
-fn probe(trusted: u32, name: &'static str) -> Arc<Probe> {
-    let (ours, theirs) = channel::pair().unwrap();
-    channel::bound_the_wait(&ours, Duration::from_secs(20)).unwrap();
-    thread::spawn(move || serve::serve(&theirs, Path::new("/proc"), trusted, &[name]));
-    Arc::new(Probe::over(ours, None))
-}
-
 /// A folder of the test, removed when it ends: the runtime folder of the user.
-struct Runtime(PathBuf);
+pub(super) struct Runtime(PathBuf);
 
 impl Drop for Runtime {
     fn drop(&mut self) {
@@ -43,26 +31,40 @@ impl Drop for Runtime {
     }
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn an_owner_comes_in_at_the_door_and_the_bus_lets_nobody_in() {
-    let (name, me, kept) = this_program();
-    if !kept {
-        return;
-    }
-    let runtime =
-        Runtime(std::env::temp_dir().join(format!("sysdeck-kd-door-{}", std::process::id())));
+/// A keyring with its door open and served, next to a bus of its own.
+pub(super) struct Rig {
+    pub(super) socket: PathBuf,
+    pub(super) bus: PrivateBus,
+    pub(super) prompter: Arc<Inside>,
+    _runtime: Runtime,
+}
+
+/// How a rig starts a prompter.
+pub(super) type Start = Box<dyn Fn(PathBuf) -> BoxFuture<'static, ()> + Send + Sync>;
+
+/// A rig whose prompter is started by `start` (given the door) and has `wait` to come in, and
+/// whose probe of the prompter tells `prompter` (this program if `None`). `None` if this program
+/// is not kept as an installed one is, and nothing can come in.
+pub(super) async fn rig(
+    label: &str,
+    start: Start,
+    wait: Duration,
+    prompter: Option<&'static str>,
+) -> Option<Rig> {
+    let (name, me) = this_program()?;
+    let runtime = Runtime(
+        std::env::temp_dir().join(format!("sysdeck-kd-door-{label}-{}", std::process::id())),
+    );
     let _ = fs::remove_dir_all(&runtime.0);
     let socket = place::path_in(&runtime.0);
-    fs::create_dir_all(socket.parent().unwrap()).unwrap();
-    fs::set_permissions(
-        socket.parent().unwrap(),
-        std::os::unix::fs::PermissionsExt::from_mode(0o700),
-    )
-    .unwrap();
+    let folder = socket.parent().unwrap();
+    fs::create_dir_all(folder).unwrap();
+    fs::set_permissions(folder, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
     let listener = UnixListener::bind(&socket).unwrap();
 
-    let vault = runtime.0.join("vault");
-    let state = State::in_folder(&vault).unwrap().with_params(LIGHT);
+    let state = State::in_folder(&runtime.0.join("vault"))
+        .unwrap()
+        .with_params(LIGHT);
     let shared = Arc::new(Shared::new(state, None));
     let bus = PrivateBus::start();
     let server = bus.connect().await;
@@ -72,14 +74,53 @@ async fn an_owner_comes_in_at_the_door_and_the_bus_lets_nobody_in() {
         .request_name(sysdeck_core::keyring::NAME)
         .await
         .unwrap();
-    let door_shared = shared.clone();
-    let heard = server.clone();
-    tokio::spawn(super::serve(listener, probe(me, name), move || {
-        let service = Service::new(door_shared.clone(), Arc::new(CameIn)).heard_on(heard.clone());
-        (service, Unsaved::new(door_shared.clone(), Arc::new(CameIn)))
-    }));
+    let door = socket.clone();
+    let inside = Arc::new(Inside::new(
+        move || {
+            let started = start(door.clone());
+            Box::pin(async move {
+                started.await;
+                true
+            })
+        },
+        wait,
+    ));
+    let probes = Probes {
+        owner: Some(probe(me, name)),
+        prompter: Some(probe(me, prompter.unwrap_or(name))),
+    };
+    let (asking, heard) = (inside.clone(), server.clone());
+    let owners = move || {
+        let service = Service::new(shared.clone(), Arc::new(CameIn))
+            .with_prompter(asking.clone())
+            .heard_on(heard.clone());
+        (service, Unsaved::new(shared.clone(), Arc::new(CameIn)))
+    };
+    let serving = Serving {
+        owners: Box::new(owners),
+        prompter: inside.clone(),
+    };
+    tokio::spawn(super::serve(listener, probes, serving));
+    // The bus connection of the keyring lives as long as the bus of the rig.
+    std::mem::forget(server);
+    Some(Rig {
+        socket,
+        bus,
+        prompter: inside,
+        _runtime: runtime,
+    })
+}
 
-    let owner = door::connection(&socket, door::Role::Owner, || {})
+pub(super) fn nobody_starts() -> Start {
+    Box::new(|_| Box::pin(async {}))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_owner_comes_in_at_the_door_and_the_bus_lets_nobody_in() {
+    let Some(rig) = rig("owner", nobody_starts(), Duration::ZERO, None).await else {
+        return;
+    };
+    let owner = door::connection(&rig.socket, door::Role::Owner, || {})
         .await
         .unwrap();
     let keyring = KeyringProxy::new(&owner).await.unwrap();
@@ -95,7 +136,7 @@ async fn an_owner_comes_in_at_the_door_and_the_bus_lets_nobody_in() {
     assert!(keyring.list().await.unwrap().is_empty());
 
     // The same program on the bus is nobody: what is open is still open.
-    let stranger = KeyringProxy::new(&bus.connect().await).await.unwrap();
+    let stranger = KeyringProxy::new(&rig.bus.connect().await).await.unwrap();
     assert_eq!(stranger.status().await.unwrap(), (true, true));
     let refused = stranger.list().await.unwrap_err().to_string();
     assert!(
@@ -103,3 +144,6 @@ async fn an_owner_comes_in_at_the_door_and_the_bus_lets_nobody_in() {
         "{refused}"
     );
 }
+
+#[path = "prompter_tests.rs"]
+mod prompter_tests;

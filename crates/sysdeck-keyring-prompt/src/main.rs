@@ -1,11 +1,11 @@
 //! `sysdeck-keyring-prompt`: the window in which the keyring asks for its password. The bus
-//! starts it when the keyring needs to ask; it shows a box over the screen of `sysdeck-wm`,
-//! gives back what was typed, and has no way to read the vault.
+//! starts it when the keyring needs to ask; it comes in at the door of the keyring, shows a box
+//! over the screen of `sysdeck-wm`, gives back what was typed, and has no way to read the vault.
 
 #![forbid(unsafe_code)]
 
 mod ask;
-mod hello;
+mod door;
 mod serve;
 mod words;
 
@@ -14,15 +14,17 @@ mod allow_tests;
 
 use std::{error::Error, process::ExitCode, thread};
 
-use sysdeck_core::{hardening::keep_memory_private, locale::resolve_locale};
-use sysdeck_overlay::{Sender, channel};
+use futures_util::StreamExt;
+use sysdeck_core::{
+    hardening::keep_memory_private,
+    keyring::{door as place, prompt::NAME},
+    locale::resolve_locale,
+};
+use sysdeck_overlay::channel;
 use tokio::runtime::Runtime;
 use zbus::Connection;
 
-use crate::{
-    ask::{Asking, Question},
-    hello::Keyring,
-};
+use crate::ask::Asking;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
@@ -46,38 +48,36 @@ fn run() -> Result<(), Box<dyn Error>> {
         .worker_threads(1)
         .enable_all()
         .build()?;
-    // The keyring is told that this is its prompter while the file it runs can still be read;
-    // the memory is made private right after, before any question is taken.
-    let (session, keyring) = runtime.block_on(async {
-        let session = sysdeck_serving::session().await?;
-        let keyring = hello::say(&session).await;
-        zbus::Result::Ok((session, keyring))
-    })?;
-    keep_memory_private("sysdeck-keyring-prompt");
-    if keyring == Keyring::NotRunning {
-        return Err("the keyring is not running: there is nobody to ask for".into());
-    }
     let (tell, questions) = channel();
-    listen(runtime, session, tell);
+    let prompter = serve::prompter(move |question| tell.send(question).is_ok());
+    let (session, inside) = runtime.block_on(async {
+        let session = sysdeck_serving::session().await?;
+        // The bus started this window for its name, which is all the name is for: nothing is
+        // served on the bus, and the keyring asks only at its door.
+        session.request_name(NAME).await?;
+        let folder = place::runtime().ok_or("the session says no runtime folder")?;
+        // The memory is made private between the two looks of the door, before any question.
+        let inside = door::come_in(&session, &folder, prompter, || {
+            keep_memory_private("sysdeck-keyring-prompt")
+        })
+        .await?;
+        Ok::<_, Box<dyn Error>>((session, inside))
+    })?;
+    listen(runtime, session, inside);
     sysdeck_overlay::run(Asking::default(), questions)
 }
 
-/// The bus, on a thread of its own: what the keyring asks comes to the screen. The channel
-/// closes if the bus goes, and the box with it.
-fn listen(runtime: Runtime, session: Connection, tell: Sender<Question>) {
+/// The connection to the door, on a thread of its own: what the keyring asks comes to the
+/// screen. When the keyring hangs up the prompter is let go, the channel closes, and the box
+/// with it.
+fn listen(runtime: Runtime, session: Connection, inside: Connection) {
     thread::spawn(move || {
-        if let Err(error) = runtime.block_on(serve_forever(session, tell)) {
-            eprintln!("sysdeck-keyring-prompt: {error}");
-        }
+        runtime.block_on(async {
+            let mut messages = zbus::MessageStream::from(&inside);
+            while messages.next().await.is_some() {}
+        });
+        drop((inside, session));
     });
-}
-
-async fn serve_forever(session: Connection, tell: Sender<Question>) -> Result<(), String> {
-    serve::serve(&session, move |question| tell.send(question).is_ok())
-        .await
-        .map_err(|error| error.to_string())?;
-    std::future::pending::<()>().await;
-    Ok(())
 }
 
 #[cfg(test)]

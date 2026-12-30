@@ -7224,10 +7224,12 @@ version = "0.1.0"
 dependencies = [
  "futures-util",
  "rust-i18n",
+ "rustix 1.1.6",
  "sys-locale",
  "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-overlay",
+ "sysdeck-owners",
  "sysdeck-serving",
  "sysdeck-strength",
  "sysdeck-testutil",

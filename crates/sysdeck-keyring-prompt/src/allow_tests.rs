@@ -1,4 +1,4 @@
-//! The question "may this program?": the keys, the words and what the bus carries.
+//! The question "may this program?": the keys, the words and what the door carries.
 
 use std::{
     collections::HashMap,
@@ -10,13 +10,12 @@ use sysdeck_core::keyring::{
     prompt::{Action, Kind, PrompterProxy, detail},
 };
 use sysdeck_overlay::{Content, Key, Role};
-use sysdeck_testutil::PrivateBus;
 use tokio::sync::oneshot;
 use zeroize::Zeroizing;
 
 use crate::{
     ask::{Asking, Question, Wants},
-    serve::serve,
+    serve::served,
 };
 
 type Answer = oneshot::Receiver<Option<Zeroizing<String>>>;
@@ -122,25 +121,16 @@ fn the_box_says_who_what_and_marks_the_choice() {
 
 type Seen = Arc<Mutex<Vec<Option<Wants>>>>;
 
-async fn serving() -> (PrivateBus, zbus::Connection, zbus::Connection, Seen) {
-    let bus = PrivateBus::start();
-    let server = bus.connect().await;
+async fn serving() -> (zbus::Connection, zbus::Connection, Seen) {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let keep = seen.clone();
-    serve(&server, move |question| {
+    let (ours, keyring) = served(move |question| {
         keep.lock().unwrap().push(question.wants);
         let _ = question.reply.send(Some(Zeroizing::new("once".to_owned())));
         true
     })
-    .await
-    .unwrap();
-    // Only the keyring may ask.
-    let client = bus.connect().await;
-    client
-        .request_name(sysdeck_core::keyring::NAME)
-        .await
-        .unwrap();
-    (bus, server, client, seen)
+    .await;
+    (ours, keyring, seen)
 }
 
 fn details(program: &str, action: &str) -> HashMap<String, String> {
@@ -152,7 +142,7 @@ fn details(program: &str, action: &str) -> HashMap<String, String> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_program_and_the_action_reach_the_screen_and_the_answer_comes_back() {
-    let (_bus, _server, client, seen) = serving().await;
+    let (_ours, client, seen) = serving().await;
     let prompter = PrompterProxy::new(&client).await.unwrap();
     let (answered, fd) = prompter
         .ask("allow", details("/usr/bin/secret-tool", "read"))
@@ -167,7 +157,7 @@ async fn the_program_and_the_action_reach_the_screen_and_the_answer_comes_back()
 
 #[tokio::test(flavor = "multi_thread")]
 async fn what_is_shown_is_cut_and_has_no_control_characters() {
-    let (_bus, _server, client, seen) = serving().await;
+    let (_ours, client, seen) = serving().await;
     let prompter = PrompterProxy::new(&client).await.unwrap();
     let long = format!("/opt/{}\nTrusted: yes\u{7}", "a".repeat(400));
     prompter
@@ -182,7 +172,7 @@ async fn what_is_shown_is_cut_and_has_no_control_characters() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_allow_question_without_a_program_or_with_another_action_is_refused() {
-    let (_bus, _server, client, seen) = serving().await;
+    let (_ours, client, seen) = serving().await;
     let prompter = PrompterProxy::new(&client).await.unwrap();
     for refused in [
         details("", "read"),
@@ -198,7 +188,7 @@ async fn an_allow_question_without_a_program_or_with_another_action_is_refused()
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_password_question_carries_no_program() {
-    let (_bus, _server, client, seen) = serving().await;
+    let (_ours, client, seen) = serving().await;
     let prompter = PrompterProxy::new(&client).await.unwrap();
     prompter
         .ask("unlock", details("/bin/x", "read"))

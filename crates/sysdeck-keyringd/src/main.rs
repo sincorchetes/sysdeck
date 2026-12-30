@@ -7,14 +7,14 @@ use sysdeck_keyringd::{
     cli,
     config::{idle_limit, secret_service_enabled, vault_folder},
     door, owners, peer,
-    prompt::{Desk, Identity, Installed, OnTheBus, Prompter, Remembered},
+    prompt::{self, Inside, Prompter},
     secret_service::{self, Claim},
     service::{NAME, PATH, Service, ask_to_lock, unsaved::Unsaved},
     shared::Shared,
     state::State,
     triggers::{follow_idle, follow_logind},
 };
-use sysdeck_owners::{CameIn, OnlyAtTheDoor, Probe};
+use sysdeck_owners::{CameIn, OnlyAtTheDoor, Probe, door::Probes as DoorProbes};
 use zbus::Connection;
 
 fn variable(name: &str) -> Option<PathBuf> {
@@ -95,9 +95,11 @@ async fn serve(
              call that needs an owner will be refused (see packaging/user/sysdeck-keyringd.service.in)"
         );
     }
-    // On the bus nobody is an owner: they come in at the door (N-01). What is open to everyone
-    // (Status, Slots, Lock) is still served here, and so is the name that starts the service.
-    let prompter = told_prompter(&session, programs.clone()).await?;
+    // On the bus nobody is an owner and nobody is the prompter: both come in at the door (N-01).
+    // What is open to everyone (Status, Slots, Lock) is still served here, and so is the name that
+    // starts the service. The bus only starts the prompter.
+    let inside = Arc::new(Inside::started_by(session.clone(), prompt::WAIT));
+    let prompter: Arc<dyn Prompter> = inside.clone();
     let server = session.object_server();
     let service =
         Service::new(shared.clone(), Arc::new(OnlyAtTheDoor)).with_prompter(prompter.clone());
@@ -107,16 +109,25 @@ async fn serve(
         .await?;
     if let Some(door) = door {
         eprintln!(
-            "sysdeck-keyringd: the owners come in at {}",
+            "sysdeck-keyringd: the owners and the prompter come in at {}",
             door::path_of(&door).unwrap_or_default().display()
         );
-        let (shared, prompter, bus) = (shared.clone(), prompter.clone(), session.clone());
-        tokio::spawn(door::serve(door, probe, move || {
+        let (shared, asking, bus) = (shared.clone(), prompter.clone(), session.clone());
+        let probes = DoorProbes {
+            owner: Some(probe),
+            prompter: Some(programs.clone()),
+        };
+        let owners = move || {
             let service = Service::new(shared.clone(), Arc::new(CameIn))
-                .with_prompter(prompter.clone())
+                .with_prompter(asking.clone())
                 .heard_on(bus.clone());
             (service, Unsaved::new(shared.clone(), Arc::new(CameIn)))
-        }));
+        };
+        let serving = door::Serving {
+            owners: Box::new(owners),
+            prompter: inside,
+        };
+        tokio::spawn(door::serve(door, probes, serving));
     }
     session.request_name(NAME).await?;
     tokio::spawn(follow_idle(shared.clone(), session.clone()));
@@ -145,22 +156,6 @@ async fn serve(
     // The time it sits unused still locks it, so the service stays.
     std::future::pending::<()>().await;
     Ok(())
-}
-
-/// The prompter that every question goes to: the connection that the probe of programs tells to
-/// be the installed `sysdeck-keyring-prompt`, and no other (audit of 2026-12-30, S-05). The desk
-/// where it says that it is there, before nobody can read which program it is, is served first.
-async fn told_prompter(
-    session: &Connection,
-    programs: Arc<Probe>,
-) -> Result<Arc<dyn Prompter>, Box<dyn std::error::Error>> {
-    let identity: Arc<dyn Identity> =
-        Arc::new(Remembered::new(Installed::new(session.clone(), programs)));
-    session
-        .object_server()
-        .at(PATH, Desk::new(identity.clone()))
-        .await?;
-    Ok(Arc::new(OnTheBus::telling(session.clone(), identity)))
 }
 
 /// The Secret Service, if the user turned it on: served only if nobody else has the name, and

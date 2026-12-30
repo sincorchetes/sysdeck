@@ -1,4 +1,4 @@
-//! `UnlockWithPrompt` over the bus, with a prompter that answers as the user would.
+//! `UnlockWithPrompt` over the bus, with a prompter inside that answers as the user would.
 
 use std::{
     collections::{HashMap, VecDeque},
@@ -10,7 +10,7 @@ use sysdeck_core::keyring::prompt::{NAME as PROMPTER, PATH as PROMPTER_PATH};
 use zbus::{Connection, OwnedFd, interface};
 
 use super::tests::{PASSWORD, error_name, fixture};
-use crate::pipe;
+use crate::{pipe, prompt::seated};
 
 type Asked = Arc<Mutex<Vec<(String, HashMap<String, String>)>>>;
 
@@ -32,36 +32,43 @@ impl User {
     }
 }
 
-/// Takes every connection for the installed prompter: the tests have no installed one, and the
-/// fixture's service asks whoever serves `User` here.
-pub(super) struct AnyBox;
-
-impl crate::prompt::Identity for AnyBox {
-    fn is_the_prompter(&self, _: &str) -> futures_util::future::BoxFuture<'_, bool> {
-        Box::pin(async { true })
-    }
-}
-
-/// A prompter on the bus of the fixture, answering with `answers`.
+/// A prompter inside the fixture's keyring, answering with `answers`.
 async fn the_user(
     fixture: &super::tests::Fixture,
     answers: Vec<Option<&'static str>>,
 ) -> (Connection, Asked) {
     let asked = Asked::default();
-    let prompter = fixture._bus.connect().await;
-    prompter
+    let user = User {
+        answers: Mutex::new(answers.into()),
+        asked: asked.clone(),
+    };
+    let prompter = seated::seat(&fixture.prompter, user).await;
+    (prompter, asked)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_box_on_the_bus_is_never_asked_for_the_password() {
+    // N-01: whoever holds the name of the prompter on the bus is nobody to the keyring.
+    let fixture = fixture("promptbus").await;
+    let asked = Asked::default();
+    let impostor = fixture._bus.connect().await;
+    let user = User {
+        answers: Mutex::new(vec![Some("planted")].into()),
+        asked: asked.clone(),
+    };
+    impostor
         .object_server()
-        .at(
-            PROMPTER_PATH,
-            User {
-                answers: Mutex::new(answers.into()),
-                asked: asked.clone(),
-            },
-        )
+        .at(PROMPTER_PATH, user)
         .await
         .unwrap();
-    prompter.request_name(PROMPTER).await.unwrap();
-    (prompter, asked)
+    impostor.request_name(PROMPTER).await.unwrap();
+    let error = fixture
+        .client
+        .call::<_, _, ()>("UnlockWithPrompt", &())
+        .await
+        .unwrap_err();
+    assert!(error_name(&error).ends_with("NoPrompter"), "{error:?}");
+    assert!(asked.lock().unwrap().is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -176,9 +183,9 @@ async fn the_box_is_told_when_the_password_of_the_login_changed() {
         .await
         .unwrap();
     assert_eq!(asked.lock().unwrap()[0].1["login_changed"], "1");
-    // The prompter of the fixture is told to be the installed one, so it is asked for the new
+    // The prompter of the fixture is inside, so it is asked for the new
     // password once the vault opened, and the same one the login gave is written in the slot.
-    // A prompter that is not told is asked nothing (`prompt::identity_tests`).
+    // A prompter that did not come in is asked nothing (`a_box_on_the_bus_is_never_asked_for_the_password`).
     assert_eq!(asked.lock().unwrap().len(), 2);
     assert_eq!(asked.lock().unwrap()[1].0, "login");
     fixture.client.call::<_, _, ()>("Lock", &()).await.unwrap();

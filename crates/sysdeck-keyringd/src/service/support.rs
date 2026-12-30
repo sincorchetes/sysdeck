@@ -64,7 +64,7 @@ impl Service {
     }
 
     /// Asks the user for the password through `prompter`: the one the service was told is the
-    /// installed prompter (`prompt::OnTheBus::telling`), never whoever holds its name.
+    /// prompter that came in at the door (`prompt::Inside`), never whoever holds its name.
     pub fn with_prompter(self, prompter: Arc<dyn Prompter>) -> Self {
         Self { prompter, ..self }
     }
