@@ -89,9 +89,12 @@ impl<A: Authorizer, J: Journal> SysctlService<A, J> {
         header: &Header<'_>,
     ) -> fdo::Result<()> {
         let settings = accepted?;
+        // What is written, and not only its name and how many: the name is the caller's to say.
+        let list: Vec<_> = settings.iter().map(|(k, v)| format!("{k}={v}")).collect();
         let about = Details::none()
             .with("profile", profile)
-            .with("count", settings.len());
+            .with("count", settings.len())
+            .with("settings", list.join(" "));
         require_for(&self.authorizer, header, ACTION_SYSCTL, &about, interactive).await?;
         own_file::replace(&self.path, &render(profile, &settings)).map_err(|e| match e.kind() {
             // The file is made by the grant, and is the service's to write only with it.

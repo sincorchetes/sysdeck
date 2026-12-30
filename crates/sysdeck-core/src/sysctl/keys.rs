@@ -34,15 +34,19 @@ pub const KEYS: &[(&str, Rule)] = &[
     ("kernel.nmi_watchdog", Number(0, 1)),
     ("kernel.panic", Number(0, 600)),
     ("kernel.panic_on_oops", Number(0, 1)),
-    ("kernel.perf_event_paranoid", Number(1, 3)),
+    // 2 is the kernel's own: below it, any user may profile the kernel.
+    ("kernel.perf_event_paranoid", Number(2, 3)),
     ("kernel.pid_max", Number(32_768, 4_194_304)),
     // Never -1 nor the whole second: realtime tasks could then take every processor.
     ("kernel.sched_rt_runtime_us", Number(500_000, 990_000)),
+    // 0 is taken, for the profile of realtime desktops that the user chose: it trades the
+    // slowing of split locks, a way for a local user to slow the others, for games that need it.
     ("kernel.split_lock_mitigate", Number(0, 1)),
     ("kernel.threads-max", Number(1_024, 4_194_304)),
     ("kernel.yama.ptrace_scope", Number(1, 3)),
-    ("net.bridge.bridge-nf-call-ip6tables", Number(0, 1)),
-    ("net.bridge.bridge-nf-call-iptables", Number(0, 1)),
+    // Off, the traffic of the bridges of machines and containers would skip the firewall.
+    ("net.bridge.bridge-nf-call-ip6tables", Number(1, 1)),
+    ("net.bridge.bridge-nf-call-iptables", Number(1, 1)),
     (
         "net.core.default_qdisc",
         Word(&["fq", "fq_codel", "cake", "pfifo_fast"]),
@@ -84,10 +88,12 @@ pub const KEYS: &[(&str, Rule)] = &[
     ("vm.dirty_writeback_centisecs", Number(100, 60_000)),
     ("vm.laptop_mode", Number(0, 60)),
     ("vm.max_map_count", Number(65_530, 2_147_483_642)),
-    ("vm.min_free_kbytes", Number(16_384, 4_194_304)),
+    // At most 256 MiB: more would leave a small machine without memory at every boot.
+    ("vm.min_free_kbytes", Number(16_384, 262_144)),
     ("vm.overcommit_memory", Number(0, 2)),
     ("vm.page-cluster", Number(0, 5)),
-    ("vm.panic_on_oom", Number(0, 2)),
+    // Never on: any user who used up the memory could then stop the kernel.
+    ("vm.panic_on_oom", Number(0, 0)),
     ("vm.swappiness", Number(0, 200)),
     ("vm.vfs_cache_pressure", Number(10, 500)),
 ];

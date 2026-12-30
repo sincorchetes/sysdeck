@@ -247,15 +247,17 @@
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-logind</annotate>
   </action>
 
-  <!-- Writing the kernel settings systemd-sysctl applies, from a closed list. Applying another
-       profile undoes it, so the authorization is kept for a while. -->
+  <!-- Writing the kernel settings systemd-sysctl applies, from a closed list. Each change is
+       asked for, with what it writes: an authorization kept for a while would let any program of
+       the session write other values under the same name (finding A-15 of the audit of
+       2026-12-29). -->
   <action id="org.sysdeck.sysctl.apply">
     <description>Change kernel settings</description>
-    <message>Authentication is required to write $(count) kernel settings of the profile $(profile)</message>
+    <message>Authentication is required to write $(count) kernel settings of the profile $(profile): $(settings)</message>
     <defaults>
-      <allow_any>auth_admin_keep</allow_any>
-      <allow_inactive>auth_admin_keep</allow_inactive>
-      <allow_active>auth_admin_keep</allow_active>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-sysctl</annotate>
   </action>
