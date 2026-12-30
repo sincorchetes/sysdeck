@@ -139,7 +139,9 @@ pub(crate) fn connect_within(path: &Path, budget: Duration) -> io::Result<UnixSt
     loop {
         match rustix::net::connect(&socket, &address) {
             Ok(()) => break,
-            Err(Errno::AGAIN) if Instant::now() + RETRY < until => std::thread::sleep(RETRY),
+            Err(Errno::AGAIN) if room_for_a_retry(Instant::now(), until) => {
+                std::thread::sleep(RETRY)
+            }
             Err(Errno::AGAIN) => return Err(io::ErrorKind::TimedOut.into()),
             Err(Errno::INTR) => {}
             Err(error) => return Err(error.into()),
@@ -148,6 +150,12 @@ pub(crate) fn connect_within(path: &Path, budget: Duration) -> io::Result<UnixSt
     let stream = UnixStream::from(socket);
     stream.set_nonblocking(false)?;
     Ok(stream)
+}
+
+/// Whether another wait still ends before the budget does: a wait that would end at the very
+/// end of the budget, or after it, is not begun.
+fn room_for_a_retry(now: Instant, until: Instant) -> bool {
+    now + RETRY < until
 }
 
 #[cfg(test)]
@@ -173,6 +181,16 @@ mod tests {
         let waited = start.elapsed();
         assert!(waited >= Duration::from_millis(200), "{waited:?}");
         assert!(waited < Duration::from_secs(3), "{waited:?}");
+    }
+
+    #[test]
+    fn a_wait_is_begun_only_when_it_ends_inside_the_budget() {
+        let now = Instant::now();
+        let tick = Duration::from_nanos(1);
+        assert!(room_for_a_retry(now, now + RETRY + tick));
+        assert!(!room_for_a_retry(now, now + RETRY));
+        assert!(!room_for_a_retry(now, now + RETRY - tick));
+        assert!(!room_for_a_retry(now, now));
     }
 
     #[test]
