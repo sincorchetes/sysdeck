@@ -79,7 +79,7 @@ fn the_keyring_at(
 #[tokio::test(flavor = "multi_thread")]
 async fn with_no_keyring_it_does_not_knock_and_does_not_go_private() {
     let bus = PrivateBus::start();
-    let runtime = TempDir::new("prompt-no-keyring");
+    let runtime = TempDir::for_sockets("prompt-no-keyring");
     let gone = Arc::new(AtomicBool::new(false));
     let went = gone.clone();
     let came = come_in(&bus.connect().await, runtime.path(), typing(), move || {
@@ -98,7 +98,7 @@ async fn it_comes_in_at_the_door_of_the_keyring_and_is_asked_there() {
     let bus = PrivateBus::start();
     let keyring = bus.connect().await;
     keyring.request_name(keyring::NAME).await.unwrap();
-    let runtime = TempDir::new("prompt-in");
+    let runtime = TempDir::for_sockets("prompt-in");
     let answered = the_keyring_at(bound(runtime.path()), probe);
     let gone = Arc::new(AtomicBool::new(false));
     let went = gone.clone();
@@ -167,8 +167,20 @@ async fn a_door_that_another_process_listens_on_is_not_the_keyrings() {
     let bus = PrivateBus::start();
     let keyring = bus.connect().await;
     keyring.request_name(keyring::NAME).await.unwrap();
-    let runtime = TempDir::new("prompt-other");
+    let runtime = TempDir::for_sockets("prompt-other");
     let _other = other_process_at(runtime.path());
     let came = come_in(&bus.connect().await, runtime.path(), typing(), || {}).await;
     assert_eq!(came.err(), Some(NotIn::NotTheKeyring));
+}
+
+#[test]
+fn each_reason_not_to_come_in_is_said_in_words_of_its_own() {
+    let said = [
+        NotIn::NoKeyring.to_string(),
+        NotIn::Refused("the probe said no".into()).to_string(),
+        NotIn::NotTheKeyring.to_string(),
+    ];
+    assert!(said[0].contains("not running"), "{}", said[0]);
+    assert!(said[1].contains("the probe said no"), "{}", said[1]);
+    assert!(said[2].contains("not the keyring"), "{}", said[2]);
 }

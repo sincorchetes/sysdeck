@@ -132,3 +132,18 @@ async fn a_bus_with_no_prompter_to_start_is_told_at_once() {
     assert!(inside.prompter().await.is_err());
     assert!(began.elapsed() < Duration::from_secs(5));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_one_that_went_before_does_not_send_away_the_one_that_came_after() {
+    let inside = nobody_starts(NOT_LONG);
+    inside.slot().awaited += 1;
+    let (first, _a) = pair().await;
+    let gone = inside.came_in(first).unwrap();
+    inside.went(gone);
+    let (second, _b) = pair().await;
+    let seated = inside.came_in(second).unwrap();
+    assert_ne!(gone, seated, "each one has a seat of its own");
+    inside.went(gone);
+    assert!(inside.connection().is_some(), "the second one stays");
+    inside.slot().awaited -= 1;
+}

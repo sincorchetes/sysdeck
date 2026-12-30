@@ -6,6 +6,7 @@
 //! interfaces of the owners are served peer to peer, for that connection only.
 
 use std::{
+    ffi::OsString,
     fs::{self, DirBuilder},
     io,
     os::unix::{
@@ -26,23 +27,30 @@ use crate::{
     service::{Service, unsaved::Unsaved},
 };
 
-/// The folder of the door: the one systemd made for the service, or the one of every session.
-fn folder() -> Option<PathBuf> {
-    let made = std::env::var_os("RUNTIME_DIRECTORY")
+/// The folder of the door: the first of those systemd made for the service (`made`, as
+/// `RUNTIME_DIRECTORY` says them), or the one of every session under the runtime folder.
+fn folder(made: Option<OsString>, runtime: Option<PathBuf>) -> Option<PathBuf> {
+    let made = made
         .and_then(|folders| std::env::split_paths(&folders).next())
         .filter(|folder| folder.is_absolute());
-    made.or_else(|| place::runtime().map(|runtime| runtime.join(place::FOLDER)))
+    made.or_else(|| runtime.map(|runtime| runtime.join(place::FOLDER)))
 }
 
-/// The socket of the door, made now. A folder that is not this user's alone is not one to listen
-/// in: anybody who could write there could put another socket in its place.
+/// The socket of the door, made now, where this service's environment says.
 pub fn open() -> io::Result<UnixListener> {
-    let folder = folder().ok_or_else(|| io::Error::other("no runtime folder"))?;
+    let folder = folder(std::env::var_os("RUNTIME_DIRECTORY"), place::runtime())
+        .ok_or_else(|| io::Error::other("no runtime folder"))?;
+    open_in(&folder)
+}
+
+/// The socket of the door in `folder`. A folder that is not this user's alone is not one to listen
+/// in: anybody who could write there could put another socket in its place.
+fn open_in(folder: &Path) -> io::Result<UnixListener> {
     DirBuilder::new()
         .mode(0o700)
         .recursive(true)
-        .create(&folder)?;
-    let meta = fs::metadata(&folder)?;
+        .create(folder)?;
+    let meta = fs::metadata(folder)?;
     if meta.uid() != rustix::process::getuid().as_raw() || meta.mode() & 0o077 != 0 {
         return Err(io::Error::other(format!(
             "{} is not this user's alone",

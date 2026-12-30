@@ -10,7 +10,7 @@ use sysdeck_owners::{
     CameIn, OnlyAtTheDoor, door,
     testing::{probe, this_program},
 };
-use sysdeck_testutil::PrivateBus;
+use sysdeck_testutil::{PrivateBus, TempDir};
 use sysdeck_vault::crypto::Params;
 
 use super::*;
@@ -22,21 +22,13 @@ const LIGHT: Params = Params {
     lanes: 1,
 };
 
-/// A folder of the test, removed when it ends: the runtime folder of the user.
-pub(super) struct Runtime(PathBuf);
-
-impl Drop for Runtime {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
-/// A keyring with its door open and served, next to a bus of its own.
+/// A keyring with its door open and served, next to a bus of its own, in a runtime folder of the
+/// test that is removed when it ends.
 pub(super) struct Rig {
     pub(super) socket: PathBuf,
     pub(super) bus: PrivateBus,
     pub(super) prompter: Arc<Inside>,
-    _runtime: Runtime,
+    _runtime: TempDir,
 }
 
 /// How a rig starts a prompter.
@@ -52,17 +44,14 @@ pub(super) async fn rig(
     prompter: Option<&'static str>,
 ) -> Option<Rig> {
     let (name, me) = this_program()?;
-    let runtime = Runtime(
-        std::env::temp_dir().join(format!("sysdeck-kd-door-{label}-{}", std::process::id())),
-    );
-    let _ = fs::remove_dir_all(&runtime.0);
-    let socket = place::path_in(&runtime.0);
+    let runtime = TempDir::for_sockets(&format!("kd-door-{label}"));
+    let socket = place::path_in(runtime.path());
     let folder = socket.parent().unwrap();
     fs::create_dir_all(folder).unwrap();
     fs::set_permissions(folder, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
     let listener = UnixListener::bind(&socket).unwrap();
 
-    let state = State::in_folder(&runtime.0.join("vault"))
+    let state = State::in_folder(&runtime.path().join("vault"))
         .unwrap()
         .with_params(LIGHT);
     let shared = Arc::new(Shared::new(state, None));
@@ -125,6 +114,16 @@ async fn an_owner_comes_in_at_the_door_and_the_bus_lets_nobody_in() {
         .unwrap();
     let keyring = KeyringProxy::new(&owner).await.unwrap();
     assert_eq!(keyring.status().await.unwrap(), (false, false));
+    // The bar listens on the bus: a vault opened at the door is said there.
+    let listening = zbus::Proxy::new(
+        &rig.bus.connect().await,
+        sysdeck_core::keyring::NAME,
+        PATH,
+        sysdeck_core::keyring::NAME,
+    )
+    .await
+    .unwrap();
+    let mut unlocked = listening.receive_signal("Unlocked").await.unwrap();
     keyring
         .create(
             sysdeck_core::keyring::pipe::give("correct horse")
@@ -134,6 +133,8 @@ async fn an_owner_comes_in_at_the_door_and_the_bus_lets_nobody_in() {
         .await
         .unwrap();
     assert!(keyring.list().await.unwrap().is_empty());
+    let heard = tokio::time::timeout(Duration::from_secs(5), unlocked.next()).await;
+    assert!(matches!(heard, Ok(Some(_))), "Unlocked was said on the bus");
 
     // The same program on the bus is nobody: what is open is still open.
     let stranger = KeyringProxy::new(&rig.bus.connect().await).await.unwrap();
@@ -147,3 +148,6 @@ async fn an_owner_comes_in_at_the_door_and_the_bus_lets_nobody_in() {
 
 #[path = "prompter_tests.rs"]
 mod prompter_tests;
+
+#[path = "place_tests.rs"]
+mod place_tests;

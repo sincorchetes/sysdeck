@@ -48,7 +48,7 @@ async fn an_owner_waits_for_a_door_that_is_made_late_and_comes_in() {
         return;
     };
     let bus = PrivateBus::start();
-    let runtime = TempDir::new("core-door-late");
+    let runtime = TempDir::for_sockets("core-door-late");
     door_opened_after(path_in(runtime.path()), Duration::from_millis(300), probe);
     let began = Instant::now();
     let came = connection(&bus.connect().await, runtime.path(), || {}).await;
