@@ -10,24 +10,28 @@ use std::{
 
 use super::{
     ProcessSnapshot, ProcessSource, RawProcess,
-    bounded::{self, MOST_MACHINE, MOST_PROCESSES, MOST_SMALL, MOST_STATUS},
+    bounded::{
+        self, MOST_LISTED_TEXT, MOST_MACHINE, MOST_PROCESSES, MOST_SMALL, MOST_STATUS, MOST_TEXT,
+    },
     parse,
 };
 use crate::host::parse as host_parse;
 
-/// What never changes while a process lives, so it is read once.
-#[derive(Clone)]
-struct Fixed {
-    command: String,
-    user: String,
-    unit: Option<String>,
-    cgroup: String,
-}
+/// A process as long as it runs the same program: its pid, when it started and its name. An
+/// `exec` gives it another name (in most cases), and so another command line.
+type Run = (u32, u64, String);
+
+/// The command lines already read, kept while their process runs the same program. The user,
+/// the cgroup and the unit are not kept: a `setuid` and a move to another cgroup change them in
+/// a process that goes on.
+type Commands = HashMap<Run, String>;
 
 pub struct ProcFsProcesses {
     root: PathBuf,
     users: HashMap<u32, String>,
-    fixed: Mutex<HashMap<(u32, u64), Fixed>>,
+    commands: Mutex<Commands>,
+    /// The most bytes of text of one list: `MOST_LISTED_TEXT`, less in a test.
+    most_text: usize,
     /// Only the processes of this user are listed; all of them when `None`.
     only_uid: Option<u32>,
 }
@@ -46,7 +50,8 @@ impl ProcFsProcesses {
         Self {
             root: root.into(),
             users,
-            fixed: Mutex::default(),
+            commands: Mutex::default(),
+            most_text: MOST_LISTED_TEXT,
             only_uid: None,
         }
     }
@@ -65,8 +70,9 @@ impl ProcFsProcesses {
     }
 
     /// `None` when the process is gone or unreadable, which is normal: they come and go
-    /// between listing the directory and reading it.
-    fn read(&self, pid: u32, cache: &mut HashMap<(u32, u64), Fixed>) -> Option<RawProcess> {
+    /// between listing the directory and reading it. `room` is what is left of
+    /// `MOST_LISTED_TEXT`; a process that does not fit in it is listed by its name alone.
+    fn read(&self, pid: u32, cache: &mut Commands, room: &mut usize) -> Option<RawProcess> {
         let dir = self.root.join(pid.to_string());
         let stat = parse::stat(&bounded::read(&dir.join("stat"), MOST_SMALL).ok()?).ok()?;
         let status = bounded::read(&dir.join("status"), MOST_STATUS).ok()?;
@@ -76,45 +82,57 @@ impl ProcFsProcesses {
         {
             return None;
         }
-        let key = (pid, stat.start_ticks);
-        let fixed = cache
-            .entry(key)
-            .or_insert_with(|| self.read_fixed(&dir, &stat.name, &status))
-            .clone();
+        let run = (pid, stat.start_ticks, stat.name.clone());
+        let known = cache.get(&run).cloned();
+        let command = known
+            .clone()
+            .unwrap_or_else(|| parse::command(&text_of(&dir, "cmdline"), &stat.name));
+        let groups = text_of(&dir, "cgroup");
+        let mut unit = parse::unit(&groups);
+        let mut cgroup = parse::cgroup(&groups).unwrap_or_default();
+        let cost = command
+            .len()
+            .saturating_add(cgroup.len())
+            .saturating_add(unit.as_ref().map_or(0, String::len));
+        let command = if cost <= *room {
+            *room = room.saturating_sub(cost);
+            if known.is_none() {
+                cache.insert(run, command.clone());
+            }
+            command
+        } else {
+            unit = None;
+            cgroup.clear();
+            stat.name.clone()
+        };
         Some(RawProcess {
             pid,
             parent: stat.parent,
             name: stat.name,
-            command: fixed.command,
+            command,
             state: stat.state,
             threads: stat.threads,
-            user: fixed.user,
+            user: self.user_of(&status),
             cpu_ticks: stat.cpu_ticks,
             start_ticks: stat.start_ticks,
             nice: stat.nice,
             resident_bytes: parse::resident_bytes(&status),
-            unit: fixed.unit,
-            cgroup: fixed.cgroup,
+            unit,
+            cgroup,
             io: bounded::read(&dir.join("io"), MOST_SMALL)
                 .ok()
                 .and_then(|text| parse::io(&text)),
         })
     }
 
-    fn read_fixed(&self, dir: &Path, name: &str, status: &str) -> Fixed {
-        let text = |file: &str| bounded::read(&dir.join(file), MOST_SMALL).unwrap_or_default();
-        let user = parse::uid(status).map_or_else(String::new, |uid| {
+    /// The name of the real user of a process, as `status` says it now.
+    fn user_of(&self, status: &str) -> String {
+        parse::uid(status).map_or_else(String::new, |uid| {
             self.users
                 .get(&uid)
                 .cloned()
                 .unwrap_or_else(|| uid.to_string())
-        });
-        Fixed {
-            command: parse::command(&text("cmdline"), name),
-            user,
-            unit: parse::unit(&text("cgroup")),
-            cgroup: parse::cgroup(&text("cgroup")).unwrap_or_default(),
-        }
+        })
     }
 
     fn pids(&self) -> Result<Vec<u32>, String> {
@@ -135,6 +153,11 @@ impl ProcFsProcesses {
     }
 }
 
+/// A file of a process that its owner writes, up to `MOST_TEXT`; empty when it cannot be read.
+fn text_of(dir: &Path, file: &str) -> String {
+    bounded::read(&dir.join(file), MOST_TEXT).unwrap_or_default()
+}
+
 impl Default for ProcFsProcesses {
     fn default() -> Self {
         Self::new()
@@ -144,17 +167,21 @@ impl Default for ProcFsProcesses {
 impl ProcessSource for ProcFsProcesses {
     fn snapshot(&self) -> Result<ProcessSnapshot, String> {
         let (machine_ticks, cores) = self.machine()?;
-        let mut cache = self.fixed.lock().map_err(|e| e.to_string())?;
-        let mut processes: Vec<RawProcess> = self
-            .pids()?
+        let mut cache = self.commands.lock().map_err(|e| e.to_string())?;
+        let mut pids = self.pids()?;
+        // In order, so that the processes left with their name alone are the last ones.
+        pids.sort_unstable();
+        let mut room = self.most_text;
+        let processes: Vec<RawProcess> = pids
             .into_iter()
-            .filter_map(|pid| self.read(pid, &mut cache))
+            .filter_map(|pid| self.read(pid, &mut cache, &mut room))
             .collect();
-        processes.sort_by_key(|p| p.pid);
-        // Forget the processes that ended.
-        let alive: std::collections::HashSet<_> =
-            processes.iter().map(|p| (p.pid, p.start_ticks)).collect();
-        cache.retain(|key, _| alive.contains(key));
+        // Forget the programs that are no longer run.
+        let alive: std::collections::HashSet<Run> = processes
+            .iter()
+            .map(|p| (p.pid, p.start_ticks, p.name.clone()))
+            .collect();
+        cache.retain(|run, _| alive.contains(run));
         Ok(ProcessSnapshot {
             processes,
             machine_ticks,

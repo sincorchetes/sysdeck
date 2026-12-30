@@ -8,9 +8,16 @@ use std::{
     path::Path,
 };
 
-/// The most that is read of `stat`, `io`, `cmdline` or `cgroup` of a process. A command line
-/// longer than this is shown cut.
+/// The most that is read of `stat` or `io` of a process.
 pub const MOST_SMALL: u64 = 4096;
+/// The most that is read of `cmdline` or `cgroup` of a process, which its owner chooses. A
+/// command line longer than this is shown cut.
+pub const MOST_TEXT: u64 = 1024;
+/// The most bytes of those texts (command lines, cgroups and units) that one list holds: a user
+/// who starts many processes with long command lines cannot make the list of the machine pass
+/// what one message of D-Bus carries, nor make the service keep hundreds of megabytes. The
+/// processes after it are listed by their name alone.
+pub const MOST_LISTED_TEXT: usize = 16 * 1024 * 1024;
 /// The most that is read of `status` of a process, which has a line for each set of CPUs.
 pub const MOST_STATUS: u64 = 65_536;
 /// The most that is read of the `stat` of the machine, which has a line for each CPU and one
@@ -19,12 +26,13 @@ pub const MOST_MACHINE: u64 = 1_048_576;
 /// The most processes that are listed; the ones after it are left out.
 pub const MOST_PROCESSES: usize = 65_536;
 
-/// The first `most` bytes of the file, as text. What is not UTF-8 (a command line may be
-/// anything, and a cut may fall inside a character) is shown as the replacement character.
+/// The first `most` bytes of the file, as text of at most `most` bytes. What is not UTF-8 (a
+/// command line may be anything, and a cut may fall inside a character) is shown as `?`, one
+/// byte: the replacement character would make each such byte three.
 pub fn read(path: &Path, most: u64) -> io::Result<String> {
     let mut bytes = Vec::new();
     File::open(path)?.take(most).read_to_end(&mut bytes)?;
-    Ok(String::from_utf8_lossy(&bytes).into_owned())
+    Ok(String::from_utf8_lossy(&bytes).replace(char::REPLACEMENT_CHARACTER, "?"))
 }
 
 #[cfg(test)]
@@ -56,6 +64,14 @@ mod tests {
         let dir = TempDir::new("core-bounded");
         let path = dir.path().join("cmdline");
         std::fs::write(&path, b"ok\xff\0arg").unwrap();
-        assert_eq!(read(&path, 4096).unwrap(), "ok\u{fffd}\0arg");
+        assert_eq!(read(&path, 4096).unwrap(), "ok?\0arg");
+    }
+
+    #[test]
+    fn bytes_that_are_not_text_take_no_more_room_than_they_had() {
+        let dir = TempDir::new("core-bounded");
+        let path = dir.path().join("cmdline");
+        std::fs::write(&path, [0xff_u8; 64]).unwrap();
+        assert_eq!(read(&path, 4096).unwrap(), "?".repeat(64));
     }
 }
