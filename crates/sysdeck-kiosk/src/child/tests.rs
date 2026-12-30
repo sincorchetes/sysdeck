@@ -113,6 +113,25 @@ fn a_client_that_is_running_is_not_ended_until_it_is_told_and_is_then_taken() {
 }
 
 #[test]
+fn a_client_that_is_let_go_without_being_stopped_is_ended_and_taken() {
+    let _turn = alone();
+    let (client, _ours) = spawn(OsStr::new("sleep"), &[OsString::from("60")]).unwrap();
+    let process = std::path::PathBuf::from(format!("/proc/{}", client.child.id()));
+    assert!(process.exists());
+    drop(client);
+    // Taken, not a zombie: nothing is left of it under /proc.
+    assert!(!process.exists(), "{process:?}");
+}
+
+#[test]
+fn a_client_that_ended_by_itself_is_left_as_it_ended_when_it_is_let_go() {
+    let _turn = alone();
+    let (mut client, _ours) = spawn(OsStr::new("true"), &[]).unwrap();
+    assert!(exit_of(&mut client).success());
+    drop(client);
+}
+
+#[test]
 fn a_program_that_is_not_there_is_an_error() {
     let _turn = alone();
     let error = spawn(OsStr::new("/nonexistent/greeter"), &[])
