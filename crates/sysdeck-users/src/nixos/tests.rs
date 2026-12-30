@@ -27,7 +27,7 @@ fn snapshot() -> Snapshot {
             group(100, "users", &[]),
             group(10, "wheel", &["bob"]),
             group(20, "video", &["ana"]),
-            group(30, "audio", &["bob"]),
+            group(30, "dialout", &["bob"]),
         ],
         me: 1000,
     }
@@ -41,7 +41,7 @@ fn a_user_is_written_with_their_name_and_their_extra_groups() {
     assert!(text.contains("isNormalUser = true;"));
     assert!(text.contains("description = \"Bob \\\"B\\\" Smith\";"));
     assert!(
-        text.contains("extraGroups = [ \"wheel\" \"audio\" ];"),
+        text.contains("extraGroups = [ \"wheel\" \"dialout\" ];"),
         "{text}"
     );
     assert!(!text.contains("video") && !text.contains("\"users\""));
@@ -95,10 +95,10 @@ fn only_a_changeable_group_is_written_and_privileged_ones_are_left_out() {
     let snapshot = snapshot();
     assert_eq!(group_config(&snapshot.groups[1], true), None, "wheel");
     assert_eq!(group_config(&snapshot.groups[3], false), None, "not NixOS");
-    let audio = group_config(&snapshot.groups[3], true).unwrap();
+    let dialout = group_config(&snapshot.groups[3], true).unwrap();
     assert!(
-        audio.contains("users.groups.audio = { members = [ \"bob\" ]; };"),
-        "{audio}"
+        dialout.contains("users.groups.dialout = { members = [ \"bob\" ]; };"),
+        "{dialout}"
     );
     let empty = group_suggestion("music", &[]);
     assert!(empty.contains("users.groups.music = {  };"), "{empty}");

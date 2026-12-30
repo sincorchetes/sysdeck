@@ -20,7 +20,7 @@ fn people() -> Vec<Person> {
     ]
 }
 
-const FILE: &str = "root:x:0:\nwheel:x:1:ana\naudio:x:17:ana,bob\nvideo:x:26:\nusers:x:100:\nbob:x:1001:\ndevs:x:1500:ana\n";
+const FILE: &str = "root:x:0:\nwheel:x:1:ana\ndialout:x:17:ana,bob\nplugdev:x:26:\nusers:x:100:\nbob:x:1001:\ndevs:x:1500:ana\n";
 
 fn add(group: &str, user: &str) -> Edit {
     Edit::Add {
@@ -46,17 +46,17 @@ fn delete(name: &str) -> Edit {
 
 #[test]
 fn a_member_is_added_and_removed_and_every_other_line_is_left_as_it_was() {
-    let added = apply(FILE, &add("video", "ana"), &people()).unwrap();
-    assert_eq!(added, FILE.replace("video:x:26:\n", "video:x:26:ana\n"));
-    let more = apply(FILE, &add("audio", "ana"), &people());
+    let added = apply(FILE, &add("plugdev", "ana"), &people()).unwrap();
+    assert_eq!(added, FILE.replace("plugdev:x:26:\n", "plugdev:x:26:ana\n"));
+    let more = apply(FILE, &add("dialout", "ana"), &people());
     assert_eq!(more, Err(Refusal::AlreadyMember));
-    let removed = apply(FILE, &remove("audio", "ana"), &people()).unwrap();
+    let removed = apply(FILE, &remove("dialout", "ana"), &people()).unwrap();
     assert_eq!(
         removed,
-        FILE.replace("audio:x:17:ana,bob\n", "audio:x:17:bob\n")
+        FILE.replace("dialout:x:17:ana,bob\n", "dialout:x:17:bob\n")
     );
     assert_eq!(
-        apply(FILE, &remove("video", "ana"), &people()),
+        apply(FILE, &remove("plugdev", "ana"), &people()),
         Err(Refusal::NotMember)
     );
 }
@@ -116,12 +116,12 @@ fn only_people_inside_the_range_of_people_can_be_members() {
     }
     for user in ["nobody", "dynamic"] {
         assert_eq!(
-            apply(FILE, &add("video", user), &people),
+            apply(FILE, &add("plugdev", user), &people),
             Err(Refusal::NoUser),
             "{user}"
         );
     }
-    assert!(apply(FILE, &add("video", "last"), &people).is_ok());
+    assert!(apply(FILE, &add("plugdev", "last"), &people).is_ok());
 }
 
 #[test]
@@ -141,7 +141,7 @@ fn a_system_group_that_is_not_on_the_list_is_not_changed_but_one_made_here_is() 
 fn only_the_people_of_the_machine_can_be_members() {
     for user in ["daemon", "ghost", "", "a:b", "root"] {
         assert_eq!(
-            apply(FILE, &add("video", user), &people()),
+            apply(FILE, &add("plugdev", user), &people()),
             Err(Refusal::NoUser),
             "{user:?}"
         );
@@ -205,7 +205,7 @@ fn only_a_group_made_here_is_deleted_and_not_while_someone_has_it_as_theirs() {
         FILE.replace("devs:x:1500:ana\n", "")
     );
     assert_eq!(
-        apply(FILE, &delete("audio"), &people()),
+        apply(FILE, &delete("dialout"), &people()),
         Err(Refusal::System)
     );
     assert_eq!(
@@ -262,22 +262,22 @@ fn the_password_field_of_a_group_is_kept() {
 
 #[test]
 fn gshadow_follows_the_same_edits() {
-    let file = "root:::\naudio:!::ana,bob\ndevs:!::ana\n";
+    let file = "root:::\ndialout:!::ana,bob\ndevs:!::ana\n";
     assert_eq!(
         apply_gshadow(file, &create("team")).unwrap(),
         format!("{file}team:!::\n")
     );
     assert_eq!(
         apply_gshadow(file, &delete("devs")).unwrap(),
-        "root:::\naudio:!::ana,bob\n"
+        "root:::\ndialout:!::ana,bob\n"
     );
     assert_eq!(
-        apply_gshadow(file, &add("audio", "cora")).unwrap(),
-        "root:::\naudio:!::ana,bob,cora\ndevs:!::ana\n"
+        apply_gshadow(file, &add("dialout", "cora")).unwrap(),
+        "root:::\ndialout:!::ana,bob,cora\ndevs:!::ana\n"
     );
     assert_eq!(
-        apply_gshadow(file, &remove("audio", "ana")).unwrap(),
-        "root:::\naudio:!::bob\ndevs:!::ana\n"
+        apply_gshadow(file, &remove("dialout", "ana")).unwrap(),
+        "root:::\ndialout:!::bob\ndevs:!::ana\n"
     );
     assert_eq!(
         apply_gshadow(file, &add("nogshadowline", "ana")).unwrap(),

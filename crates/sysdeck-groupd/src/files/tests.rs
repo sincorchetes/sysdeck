@@ -3,7 +3,7 @@ use std::os::unix::fs::MetadataExt;
 use super::*;
 
 const PASSWD: &str = "root:x:0:0:root:/root:/bin/sh\nana:x:1000:100:Ana:/home/ana:/bin/sh\nbob:x:1001:1001:Bob:/home/bob:/bin/sh\n";
-pub(super) const GROUP: &str = "root:x:0:\naudio:x:17:ana\nusers:x:100:\nbob:x:1001:\n";
+pub(super) const GROUP: &str = "root:x:0:\ndialout:x:17:ana\nusers:x:100:\nbob:x:1001:\n";
 
 pub(super) struct Tree(pub(super) PathBuf);
 
@@ -74,28 +74,28 @@ fn a_change_is_written_in_place_keeping_the_file_and_leaves_no_copies() {
 fn a_file_that_gets_shorter_is_cut() {
     let tree = Tree::new("shorter", None);
     let disk = Disk::under(&tree.0);
-    disk.apply(&add("audio", "bob")).unwrap();
+    disk.apply(&add("dialout", "bob")).unwrap();
     disk.apply(&Edit::Remove {
-        group: "audio".into(),
+        group: "dialout".into(),
         user: "bob".into(),
     })
     .unwrap();
     disk.apply(&Edit::Remove {
-        group: "audio".into(),
+        group: "dialout".into(),
         user: "ana".into(),
     })
     .unwrap();
     assert_eq!(
         tree.read("group"),
-        GROUP.replace("audio:x:17:ana", "audio:x:17:")
+        GROUP.replace("dialout:x:17:ana", "dialout:x:17:")
     );
 }
 
 #[test]
 fn gshadow_is_kept_in_step_where_the_machine_has_one() {
-    let tree = Tree::new("gshadow", Some("root:::\naudio:!::ana\n"));
+    let tree = Tree::new("gshadow", Some("root:::\ndialout:!::ana\n"));
     Disk::under(&tree.0).apply(&create("team")).unwrap();
-    assert_eq!(tree.read("gshadow"), "root:::\naudio:!::ana\nteam:!::\n");
+    assert_eq!(tree.read("gshadow"), "root:::\ndialout:!::ana\nteam:!::\n");
     assert_eq!(tree.read("group"), format!("{GROUP}team:x:1000:\n"));
 }
 
@@ -105,11 +105,11 @@ fn a_refusal_changes_nothing_and_keeps_nothing() {
     let disk = Disk::under(&tree.0);
     for edit in [
         create("root"),
-        create("audio"),
+        create("dialout"),
         add("root", "ana"),
-        add("audio", "ghost"),
+        add("dialout", "ghost"),
         Edit::Delete {
-            name: "audio".into(),
+            name: "dialout".into(),
         },
     ] {
         assert!(
@@ -141,7 +141,11 @@ fn a_change_that_was_cut_short_is_undone_at_the_start() {
     // The copies were kept, and the file was left half written: new text over old, uncut.
     fs::write(tree.0.join(STATE).join("group.old"), GROUP).unwrap();
     fs::write(tree.0.join(STATE).join("group.new"), &new).unwrap();
-    fs::write(tree.0.join("etc/group"), "root:x:0:\naudio:x:17:ana\nTRUNC").unwrap();
+    fs::write(
+        tree.0.join("etc/group"),
+        "root:x:0:\ndialout:x:17:ana\nTRUNC",
+    )
+    .unwrap();
     Disk::under(&tree.0).recover().unwrap();
     assert_eq!(tree.read("group"), GROUP);
     assert!(tree.kept().is_empty());

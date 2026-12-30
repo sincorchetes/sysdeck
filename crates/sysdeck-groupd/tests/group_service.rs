@@ -22,7 +22,7 @@ use sysdeck_testutil::PrivateBus;
 use zbus::Connection;
 
 const PASSWD: &str = "root:x:0:0:r:/root:/bin/sh\nana:x:1000:100:Ana:/home/ana:/bin/sh\n";
-const GROUP: &str = "root:x:0:\nwheel:x:1:ana\naudio:x:17:\nusers:x:100:\n";
+const GROUP: &str = "root:x:0:\nwheel:x:1:ana\ndialout:x:17:\nusers:x:100:\n";
 
 #[derive(Clone, Default)]
 struct Lines(Arc<Mutex<Vec<String>>>);
@@ -95,8 +95,12 @@ async fn with_a_yes_from_polkit_a_group_is_made_filled_emptied_and_deleted() {
     assert!(rig.group().ends_with("team:x:1000:\n"));
     assert!(rig.last_line().contains("create group team") && rig.last_line().ends_with("done"));
     add_member(&rig.client, "team", "ana", true).await.unwrap();
-    add_member(&rig.client, "audio", "ana", true).await.unwrap();
-    assert!(rig.group().contains("team:x:1000:ana\n") && rig.group().contains("audio:x:17:ana\n"));
+    add_member(&rig.client, "dialout", "ana", true)
+        .await
+        .unwrap();
+    assert!(
+        rig.group().contains("team:x:1000:ana\n") && rig.group().contains("dialout:x:17:ana\n")
+    );
     remove_member(&rig.client, "team", "ana", true)
         .await
         .unwrap();
@@ -113,7 +117,7 @@ async fn with_a_yes_from_polkit_a_group_is_made_filled_emptied_and_deleted() {
     let changes = [
         "create group team",
         "add ana to group team",
-        "add ana to group audio",
+        "add ana to group dialout",
         "remove ana from group team",
         "delete group team",
     ];
@@ -128,7 +132,7 @@ async fn without_authentication_nothing_is_touched() {
         let rig = Rig::start("no", Scripted::new(Err(refusal))).await;
         assert!(create_group(&rig.client, "team", false).await.is_err());
         assert!(
-            add_member(&rig.client, "audio", "ana", false)
+            add_member(&rig.client, "dialout", "ana", false)
                 .await
                 .is_err()
         );
@@ -144,12 +148,12 @@ async fn what_the_rules_refuse_is_refused_before_polkit_is_asked() {
     let rig = Rig::start("rules", authorizer).await;
     let results = [
         add_member(&rig.client, "wheel", "ana", true).await,
-        add_member(&rig.client, "audio", "root", true).await,
-        add_member(&rig.client, "audio", "ghost", true).await,
+        add_member(&rig.client, "dialout", "root", true).await,
+        add_member(&rig.client, "dialout", "ghost", true).await,
         create_group(&rig.client, "root", true).await,
         create_group(&rig.client, "Bad Name", true).await,
         create_group(&rig.client, "users", true).await,
-        delete_group(&rig.client, "audio", true).await,
+        delete_group(&rig.client, "dialout", true).await,
         delete_group(&rig.client, "nope", true).await,
     ];
     assert!(results.iter().all(Result::is_err), "{results:?}");
