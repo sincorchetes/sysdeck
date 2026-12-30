@@ -127,9 +127,18 @@ impl Machine {
         })
     }
 
+    /// Turns until the kiosk is to end, and then ends the client also when a turn failed: what ended
+    /// the run is said first.
     fn serve(&mut self) -> Result<(), String> {
-        while self.turn()? {}
-        self.finish()
+        let ran = loop {
+            match self.turn() {
+                Ok(true) => {}
+                Ok(false) => break Ok(()),
+                Err(error) => break Err(error),
+            }
+        };
+        let finished = self.finish();
+        ran.and(finished)
     }
 
     /// One turn of the loop: wait, and take what the seat, the keys and the client said. `false` when the
@@ -246,13 +255,19 @@ impl Machine {
     }
 
     /// Ends the client if it is still there, and says why the run ended: well if the client left well.
+    /// What the server found wrong is read first: a client that cannot be ended does not hide it.
     fn finish(&mut self) -> Result<(), String> {
-        let status = match self.client.take() {
-            Some(client) => Some(step("end the client", client.stop())?),
+        let failure = self.kiosk.failure().map(str::to_owned);
+        let status = match self.client.take().map(Client::stop) {
+            Some(Ok(status)) => Some(status),
+            Some(Err(error)) => {
+                eprintln!("sysdeck-kiosk: the client could not be ended: {error}");
+                None
+            }
             None => None,
         };
-        if let Some(reason) = self.kiosk.failure() {
-            return Err(reason.to_owned());
+        if let Some(reason) = failure {
+            return Err(reason);
         }
         match status {
             Some(status) if !status.success() => Err(format!("the client ended: {status}")),

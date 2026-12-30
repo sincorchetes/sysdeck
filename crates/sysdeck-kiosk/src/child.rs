@@ -52,6 +52,18 @@ impl Client {
     }
 }
 
+/// A client that is let go without `stop`, as when the loop ends with an error, is ended and taken
+/// all the same: a window of the greeter must not outlive the kiosk that shows it. Once `stop` took
+/// its end this does nothing.
+impl Drop for Client {
+    fn drop(&mut self) {
+        if matches!(self.child.try_wait(), Ok(None)) {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
+    }
+}
+
 /// The descriptors of this process (but the three of the console) that would be inherited by a program it
 /// starts. The kiosk has none, and what it starts is not to be given one.
 pub fn leaks() -> io::Result<Vec<u32>> {
