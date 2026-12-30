@@ -10,6 +10,8 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use zeroize::Zeroizing;
+
 use crate::{
     error::SealError,
     mode::{CredName, Sealing},
@@ -28,9 +30,11 @@ pub struct SystemdCreds {
     deadline: Duration,
 }
 
+/// What the program said. It may be a key, so it is wiped when it is let go, also when the
+/// program failed after it printed some of it (finding A-30 of the audit of 2026-12-29).
 struct Ran {
     ok: bool,
-    stdout: Vec<u8>,
+    stdout: Zeroizing<Vec<u8>>,
 }
 
 impl SystemdCreds {
@@ -64,7 +68,8 @@ impl SystemdCreds {
         let writer = child
             .stdin
             .take()
-            .zip(stdin.map(<[u8]>::to_vec))
+            // The copy that goes to the thread is wiped when the thread is done with it.
+            .zip(stdin.map(|bytes| Zeroizing::new(bytes.to_vec())))
             .map(|(mut pipe, bytes)| {
                 thread::spawn(move || {
                     let _ = pipe.write_all(&bytes);
@@ -72,7 +77,8 @@ impl SystemdCreds {
             });
         let mut out = child.stdout.take().ok_or(SealError::Failed)?;
         let reader = thread::spawn(move || {
-            let mut bytes = Vec::new();
+            // Room for all that is read, so that no growing leaves a copy behind.
+            let mut bytes = Zeroizing::new(Vec::with_capacity(MAX_SECRET + 1));
             let _ = (&mut out).take(MAX_OUTPUT + 1).read_to_end(&mut bytes);
             bytes
         });
@@ -160,11 +166,12 @@ impl Sealer for SystemdCreds {
             from.display().to_string(),
             "-".to_owned(),
         ];
-        let ran = self.run(&args, None)?;
+        let mut ran = self.run(&args, None)?;
         if !ran.ok {
             return Err(SealError::Failed);
         }
-        Secret::new(ran.stdout).map_err(|_| SealError::Failed)
+        // The bytes move into the secret, which wipes them; the empty place left is wiped too.
+        Secret::new(std::mem::take(&mut *ran.stdout)).map_err(|_| SealError::Failed)
     }
 }
 
