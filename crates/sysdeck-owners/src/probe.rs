@@ -52,6 +52,7 @@ fn socket_in(runtime: Option<std::ffi::OsString>, service: &str) -> Option<PathB
 #[cfg(test)]
 mod socket_tests;
 
+mod door;
 mod renew;
 
 pub struct Probe {

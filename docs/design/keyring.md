@@ -497,13 +497,13 @@ bounds (decided with the user's review):
 
 **What this leaves open:** an owner that leaks its bus socket to a child that makes itself non-dumpable and calls with it rides the verdict. The same program could always have called the service itself, since it is an owner; it is the weakness of finding 12 of `toctou-audit.md` (the trust is in the connection), not a new one. The owners do not hand their sockets to anybody (`CLOEXEC`).
 
-## Who holds the connection: the door of the keyring (N-01, designed 2026-12-30, not built)
+## Who holds the connection: the door of the keyring (N-01, designed 2026-12-30, part 1 built)
 
-**Proposed, waiting for the owner's review.** Nothing of this is built.
+**Decided with the owner 2026-12-30.** Built: the door and the new looks of the probe, in `sysdeck-owners` (pull request 1 below). Not built: everything that uses it, so the keyring, its owners and the prompter still go through the bus.
 
 ### What was found
 
-Finding N-01 of the review of 2026-12-30, reproduced by `prompt/exec_tests.rs` (kept out of the repository until the fix):
+Finding N-01 of the review of 2026-12-30, reproduced in a test of the keyring against the bus (kept out of the repository until the keyring uses the door) and closed at the door by `sysdeck-owners/tests/door/`:
 1. A program of the user connects to the bus.
 2. It gives a copy of the socket to a second process.
 3. It runs the installed `sysdeck-keyring-prompt` with `exec`, which keeps the pid.
@@ -540,16 +540,16 @@ Everything that is for owners today (`List`, `GetSecret`, `GetNotes`, `Code`, `A
 
 **The handshake.** Every frame is fixed in size, so nothing that comes from an unknown process is allocated by what it says. The keyring does, in order:
 
-1. **At accept**, read `SO_PEERCRED`: it must be this uid. Open a pidfd of that pid (`pidfd_open`) and keep it for the life of the connection.
+1. **At accept**, read `SO_PEERCRED`: it must be this uid. Open a pidfd of that pid (`pidfd_open`) and keep it for the life of the connection. Turn on `SO_PASSCRED` on the connection and send **`READY`, 1 byte**: the client writes nothing before it, so every frame it writes carries its credentials, however the socket was made (built so: a socket made by `PassCredentials=yes` has it already, and one of the tests has not).
 2. **`HELLO`, 8 bytes:** a magic of 6 bytes (`SDKD1` and a zero), a role (1 an owner, 2 the prompter) and a zero byte. It is read with `recvmsg`. The credentials of the frame (`SCM_CREDENTIALS`, filled in by the kernel, and only of its own pid unless the sender is privileged) must give the pid of the connector, and the pidfd must say it has not exited.
 3. **The first look of the probe**, given the pidfd. It runs the rule of an owner, or of the prompter for that role: the name, root's file and folder, the file at its path, and no `(deleted)`. It also checks three new things:
    - `TracerPid` of `/proc/<pid>/status` is 0;
-   - the environment it was started with (`/proc/<pid>/environ`) has no `LD_PRELOAD`, `LD_AUDIT` or `LD_LIBRARY_PATH`;
+   - every path that the environment it was started with (`/proc/<pid>/environ`) gives the loader in `LD_PRELOAD`, `LD_AUDIT` or `LD_LIBRARY_PATH` is kept by root (written by nobody else), and a library path has no empty part, which would be the folder it runs in. Built so rather than "none of the three": the wrappers of NixOS give programs an `LD_LIBRARY_PATH` of folders of the store, which is harmless, and a library path of the user is what would load a library of the user later (a driver opened with `dlopen`), after the looks. A bare name in `LD_PRELOAD` is looked for where libraries are, which is what this checks;
    - every executable mapping of `/proc/<pid>/maps` is a file under the same rule as the owner's (root's and written by nobody else), and none is anonymous or a `memfd`.
 4. **`CHALLENGE`, 32 random bytes** (`getrandom`), sent to the client.
 5. **On the client side**, the owner makes its memory private (`keep_memory_private`) if it does so today, and only then answers.
 6. **`PROOF`, 32 bytes**: the challenge, sent back. Its credentials must again give the pid of the connector, the pidfd must still say it has not exited, and the bytes are compared in constant time.
-7. **The second look of the probe.** Either the process is not dumpable any more (its `exe` cannot be read) and `TracerPid` is still 0, or it is the same file as in the first look (device, inode and hash) and the three checks hold again.
+7. **The second look of the probe.** Either the process is not dumpable any more (its `exe` cannot be read) and `TracerPid` is still 0, or the rule of the owner and the three checks hold again. The owners do not `exec`, so the only way from the file of an owner to another file between the looks is an `exec` that the first look's file made, which an owner's code does not.
 8. **`OK`, 1 byte.** Both sides then start D-Bus peer to peer on the same socket. The client is `Builder::unix_stream(..).p2p()`, the server `.server(guid).p2p()`.
 
 The whole handshake has 10 seconds; at most 8 are in progress at once and at most 32 connections stay open. Past any of these the connection is closed. A failure is one line in the journal (the role and why), and the client is told nothing.
@@ -587,9 +587,9 @@ So there is nothing left to remember by connection: the identity is the handshak
 
 ### Pull requests, in order
 
-1. **`sysdeck-owners`:** the door as a library (the server side: accept, handshake, limits; the client side: connect and handshake) and the three new checks of the probe.
-   - The tests: the frames of a holder are refused; `exec` before and after each look; a pid that exited; `LD_PRELOAD`; an anonymous executable mapping; `TracerPid`.
-   - `exec_tests.rs` of the keyring moves there and turns green.
+1. **`sysdeck-owners`** (built): the door as a library (`door::enter` on the side of the service, with a deadline and `Turns` for the limits of handshakes and connections; `door::knock` on the side of the client), the look of the door in the probe (`looks.rs`, its own frame `SDD1` on the channel to the probe, `door_wire.rs`), and the three new checks.
+   - The tests (`tests/door/`, with real processes): an owner comes in, and one that makes its memory private between the challenge and the proof too; a program that is not an owner does not; **N-01**, with the first look made to wait until the attacker became the installed file: the proof, written by the accomplice that holds the socket, is refused because the kernel says another process wrote it; frames that are not the frame, cut in two, or never sent. In `looks/tests.rs`: `TracerPid`, the paths of the loader, anonymous, `memfd`, `(deleted)` and replaced mappings, and a root program with a library of the user in `LD_PRELOAD`, refused, next to the same program with none, let in.
+   - The test of N-01 against the bus stays out of the repository until the keyring uses the door (2 and 3).
 2. **The keyring and its owners over the door:**
    - the panel in the TUI and in the window, `sysdeck-keyring-login` and `sysdeck-keyring-search`;
    - the socket unit, the NixOS module, and the VM tests (`keyring`, `keyring-secrets`, `keyring-prompt`, `keyring-nm`);
@@ -598,7 +598,7 @@ So there is nothing left to remember by connection: the identity is the handshak
 4. **The other services that `sysdeck-owners` guards**, one in each PR: the clipboard (`sysdeck-clipboardd` and its boxes), printing and the watch of the backups.
 5. **The option `ptrace_scope = 2`** of the NixOS module, off by default, with what it costs.
 
-This section and the reproduction of N-01 go to the repository with the first pull request that closes it, not before.
+This section goes to the repository with pull request 1. The reproduction of N-01 against the bus goes with the pull request that takes the keyring off it.
 
 ## The search box (`sysdeck-keyring-search`, 2026-12-18)
 
