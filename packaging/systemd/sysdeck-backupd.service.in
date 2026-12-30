@@ -45,3 +45,6 @@ MemoryDenyWriteExecute=true
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources
+# A call the filter refuses fails with EPERM, as for every service of the bus: the caller gets an
+# error and the journal the errno, not a service killed in the middle of a request (packaging.md).
+SystemCallErrorNumber=EPERM

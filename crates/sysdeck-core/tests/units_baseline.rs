@@ -115,6 +115,44 @@ fn every_system_unit_has_the_hardening_of_all_of_them() {
     assert!(short.is_empty(), "{short:#?}");
 }
 
+/// The services of the bus (`SERVICES` of the Makefile) answer a call that the filter refuses with
+/// `EPERM` (decided 2026-12-30): the caller gets an error and the journal the errno, where a
+/// `SIGSYS` would end the service in the middle of a request and the caller would see the bus go.
+#[test]
+fn a_call_the_filter_refuses_fails_with_eperm_in_every_service_of_the_bus() {
+    let makefile =
+        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packaging/Makefile"))
+            .expect("the Makefile");
+    let mut lines = makefile
+        .lines()
+        .skip_while(|line| !line.starts_with("SERVICES ="));
+    lines.next().expect("SERVICES in the Makefile");
+    let mut services = Vec::new();
+    for line in lines {
+        services.push(format!(
+            "{}.service.in",
+            line.trim().split(':').next().expect("a unit")
+        ));
+        if !line.ends_with('\\') {
+            break;
+        }
+    }
+    assert_eq!(services.len(), 15, "{services:?}");
+    let units = units();
+    for service in services {
+        let (_, text) = units
+            .iter()
+            .find(|(name, _)| *name == service)
+            .unwrap_or_else(|| panic!("{service} is not in packaging/systemd"));
+        let read = settings(text);
+        assert_eq!(
+            values_of(&read, "SystemCallErrorNumber"),
+            ["EPERM"],
+            "{service}"
+        );
+    }
+}
+
 #[test]
 fn every_exception_is_still_needed() {
     let units = units();
