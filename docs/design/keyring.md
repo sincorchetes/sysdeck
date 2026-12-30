@@ -305,6 +305,8 @@ A program that talks to the Secret Service is **found out by the bus, never by w
 
 - *This time* is kept **in memory by the connection of the program** (its unique name, which the bus never reuses) **and the action** until the vault locks.
 - *Always* and *never* are kept **in the vault**, as one internal entry (kind `secret`, attribute `sysdeck.internal` = `grants`, a JSON list of path, hash and a verdict for `read` and one for `write`, each of which may be missing; at most 64 programs, with paths of at most 512 bytes, so that the list fits the 64 KiB of a secret). **Why in the vault and not in a file of its own:** a file that the service reads and a program of the same user can write is a file that the program edits to grant itself the right; the vault can only be written by the service that holds the key. The cost is that grants cannot be consulted while locked, and nothing is read or written while locked anyway (the first question is the unlock, the second is the grant). The entry is hidden from `List`, so the panel does not show it; showing and **revoking** grants in the panel is a later small pull request. *Never* answers `org.freedesktop.DBus.Error.AccessDenied` with no window. **Lists written before 2026-12-29** have one `standing` for the program: an old *always* is read as *always* to **read only** (the program is asked before it writes), and an old *never* as *never* to both; the list is written back with the two words the next time it changes. A line that says nothing for either is not a list, and the whole list is asked again, which is the safe mistake.
+- **A no to opening the keyring is heard for a while** (2026-12-30, audit A-35). Since *never* is in the vault, a locked vault cannot tell a program that is marked *never* from another before it is opened, so any program of the session, *never* ones too, could bring up the window that asks for the password (with `Unlock`, or any call that needs the vault) again and again, a moment after the user closed it. When the user closes that window, or gets the password wrong every time, the Secret Service does not ask again for 30 seconds (`calm.rs`): the programs are told that the keyring stays locked. The panel of the keyring, which the user opens, and the agent of NetworkManager are not held back by it.
+- **A program has its own share of the sessions** (2026-12-30, audit A-36). A connection held at most 16 sessions and the service 256, and `OpenSession` did not ask which program called: one program with 16 connections filled the service, and every other client was told "too many sessions" for as long as it kept them. A session is now counted by the program that opened it too, at most 32 for a program through all its connections, and a program that cannot be told gets no session (it would get nothing of the keyring anyway).
 - If the question **cannot be asked** (no prompter) or the user closes it, the answer is `AccessDenied` for that call and nothing is kept.
 - **The panel and the prompt of sysdeck are not asked**: they use `org.sysdeck.Keyring1`, not this.
 
@@ -468,8 +470,13 @@ bounds (decided with the user's review):
   the name and what is hashed.
 - **A budget before the first byte and while reading.** A file bigger than 256 MiB is refused before
   anything is read; the reading stops at one byte over, and **the probe itself gives up on a file
-  after 8 seconds** (the service waits 12), so a slow file system or a hostile file cannot hold the
-  probe, whatever the service does.
+  after 8 seconds** (the service waits 12). That budget is looked at between reads, and an `open` or
+  a `read` of a file served by FUSE may never return (2026-12-30, audit A-34: this said that nothing
+  could hold the probe, which was not true): such a probe is stuck, and a probe that is given up was
+  gone for good, every program then refused. A probe behind the socket of its unit is now asked of
+  again, a new one for each connection (`Accept=yes`), up to three times in the life of the service
+  (`MaxConnections=4`, one of them the one that is stuck), and only then is it gone; the caller that
+  found it stuck is refused. A probe that is a child of the service is not started again.
 - **A path is clean or it is not told.** It is text, not empty, at most 512 bytes and with no
   control character: it goes into the question that the user is asked, so a name with a line break
   or an escape sequence is a program that cannot be told, not a name to be cleaned.

@@ -18,6 +18,8 @@ pub struct Shared {
     pub woke: Notify,
     /// Held while the user is being asked for a password: one question at a time.
     pub asking: tokio::sync::Mutex<()>,
+    /// When the user last said no to opening it, for the programs that ask (`calm.rs`).
+    pub calm: crate::calm::Calm,
 }
 
 /// Does `job` on the state on a thread of its own, off the ones that answer the bus: the
@@ -42,6 +44,7 @@ impl Shared {
             idle,
             woke: Notify::new(),
             asking: tokio::sync::Mutex::new(()),
+            calm: crate::calm::Calm::default(),
         }
     }
 

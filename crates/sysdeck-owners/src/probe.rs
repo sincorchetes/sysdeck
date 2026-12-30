@@ -14,7 +14,7 @@ use std::{
     time::Duration,
 };
 
-use rustix::net::{AddressFamily, SocketAddrUnix, SocketFlags, SocketType, connect, socket_with};
+use renew::{Again, channel_at};
 
 use crate::{
     Denied, ROOT, channel,
@@ -52,9 +52,13 @@ fn socket_in(runtime: Option<std::ffi::OsString>, service: &str) -> Option<PathB
 #[cfg(test)]
 mod socket_tests;
 
+mod renew;
+
 pub struct Probe {
     // The channel and the process behind it; nothing once the probe is given up.
     live: Mutex<Option<(OwnedFd, Option<Child>)>>,
+    /// Where to ask for a new probe, for one behind a socket (`renew.rs`).
+    again: Option<Again>,
 }
 
 impl Probe {
@@ -62,6 +66,7 @@ impl Probe {
     pub fn gone() -> Self {
         Self {
             live: Mutex::new(None),
+            again: None,
         }
     }
 
@@ -137,15 +142,9 @@ impl Probe {
     }
 
     fn connect_waiting(path: &Path, wait: Duration) -> io::Result<Self> {
-        let socket = socket_with(
-            AddressFamily::UNIX,
-            SocketType::SEQPACKET,
-            SocketFlags::CLOEXEC,
-            None,
-        )?;
-        connect(&socket, &SocketAddrUnix::new(path)?)?;
-        channel::bound_the_wait(&socket, wait)?;
-        Ok(Self::over(socket, None))
+        let mut probe = Self::over(channel_at(path, wait)?, None);
+        probe.again = Some(Again::new(path, wait));
+        Ok(probe)
     }
 
     pub fn spawn(program: &Path, trusted: u32, names: &[&str]) -> io::Result<Self> {
@@ -173,6 +172,7 @@ impl Probe {
     pub fn over(channel: OwnedFd, child: Option<Child>) -> Self {
         Self {
             live: Mutex::new(Some((channel, child))),
+            again: None,
         }
     }
 
@@ -195,6 +195,7 @@ impl Probe {
             Err(why) => {
                 eprintln!("sysdeck-owners: the probe is gone ({why}): no program will be told");
                 give_up(&mut live);
+                self.renew(&mut live);
                 Err(Denied::Unknown)
             }
         }
@@ -214,6 +215,7 @@ impl Probe {
             Err(why) => {
                 eprintln!("sysdeck-owners: the probe is gone ({why}): no program will be told");
                 give_up(&mut live);
+                self.renew(&mut live);
                 Err(Unidentified::Gone)
             }
         }

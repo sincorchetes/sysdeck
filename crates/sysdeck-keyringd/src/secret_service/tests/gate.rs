@@ -152,6 +152,7 @@ async fn a_closed_session_is_no_session_and_its_object_is_gone() {
 async fn a_connection_that_leaves_takes_its_sessions_with_it() {
     let rig = rig("leaves", true, vec![]).await;
     let leaver = rig.bus.connect().await;
+    rig.programs.set(&leaver, "/usr/bin/secret-tool", "aa");
     let session = rig.open_session(&leaver).await;
     drop(leaver);
     let other = rig.bus.connect().await;
@@ -180,4 +181,16 @@ async fn a_connection_holds_only_so_many_sessions() {
         error_name(&one_more.unwrap_err()),
         "org.freedesktop.DBus.Error.Failed"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_program_that_cannot_be_told_gets_no_session() {
+    let rig = rig("gate-untold", true, vec![]).await;
+    let stranger = rig.bus.connect().await;
+    let service = rig.proxy(&stranger, SERVICE_PATH, SERVICE).await;
+    let input = zbus::Variant::from("");
+    let opened = service
+        .call::<_, _, (OwnedValue, OwnedObjectPath)>("OpenSession", &("plain", input))
+        .await;
+    assert!(opened.is_err());
 }
