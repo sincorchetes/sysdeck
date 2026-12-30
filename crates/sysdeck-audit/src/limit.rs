@@ -43,6 +43,9 @@ pub struct Limiter(HashMap<Option<u32>, Count>);
 impl Limiter {
     /// The verdict on one more refusal of `uid` at `now`.
     pub fn refusal(&mut self, uid: Option<u32>, now: Instant) -> Verdict {
+        if self.0.len() >= MOST_CALLERS {
+            self.forget_the_quiet(now);
+        }
         let full = self.0.len() >= MOST_CALLERS && !self.0.contains_key(&uid);
         let key = if full { None } else { uid };
         let count = self.0.entry(key).or_insert(Count {
@@ -65,6 +68,15 @@ impl Limiter {
         }
         count.written = count.written.saturating_add(1);
         Verdict::Write { skipped }
+    }
+
+    /// Forgets the users whose while is over and who have nothing left to tell, so that once the
+    /// map is full a new user is not counted with the unknown for as long as the service runs. A
+    /// user whose refusals were left out keeps the place, so that their count is still told.
+    fn forget_the_quiet(&mut self, now: Instant) {
+        self.0.retain(|_, count| {
+            count.skipped > 0 || now.saturating_duration_since(count.since) < WHILE
+        });
     }
 }
 
@@ -123,5 +135,37 @@ mod tests {
         assert!(limiter.0.len() <= MOST_CALLERS + 1);
         // One that is followed keeps its own.
         assert_eq!(limiter.refusal(Some(3), now), Verdict::Write { skipped: 0 });
+    }
+
+    #[test]
+    fn once_their_while_is_over_the_quiet_users_make_room_for_a_new_one() {
+        let mut limiter = Limiter::default();
+        let start = Instant::now();
+        for uid in 0..MOST_CALLERS as u32 {
+            limiter.refusal(Some(uid), start);
+        }
+        // User 0 had refusals left out: their count is still to be told.
+        for _ in 0..BURST {
+            limiter.refusal(Some(0), start);
+        }
+        let almost = start + WHILE - Duration::from_millis(1);
+        limiter.refusal(Some(99_999), almost);
+        assert!(
+            !limiter.0.contains_key(&Some(99_999)),
+            "not before the while is over"
+        );
+
+        let later = start + WHILE;
+        assert_eq!(
+            limiter.refusal(Some(99_998), later),
+            Verdict::Write { skipped: 0 }
+        );
+        assert!(limiter.0.contains_key(&Some(99_998)), "a place of its own");
+        assert_eq!(limiter.0.len(), 3, "the unknown, user 0 and the new one");
+        assert_eq!(
+            limiter.refusal(Some(0), later),
+            Verdict::Write { skipped: 1 },
+            "what was left out of user 0 is told"
+        );
     }
 }
