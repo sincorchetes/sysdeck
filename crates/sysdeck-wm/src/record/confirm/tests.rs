@@ -27,7 +27,9 @@ pub(crate) struct Stand {
 
 impl Stand {
     /// Leaves `request` in the folder and has the compositor read it.
+    /// The tests ask again at once; the while of quiet after a no has a test of its own.
     pub fn asks(&mut self, state: &mut State, home: &Home, request: &Request) {
+        state.confirm.quiet.end();
         record::ask(&home.folders(), request).unwrap();
         self.follow(state, home);
     }
@@ -226,4 +228,17 @@ fn if_the_box_cannot_be_started_nothing_is_recorded_and_nothing_waits() {
     assert_eq!(state.confirm.asking(), None);
     assert!(!recorder_started(&home));
     assert_eq!(record::asked(&home.folders()), None);
+}
+
+#[test]
+fn after_a_no_a_request_that_comes_at_once_puts_no_box_up() {
+    let (mut state, _display, home, mut stand) = ready();
+    stand.asks(&mut state, &home, &SCREEN);
+    stand.says(&mut state, &home, b"n");
+    // A second request at once, as a program that asks in a loop: the box does not come again.
+    record::ask(&home.folders(), &SCREEN).unwrap();
+    stand.follow(&mut state, &home);
+    assert_eq!(state.confirm.asking(), None);
+    assert_eq!(stand.words.len(), 1, "one box, not two");
+    assert!(!recorder_started(&home));
 }

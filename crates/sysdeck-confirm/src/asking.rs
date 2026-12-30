@@ -3,6 +3,7 @@
 //! `y` or `n`, written once to where the compositor reads it, and the box goes.
 
 use std::io::Write;
+use std::time::{Duration, Instant};
 
 use sysdeck_overlay::{Content, Key, Role};
 
@@ -40,15 +41,31 @@ pub struct Asking<W, O> {
     asked: Asked,
     chosen: Choice,
     waiting: Option<(W, O)>,
+    /// When the box takes keys: before it, a key was meant for the window that had them.
+    ready_at: Instant,
 }
+
+/// How long the box takes no key after it opens, but Escape, which is no. It takes the keyboard
+/// as it comes up, and Down (or Tab) and Enter, a common pair in a terminal or a form, said yes
+/// to a box that the user had not seen (finding A-45 of the audit of 2026-12-29).
+pub const GRACE: Duration = Duration::from_secs(1);
 
 impl<W: Write, O> Asking<W, O> {
     pub fn new(asked: Asked, answer: W, open: O) -> Self {
+        let now = Instant::now();
         Self {
             asked,
             chosen: Choice::default(),
             waiting: Some((answer, open)),
+            ready_at: now.checked_add(GRACE).unwrap_or(now),
         }
+    }
+
+    /// A box that takes keys at once: for the tests of what the keys do.
+    #[cfg(test)]
+    pub(crate) fn at_once(mut self) -> Self {
+        self.ready_at = Instant::now();
+        self
     }
 
     fn choose(&mut self, choice: Choice) -> bool {
@@ -81,6 +98,9 @@ impl<W: Write + 'static, O: 'static> Content for Asking<W, O> {
     }
 
     fn key(&mut self, key: Key) -> bool {
+        if key != Key::Escape && Instant::now() < self.ready_at {
+            return false;
+        }
         match key {
             Key::Up => self.choose(Choice::No),
             Key::Down => self.choose(Choice::Yes),
