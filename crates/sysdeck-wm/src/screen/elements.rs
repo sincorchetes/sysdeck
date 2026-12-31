@@ -12,10 +12,12 @@ use sysdeck_compositor::backend::renderer::element::surface::{
 use sysdeck_compositor::backend::renderer::{ImportAll, ImportMem};
 use sysdeck_compositor::desktop::{PopupManager, Window};
 use sysdeck_compositor::output::Output;
+use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use sysdeck_compositor::utils::{Logical, Physical, Point, Rectangle, Scale};
 use sysdeck_look::{Colors, Rgb};
 use sysdeck_wm_tree::{Placement, Scene, Title};
 
+use super::candidate::kind_of;
 use super::converted::{ColorDraws, Drawn, Picture, drawn};
 use super::fitted::{self, Fitted};
 use super::solids::Solids;
@@ -71,7 +73,7 @@ pub fn compose<R: Draws>(
     if state.lock.is_locked() {
         // Nothing of the windows, not even behind the surface of the locker.
         if let Some(surface) = id_of(output).and_then(|id| state.lock.surface_on(id)) {
-            frame.surfaces(surface, frame.corner);
+            frame.surfaces(surface, frame.corner, Kind::Unspecified);
         }
         frame.veil(output);
         return Ok(frame.elements);
@@ -82,7 +84,7 @@ pub fn compose<R: Draws>(
         }
     }
     for (surface, at) in state.layer_surfaces(output) {
-        frame.surfaces(&surface, at);
+        frame.surfaces(&surface, at, Kind::Unspecified);
     }
     for placed in scene.windows.iter().rev().filter(|p| p.floating) {
         frame.floating(placed)?;
@@ -159,7 +161,7 @@ impl<R: Draws> Frame<'_, R> {
         };
         for (popup, offset) in PopupManager::popups_for_surface(top.wl_surface()) {
             let at = at + offset - popup.geometry().loc;
-            self.surfaces_fitted(popup.wl_surface(), at, fit);
+            self.surfaces_fitted(popup.wl_surface(), at, fit, Kind::Unspecified);
         }
     }
 
@@ -169,20 +171,22 @@ impl<R: Draws> Frame<'_, R> {
         };
         let at = self.state.space.element_location(window);
         if let (Some(at), Some(top)) = (at, window.toplevel()) {
-            let fit = self.state.fit_of(placed);
-            self.surfaces_fitted(top.wl_surface(), at - window.geometry().loc, fit);
+            let (fit, kind) = (self.state.fit_of(placed), kind_of(placed));
+            self.surfaces_fitted(top.wl_surface(), at - window.geometry().loc, fit, kind);
         }
     }
 
-    /// A surface where it is, or scaled and centered on its area if it is shown at `fit`.
+    /// A surface where it is, of `kind`, or scaled and centered on its area if it is shown at `fit`
+    /// (then it is always drawn: it is not the size of the screen).
     fn surfaces_fitted(
         &mut self,
-        surface: &sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface,
+        surface: &WlSurface,
         at: Point<i32, Logical>,
         fit: Option<Fit>,
+        kind: Kind,
     ) {
         let Some(fit) = fit else {
-            return self.surfaces(surface, at);
+            return self.surfaces(surface, at, kind);
         };
         let (at, origin) = (self.pixels(at), self.pixels(fit.corner.to_i32_round()));
         let how = draw_on(&self.state.compat.color, surface, self.output, self.target);
@@ -208,11 +212,7 @@ impl<R: Draws> Frame<'_, R> {
         Ok(())
     }
 
-    fn surfaces(
-        &mut self,
-        surface: &sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface,
-        at: Point<i32, Logical>,
-    ) {
+    fn surfaces(&mut self, surface: &WlSurface, at: Point<i32, Logical>, kind: Kind) {
         let at = self.pixels(at);
         let tree = render_elements_from_surface_tree::<_, WaylandSurfaceRenderElement<R>>(
             self.renderer,
@@ -220,7 +220,7 @@ impl<R: Draws> Frame<'_, R> {
             at,
             self.scale,
             1.0,
-            Kind::Unspecified,
+            kind,
         );
         let how = draw_on(&self.state.compat.color, surface, self.output, self.target);
         let tree = drawn::<_, _, Drawn<R>>(self.renderer, how, tree);
