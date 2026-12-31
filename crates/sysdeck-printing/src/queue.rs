@@ -1,12 +1,15 @@
-//! Where the queue of the user comes from: `sysdeck-printingd` (`org.sysdeck.Printing1` on the
-//! session bus), which reads cupsd once for everything that shows it. The panel asks the service
-//! and, when the service does not answer, **says so**: it does not read the queue from cupsd in
-//! its place. An action names the job as the panel just read it (id, printer and uuid), and the
+//! Where the queue of the user comes from: `sysdeck-printingd` (`org.sysdeck.Printing1`, at its
+//! door), which reads cupsd once for everything that shows it. The panel asks the service and,
+//! when the service does not answer, **says so**: it does not read the queue from cupsd in its
+//! place. An action names the job as the panel just read it (id, printer and uuid), and the
 //! service reads it again right before acting.
 
-use std::sync::Mutex;
+use std::{
+    path::PathBuf,
+    sync::{Mutex, MutexGuard, PoisonError},
+};
 
-use sysdeck_core::printing_service::{JobRow, PrinterDetail, PrintingProxy};
+use sysdeck_core::printing_service::{self, JobRow, PrinterDetail, PrintingProxy};
 use sysdeck_ipp::{Job, JobId, JobState, Printer, PrinterName, PrinterState, SafeText, Uri};
 use tokio::runtime::Handle;
 use zbus::Connection;
@@ -26,60 +29,85 @@ pub trait Queue: Send + Sync + 'static {
     fn printers(&self) -> Result<Printers, Failure>;
 }
 
-/// The service over the session bus. It blocks, so it is called where blocking is allowed.
-pub struct OnBus {
-    connection: Mutex<Option<Connection>>,
+/// The service at its door, which the panel comes in at as it is (the TUI and the window do not
+/// make their memory private). What it came in with is kept, and forgotten when the service is
+/// gone, so that the next call comes in again. It blocks, so it is called where blocking is
+/// allowed.
+pub struct AtTheDoor {
+    /// The session bus, which starts the service; it is connected to when it is first needed.
+    session: Mutex<Option<Connection>>,
+    /// The runtime folder of the user, where the door is.
+    runtime: Option<PathBuf>,
+    came_in: Mutex<Option<Connection>>,
 }
 
-impl OnBus {
+impl AtTheDoor {
     pub fn new() -> Self {
         Self {
-            connection: Mutex::new(None),
+            session: Mutex::new(None),
+            runtime: printing_service::runtime(),
+            came_in: Mutex::new(None),
         }
     }
 
+    /// The service already reached on `connection`, and no door to come in at again.
     #[cfg(test)]
     pub(crate) fn over(connection: Connection) -> Self {
         Self {
-            connection: Mutex::new(Some(connection)),
+            session: Mutex::new(None),
+            runtime: None,
+            came_in: Mutex::new(Some(connection)),
         }
     }
 
     async fn connection(&self) -> Result<Connection, Failure> {
-        let held = self
-            .connection
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone();
-        if let Some(connection) = held {
+        if let Some(connection) = held(&self.came_in) {
             return Ok(connection);
         }
-        let connection = Connection::session()
+        let runtime = self.runtime.as_deref().ok_or(Failure::ServiceMissing)?;
+        let session = match held(&self.session) {
+            Some(session) => session,
+            None => Connection::session()
+                .await
+                .map_err(|_| Failure::ServiceMissing)?,
+        };
+        *lock(&self.session) = Some(session.clone());
+        let connection = printing_service::connection(&session, runtime, || {})
             .await
             .map_err(|_| Failure::ServiceMissing)?;
-        *self
-            .connection
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(connection.clone());
+        *lock(&self.came_in) = Some(connection.clone());
         Ok(connection)
     }
 
-    fn run<T>(work: impl Future<Output = Result<T, Failure>>) -> Result<T, Failure> {
-        Handle::try_current()
+    /// Does `work`; a service that is gone is forgotten.
+    fn run<T>(&self, work: impl Future<Output = Result<T, Failure>>) -> Result<T, Failure> {
+        let done = Handle::try_current()
             .map_err(|_| Failure::ServiceMissing)?
-            .block_on(work)
+            .block_on(work);
+        if matches!(done, Err(Failure::ServiceMissing)) {
+            *lock(&self.came_in) = None;
+        }
+        done
     }
 }
 
-impl Default for OnBus {
+fn lock(held: &Mutex<Option<Connection>>) -> MutexGuard<'_, Option<Connection>> {
+    held.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn held(held: &Mutex<Option<Connection>>) -> Option<Connection> {
+    lock(held).clone()
+}
+
+impl Default for AtTheDoor {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Queue for OnBus {
+impl Queue for AtTheDoor {
     fn jobs(&self) -> Result<Vec<Job>, Failure> {
-        Self::run(async {
+        self.run(async {
             let connection = self.connection().await?;
             let proxy = PrintingProxy::new(&connection).await.map_err(failure)?;
             if !proxy.status().await.map_err(failure)?.0 {
@@ -91,7 +119,7 @@ impl Queue for OnBus {
     }
 
     fn printers(&self) -> Result<Printers, Failure> {
-        Self::run(async {
+        self.run(async {
             let connection = self.connection().await?;
             let proxy = PrintingProxy::new(&connection).await.map_err(failure)?;
             if !proxy.status().await.map_err(failure)?.0 {
@@ -114,7 +142,7 @@ impl Queue for OnBus {
         };
         let (printer, uuid, id) = (printer.to_string(), uuid.as_str().to_owned(), job.id.get());
         let id = u32::try_from(id).map_err(|_| Failure::Gone)?;
-        Self::run(async {
+        self.run(async {
             let connection = self.connection().await?;
             let proxy = PrintingProxy::new(&connection).await.map_err(failure)?;
             match action {
@@ -217,3 +245,6 @@ fn state_of(state: &str) -> JobState {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod door_tests;

@@ -1,14 +1,45 @@
 //! The contract of the printing service of the session (`sysdeck-printingd`,
-//! `org.sysdeck.Printing1` on the session bus): its names, its proxy and the few bounded rows that
-//! the bar, the jobs window and the panel read from it, so that none of them talks to CUPS to know
-//! what is going on. **Every method is for the programs of sysdeck** (told by the bus and `/proc`,
-//! `sysdeck-owners`); any other program is answered `NotOwner`. The service holds only metadata of
-//! the jobs **of the user** (no document, no password), in memory, and it is gone at logout. Every
-//! text in a row was sanitized and cut where it was read, and is cut again where it is shown.
-//! See `docs/design/printing.md`.
+//! `org.sysdeck.Printing1`): its names, its proxy, its door and the few bounded rows that the bar,
+//! the jobs window and the panel read from it, so that none of them talks to CUPS to know what is
+//! going on. **Every method is for the programs of sysdeck** (told by `sysdeck-owners`), and is
+//! served only on the door, as the keyring's (`docs/design/keyring.md`, "The door"): on the
+//! session bus there is the name, which starts the service, and the two signals, which carry
+//! nothing. The service holds only metadata of the jobs **of the user** (no document, no
+//! password), in memory, and it is gone at logout. Every text in a row was sanitized and cut where
+//! it was read, and is cut again where it is shown. See `docs/design/printing.md`.
+
+use std::path::Path;
+
+use sysdeck_owners::door::Place;
+pub use sysdeck_owners::door::place::runtime;
+use zbus::Connection;
 
 pub const NAME: &str = "org.sysdeck.Printing1";
 pub const PATH: &str = "/org/sysdeck/Printing1";
+/// Where the door of the service is, in the runtime folder of the user.
+pub const PLACE: Place = Place {
+    folder: "sysdeck-printing",
+};
+
+/// A connection to the service as an owner, through its door under `runtime`: the service is
+/// started through `session` if it is not running, and its door is waited for. `private` is what
+/// the owner does between the two looks of the door (`sysdeck_owners::door::knock`).
+pub async fn connection(
+    session: &Connection,
+    runtime: &Path,
+    private: impl FnOnce() + Send + 'static,
+) -> zbus::Result<Connection> {
+    PLACE.reach(session, NAME, runtime, private).await
+}
+
+/// [`connection`] under the runtime folder of this session.
+pub async fn reach(
+    session: &Connection,
+    private: impl FnOnce() + Send + 'static,
+) -> zbus::Result<Connection> {
+    let runtime = runtime().ok_or_else(|| zbus::Error::Failure("no runtime folder".into()))?;
+    connection(session, &runtime, private).await
+}
 
 /// The most printers and jobs the service keeps and a call gives.
 pub const MOST_PRINTERS: usize = 50;
@@ -117,6 +148,10 @@ mod tests {
     fn the_names_are_the_contract() {
         assert_eq!(NAME, "org.sysdeck.Printing1");
         assert_eq!(PATH, "/org/sysdeck/Printing1");
+        assert_eq!(
+            PLACE.path_in(Path::new("/run/user/1000")),
+            Path::new("/run/user/1000/sysdeck-printing/door.sock")
+        );
     }
 
     #[test]

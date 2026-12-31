@@ -4,7 +4,7 @@
 use sysdeck_core::{
     clipboard::{self, ClipboardProxy},
     config::Store,
-    printing_service::PrintingProxy,
+    printing_service::{self, PrintingProxy},
 };
 use sysdeck_panel::Job;
 use tokio::task;
@@ -43,12 +43,15 @@ pub fn save(store: Store, change: Change) -> Job {
             && let Ok(session) = Connection::session().await
         {
             match reader {
-                // The history is told at its door, which the TUI comes in at as it is.
+                // Each is told at its door, which the TUI comes in at as it is.
                 Reader::Clipboard => match clipboard::reach(&session, || {}).await {
                     Ok(history) => reload_clipboard(&history).await,
                     Err(_) => false,
                 },
-                Reader::Printing => reload_printing(&session).await,
+                Reader::Printing => match printing_service::reach(&session, || {}).await {
+                    Ok(service) => reload_printing(&service).await,
+                    Err(_) => false,
+                },
             };
         }
         out.send(Saved(result)).await;

@@ -19,6 +19,7 @@ tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal", "
 zbus.workspace = true
 
 [dev-dependencies]
+sysdeck-owners = { workspace = true, features = ["testing"] }
 sysdeck-testutil.workspace = true
 
 [lints]

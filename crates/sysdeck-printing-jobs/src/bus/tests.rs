@@ -17,13 +17,13 @@ use zbus::{DBusError, interface};
 use super::*;
 
 #[derive(Default)]
-struct Told {
-    reachable: bool,
-    rows: Mutex<Vec<JobRow>>,
-    refuse: Option<&'static str>,
+pub(super) struct Told {
+    pub(super) reachable: bool,
+    pub(super) rows: Mutex<Vec<JobRow>>,
+    pub(super) refuse: Option<&'static str>,
     /// What fails: the status, or the list of jobs.
-    fails: Option<&'static str>,
-    acts: Mutex<Vec<(String, String, u32, String)>>,
+    pub(super) fails: Option<&'static str>,
+    pub(super) acts: Mutex<Vec<(String, String, u32, String)>>,
 }
 
 #[derive(DBusError, Debug)]
@@ -36,7 +36,7 @@ enum Refused {
     Failed(String),
 }
 
-struct Fake(Arc<Told>);
+pub(super) struct Fake(pub(super) Arc<Told>);
 
 impl Fake {
     fn answer(&self, what: &str, printer: &str, id: u32, uuid: &str) -> Result<(), Refused> {
@@ -65,6 +65,9 @@ impl Fake {
     async fn list_jobs(&self) -> Result<Vec<JobRow>, Refused> {
         match self.0.fails {
             Some("list") => Err(Refused::Failed("cups".into())),
+            Some("gone") => Err(Refused::ZBus(zbus::Error::FDO(Box::new(
+                zbus::fdo::Error::ServiceUnknown("gone".into()),
+            )))),
             _ => Ok(self.0.rows.lock().unwrap().clone()),
         }
     }
@@ -82,7 +85,7 @@ impl Fake {
     }
 }
 
-fn row(id: u32, state: &str) -> JobRow {
+pub(super) fn row(id: u32, state: &str) -> JobRow {
     (
         id,
         format!("urn:uuid:{id}"),
@@ -105,7 +108,7 @@ async fn with_service(told: Arc<Told>) -> (PrivateBus, Connection, Connection) {
     (bus, server, client)
 }
 
-fn pin(id: u32) -> Pin {
+pub(super) fn pin(id: u32) -> Pin {
     Pin {
         printer: "Office".into(),
         id,
@@ -186,7 +189,7 @@ async fn what_the_service_refuses_is_told_in_the_words_of_the_box() {
     }
 }
 
-fn next(told: &Receiver<Event>) -> Option<Event> {
+pub(super) fn next(told: &Receiver<Event>) -> Option<Event> {
     told.recv_timeout(Duration::from_secs(5)).ok()
 }
 
@@ -204,7 +207,7 @@ async fn it_reads_to_begin_with_again_at_each_signal_and_answers_what_is_asked()
         let tell = move |event| {
             let _ = events.send(event);
         };
-        serve(&client, &tell, &mut wanted).await;
+        serve(&client, &client, &tell, &mut wanted).await;
     });
     assert!(matches!(next(&heard), Some(Event::Jobs(rows)) if rows.len() == 1));
 
@@ -256,7 +259,7 @@ async fn a_box_without_the_service_says_so_and_waits_to_be_closed() {
         let tell = move |event| {
             let _ = events.send(event);
         };
-        serve(&client, &tell, &mut wanted).await;
+        serve(&client, &client, &tell, &mut wanted).await;
     });
     assert!(matches!(next(&heard), Some(Event::Missing)));
     assert!(!serving.is_finished(), "it stays until the box is closed");

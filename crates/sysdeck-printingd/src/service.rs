@@ -1,6 +1,7 @@
-//! `org.sysdeck.Printing1` on the session bus. **Every method is for owners only** (the panel,
-//! the bar and the jobs window). What is told of a job is its metadata; never a document. An
-//! action names the job as the user saw it and is checked again before it is done (`act`).
+//! `org.sysdeck.Printing1`. **Every method is for owners only** (the panel, the bar and the jobs
+//! window), who come in at the door of the service; on the session bus every call is refused and
+//! only the signals are said. What is told of a job is its metadata; never a document. An action
+//! names the job as the user saw it and is checked again before it is done (`act`).
 
 use std::{
     sync::{Arc, Mutex, MutexGuard, PoisonError},
@@ -9,7 +10,7 @@ use std::{
 
 use sysdeck_core::printing_service::{JobRow, PrinterDetail, PrinterRow, Status};
 pub use sysdeck_core::printing_service::{NAME, PATH};
-use sysdeck_owners::{Owners, reason};
+use sysdeck_owners::{Owners, door::caller, reason};
 use tokio::{
     runtime::Handle,
     sync::{Notify, mpsc::UnboundedReceiver},
@@ -58,12 +59,23 @@ impl Service {
         }
     }
 
+    /// The same service, told who may call by `owners`: the bus and the door share the state.
+    pub fn told_by(&self, owners: Arc<dyn Owners>) -> Self {
+        Self {
+            state: self.state.clone(),
+            owners,
+            cups: self.cups.clone(),
+            user: self.user.clone(),
+            runtime: self.runtime.clone(),
+            choices: self.choices.clone(),
+            wake: self.wake.clone(),
+        }
+    }
+
     /// Lets the call through if its sender is an owner, and notes who did what. Never a title.
     async fn enter(&self, header: &Header<'_>, what: &str) -> Result<(), Failure> {
-        let Some(sender) = header.sender() else {
-            return Err(Failure::NotOwner("the call has no sender".into()));
-        };
-        self.owners.check(sender.as_str()).await.map_err(|denied| {
+        let sender = caller(header);
+        self.owners.check(sender).await.map_err(|denied| {
             let why = reason(&denied);
             eprintln!("sysdeck-printingd: {sender} is refused: {why}");
             Failure::NotOwner(why)
@@ -222,3 +234,6 @@ mod tests;
 
 #[cfg(test)]
 mod reload_tests;
+
+#[cfg(test)]
+mod door_tests;

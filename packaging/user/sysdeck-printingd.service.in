@@ -10,6 +10,12 @@ BusName=org.sysdeck.Printing1
 ExecStart=@BINDIR@/sysdeck-printingd
 Restart=on-failure
 RestartSec=5
+# The folder of its door, $XDG_RUNTIME_DIR/sysdeck-printing, for the user alone and gone with the
+# service: the owners come in there and not by the bus (docs/design/keyring.md, "The door"). The
+# service makes the socket in it before it confines itself; systemd keeps the folder writable
+# under ProtectSystem=strict and ReadOnlyPaths=/run, and tells it in $RUNTIME_DIRECTORY.
+RuntimeDirectory=sysdeck-printing
+RuntimeDirectoryMode=0700
 
 # It talks to the session bus (its own name and the notices), to the system bus (the notifier of
 # cupsd, which only wakes it up) and to the socket of cupsd, all local sockets, and writes nothing:
