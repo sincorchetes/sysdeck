@@ -3,7 +3,7 @@ name = "sysdeck-serving"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "A D-Bus connection whose object server listens before the first message is read, and the patience of a call"
+description = "A D-Bus connection whose object server listens before the first message is read, the patience of a call and what a change of properties touches"
 
 [dependencies]
 # MIT, already used by the whole workspace. Nothing else, and no `unsafe` of ours.

@@ -13,8 +13,10 @@
 //! starts the object server ahead of the reader, and takes that object away before it gives
 //! the connection: what is registered afterwards is served from the first message on.
 //!
-//! [`patience`] is how long a call is waited for where there is no runtime with a timer.
+//! [`patience`] is how long a call is waited for where there is no runtime with a timer, and
+//! [`changed`] which properties a `PropertiesChanged` signal says changed.
 
+pub mod changed;
 pub mod patience;
 
 use zbus::{Connection, connection::Builder, interface};
