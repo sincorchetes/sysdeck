@@ -247,7 +247,22 @@ fn an_output_that_is_wanted_in_hdr_is_made_with_ten_bits_first_and_eight_bits_la
 fn nothing_is_scanned_out_directly_in_hdr_and_everything_is_otherwise() {
     assert_eq!(frame_flags(State::Hdr), FrameFlags::empty());
     for state in [State::Sdr, State::Trying, State::Refused(Why::TestFailed)] {
-        assert_eq!(frame_flags(state), FrameFlags::DEFAULT, "{state:?}");
+        assert!(
+            frame_flags(state).contains(FrameFlags::DEFAULT),
+            "{state:?}"
+        );
+    }
+}
+
+/// The buffer we draw into has ten bits on every output that can, and a program has eight.
+#[test]
+fn outside_hdr_the_primary_plane_takes_a_buffer_of_another_format_than_ours() {
+    assert!(!frame_flags(State::Hdr).contains(FrameFlags::ALLOW_PRIMARY_PLANE_SCANOUT_ANY));
+    for state in [State::Sdr, State::Trying, State::Refused(Why::TestFailed)] {
+        assert!(
+            frame_flags(state).contains(FrameFlags::ALLOW_PRIMARY_PLANE_SCANOUT_ANY),
+            "{state:?}"
+        );
     }
 }
 

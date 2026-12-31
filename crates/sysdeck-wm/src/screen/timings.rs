@@ -31,7 +31,7 @@ pub struct Timings {
     handed: u64,
     /// What became of the window with the keyboard in each frame, and why.
     window: BTreeMap<&'static str, u64>,
-    /// What the primary plane needed and what that window brought, for when the card says nothing.
+    /// What we drew into and what that window brought, for when the card says nothing.
     formats: FormatsSeen,
 }
 
@@ -244,8 +244,8 @@ mod tests {
         );
     }
 
-    /// When the card gives no reason, the line says what the primary plane needed and what the
-    /// window brought: a buffer of eight bits cannot go where ten are drawn into.
+    /// When the card gives no reason, the line says what we drew into and whether the window
+    /// brought a buffer a plane could show.
     #[test]
     fn the_line_of_the_frames_handed_says_what_was_drawn_into_and_what_the_window_had() {
         use sysdeck_compositor::backend::allocator::{Fourcc, Modifier};

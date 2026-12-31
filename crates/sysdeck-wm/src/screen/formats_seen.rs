@@ -1,8 +1,8 @@
 //! What the primary plane needed and what the window with the keyboard brought, for
-//! `SYSDECK_WM_TIMINGS`. The card shows a program's buffer on the primary plane only if it has the
-//! format and the modifier of the buffer we draw into (`fate::Candidacy`), and it never shows an
-//! element that has no buffer of its own (one whose colors are converted by drawing): when the card
-//! gives no reason, these two say which of them it was.
+//! `SYSDECK_WM_TIMINGS`. The card never shows on a plane an element that has no buffer of its own
+//! (one whose colors are converted by drawing). Outside HDR the primary plane takes a buffer of any
+//! format (`hdr::frame_flags`); the format we draw into is kept on the line all the same, to compare
+//! with the one of the window when a plane refuses it.
 
 use std::collections::BTreeMap;
 
