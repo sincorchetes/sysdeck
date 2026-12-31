@@ -82,6 +82,7 @@ let
     "NoNewPrivileges"
     "InaccessiblePaths"
     "CapabilityBoundingSet"
+    "MemoryDenyWriteExecute"
     "RestrictNamespaces"
     "RestrictSUIDSGID"
     "RestrictRealtime"

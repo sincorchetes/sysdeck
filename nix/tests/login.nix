@@ -79,8 +79,8 @@ pkgs.testers.runNixOSTest {
     # `systemctl show` says the number of EPERM, which is 1.
     errno = machine.succeed("systemctl show sysdeck-greeter.service -p SystemCallErrorNumber")
     assert errno.strip() == "SystemCallErrorNumber=1", errno
-    unit = machine.succeed("systemctl show sysdeck-greeter.service -p UMask -p RestrictNamespaces -p LockPersonality -p ProtectKernelModules -p RestrictAddressFamilies")
-    for wanted in ("UMask=0077", "RestrictNamespaces=yes", "LockPersonality=yes", "ProtectKernelModules=yes", "AF_NETLINK"):
+    unit = machine.succeed("systemctl show sysdeck-greeter.service -p UMask -p RestrictNamespaces -p LockPersonality -p ProtectKernelModules -p RestrictAddressFamilies -p MemoryDenyWriteExecute")
+    for wanted in ("UMask=0077", "RestrictNamespaces=yes", "LockPersonality=yes", "ProtectKernelModules=yes", "AF_NETLINK", "MemoryDenyWriteExecute=yes"):
         assert wanted in unit, (wanted, unit)
     unit = machine.succeed("systemctl show sysdeck-greeter.service -p ProtectSystem -p PrivateTmp -p ProtectProc -p ProtectKernelTunables -p ProtectControlGroups -p ReadWritePaths")
     for wanted in ("ProtectSystem=strict", "PrivateTmp=yes", "ProtectProc=invisible", "ProtectKernelTunables=yes", "ProtectControlGroups=yes", "ReadWritePaths=/run/user"):

@@ -199,6 +199,7 @@ in
         # the reasons, and `nix/tests/units-security.nix` fails if the two differ). Nothing descends
         # from this unit, unlike the supervisor's. Strings, so that a line is written as there.
         CapabilityBoundingSet = "";
+        MemoryDenyWriteExecute = true;
         RestrictNamespaces = true;
         RestrictSUIDSGID = true;
         RestrictRealtime = true;

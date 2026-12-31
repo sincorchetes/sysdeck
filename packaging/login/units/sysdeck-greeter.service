@@ -43,12 +43,15 @@ InaccessiblePaths=-/home -/root
 # sysdeck-entryd.service cannot. It runs as its own user, so it needs no capability (the ExecStartPre
 # line with a + is exempt from the empty set). It talks over Unix sockets (logind, the compositor) and
 # over netlink (udev, libinput), and never over the network.
-# Left open on purpose: PrivateDevices= (the kiosk and libseat look at /dev/dri and /dev/input),
-# PrivateNetwork= (udev events), and MemoryDenyWriteExecute=, which the compositor before the kiosk
-# needed for Mesa and llvmpipe and is still to be measured with the kiosk alone.
+# Left open on purpose: PrivateDevices= (the kiosk and libseat look at /dev/dri and /dev/input) and
+# PrivateNetwork= (udev events).
 # Whatever else is here is also in nix/login-module.nix, and nix/tests/units-security.nix says if the
 # two differ.
 CapabilityBoundingSet=
+# No memory that is both written and run (2026-12-31): the compositor before the kiosk needed it for
+# Mesa and llvmpipe; the kiosk and the window that draws with the processor make no code while they
+# run. `nix/tests/login.nix` logs in through it.
+MemoryDenyWriteExecute=true
 RestrictNamespaces=true
 RestrictSUIDSGID=true
 RestrictRealtime=true
@@ -80,9 +83,9 @@ ProtectControlGroups=true
 
 # The system calls (the third step): what a service may do, minus the groups that a compositor and a
 # login screen have no use for. A call that is not allowed FAILS with EPERM and does not kill the
-# process with SIGSYS, so that a call that Mesa or the driver of a GPU makes and nobody tried shows as
-# an error in the journal and the program goes on, or says what it could not do, instead of a login
-# screen that is gone. MemoryDenyWriteExecute= stays open (Mesa and llvmpipe need such memory).
+# process with SIGSYS, so that a call that a library or the driver of the card makes and nobody tried
+# shows as an error in the journal and the program goes on, or says what it could not do, instead of a
+# login screen that is gone.
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @mount @debug @obsolete @raw-io @reboot @swap @cpu-emulation @clock @module
 SystemCallErrorNumber=EPERM
