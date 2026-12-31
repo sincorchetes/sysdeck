@@ -2,7 +2,7 @@
 
 # What `xwayland-satellite` and the `Xwayland` it starts touch, measured: the first step of confining
 # them with Landlock, which has no mode that only records (docs/design/xwayland-confine.md). The
-# compositor runs nested in cage as in `xwayland-sockets.nix`, with the satellite under `strace -f`
+# compositor runs on the screen as in `xwayland-sockets.nix`, with the satellite under `strace -f`
 # (`tools/xwayland-trace`), some X programs are used, and the summary of what was written, connected
 # to, run and read is printed and kept (`machine.copy_from_machine`, so `nix build -o result` has it).
 # A virtual machine has no real card (the satellite says that glamor is not available), so what a
@@ -11,26 +11,27 @@
 pkgs.testers.runNixOSTest {
   name = "sysdeck-xwayland-trace";
 
-  nodes.machine = { config, pkgs, ... }: {
-    imports = [ ../module.nix ];
+  nodes.machine = { pkgs, ... }: {
+    imports = [
+      ../module.nix
+      (import ./wm-on-tty.nix {
+        user = "alice";
+        program = { config, pkgs }: pkgs.writeShellScript "wm" ''
+          export PATH=${pkgs.strace}/bin:$PATH
+          export SYSDECK_XWAYLAND_REAL=${pkgs.lib.getExe config.programs.sysdeck.wm.xwayland.package}
+          export SYSDECK_XWAYLAND_TRACE_DIR=/tmp/xwl-trace
+          # What `tools/xwayland-trace/tracer.sh` is, in the store.
+          export SYSDECK_WM_XWAYLAND=${../../tools/xwayland-trace/tracer.sh}
+          exec ${config.system.path}/bin/sysdeck-wm foot
+        '';
+      })
+    ];
     programs.sysdeck.wm.enable = true;
     environment.systemPackages = [ pkgs.foot pkgs.xdpyinfo pkgs.xprop pkgs.xterm pkgs.strace pkgs.python3 ];
     environment.etc."xwayland-trace/summarize.py".source = ../../tools/xwayland-trace/summarize.py;
     users.users.alice = {
       isNormalUser = true;
       password = "secret-of-alice";
-    };
-    services.cage = {
-      enable = true;
-      user = "alice";
-      program = pkgs.writeShellScript "nested-wm" ''
-        export PATH=${pkgs.strace}/bin:$PATH
-        export SYSDECK_XWAYLAND_REAL=${pkgs.lib.getExe config.programs.sysdeck.wm.xwayland.package}
-        export SYSDECK_XWAYLAND_TRACE_DIR=/tmp/xwl-trace
-        # What `tools/xwayland-trace/tracer.sh` is, in the store.
-        export SYSDECK_WM_XWAYLAND=${../../tools/xwayland-trace/tracer.sh}
-        exec ${config.system.path}/bin/sysdeck-wm foot
-      '';
     };
     hardware.graphics.enable = true;
     virtualisation.memorySize = 2048;

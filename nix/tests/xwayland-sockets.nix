@@ -1,7 +1,7 @@
 { pkgs }:
 
 # X programs through the sockets that `sysdeck-wm` holds (`docs/design/compositor.md`, "On demand"),
-# in a virtual machine: the compositor runs nested in cage, offers a display, and starts
+# in a virtual machine: the compositor runs on its screen, offers a display, and starts
 # `xwayland-satellite` only when the first X program connects, lending it the sockets. What this
 # shows, that `xwayland-acl.nix` (a satellite started by hand) could not:
 #   - the folder of the sockets is as X programs expect and the files are what `xsockets.rs` makes;
@@ -13,8 +13,18 @@
 pkgs.testers.runNixOSTest {
   name = "sysdeck-xwayland-sockets";
 
-  nodes.machine = { config, pkgs, ... }: {
-    imports = [ ../module.nix ];
+  nodes.machine = { pkgs, ... }: {
+    imports = [
+      ../module.nix
+      (import ./wm-on-tty.nix {
+        user = "alice";
+        program = { config, pkgs }: pkgs.writeShellScript "wm" ''
+          # What the satellite says of the scale and of what it starts goes to the journal.
+          export RUST_LOG=xwayland_satellite=debug
+          exec ${config.system.path}/bin/sysdeck-wm foot
+        '';
+      })
+    ];
     programs.sysdeck.wm.enable = true;
     environment.systemPackages = [ pkgs.foot pkgs.xdpyinfo pkgs.xprop pkgs.xhost ];
     users.users.alice = {
@@ -22,15 +32,6 @@ pkgs.testers.runNixOSTest {
       password = "secret-of-alice";
     };
     users.users.bob = { isNormalUser = true; uid = 1001; };
-    services.cage = {
-      enable = true;
-      user = "alice";
-      program = pkgs.writeShellScript "nested-wm" ''
-        # What the satellite says of the scale and of what it starts goes to the journal.
-        export RUST_LOG=xwayland_satellite=debug
-        exec ${config.system.path}/bin/sysdeck-wm foot
-      '';
-    };
     hardware.graphics.enable = true;
     virtualisation.memorySize = 2048;
     virtualisation.qemu.options = [ "-vga none -device virtio-gpu-pci" ];
@@ -43,7 +44,7 @@ pkgs.testers.runNixOSTest {
     bob_status = lambda cmd: machine.execute("su bob -s /run/current-system/sw/bin/bash -c " + shlex.quote(cmd + " 2>&1"))
     satellite = "pgrep -u alice -f '(^|/)[x]wayland-satellite( |$)'"
     xserver = "pgrep -u alice -x Xwayland"
-    cage = "journalctl --no-pager"
+    journal = "journalctl --no-pager"
 
     failures = []
 
@@ -56,8 +57,8 @@ pkgs.testers.runNixOSTest {
             failures.append(name)
 
     machine.wait_for_unit("multi-user.target")
-    # The cage outside has an X server of its own, and the folder of the sockets may be its (found by
-    # this test): the display of the compositor under test is the one whose lock holds its process.
+    # Another X server may hold a display too (the cage that hosted the compositor until 2026-12-31 did):
+    # the display of the compositor under test is the one whose lock holds its process.
     def lock_of_the_compositor():
         for lock in machine.succeed("ls /tmp/.X*-lock 2>/dev/null || true").split():
             pid = machine.succeed(f"cat {lock}").strip()
@@ -72,7 +73,7 @@ pkgs.testers.runNixOSTest {
         if lock_of_wm:
             break
         machine.sleep(1)
-    print(machine.succeed("ls -la /tmp/.X11-unix; ls -l /tmp/.X*-lock; ps -eo pid,user,args | grep -E 'cage|sysdeck-wm|[X]wayland' | head"))
+    print(machine.succeed("ls -la /tmp/.X11-unix; ls -l /tmp/.X*-lock; ps -eo pid,user,args | grep -E 'sysdeck-wm|[X]wayland' | head"))
     assert lock_of_wm, "sysdeck-wm did not offer a display"
     number = lock_of_wm.removeprefix("/tmp/.X").removesuffix("-lock")
     display = "X" + number
@@ -123,7 +124,7 @@ pkgs.testers.runNixOSTest {
         machine.wait_until_succeeds(satellite, timeout=30)
 
     def what_the_satellite_says_of_the_scale_is_in_the_journal():
-        log = machine.succeed(cage + " | grep -i -E 'xwayland-satellite|scale' || true")
+        log = machine.succeed(journal + " | grep -i -E 'xwayland-satellite|scale' || true")
         print("scale and start lines of the satellite:\n" + log[-3000:])
         assert "Starting xwayland-satellite version" in log, "the satellite did not log (RUST_LOG does not reach it?)"
 
@@ -135,7 +136,7 @@ pkgs.testers.runNixOSTest {
     attempt("what the satellite says of the scale is in the journal", what_the_satellite_says_of_the_scale_is_in_the_journal)
 
     if failures:
-        print(machine.execute(cage + " | grep -v -E 'virtiofsd|kernel:' | tail -n 120")[1])
+        print(machine.execute(journal + " | grep -v -E 'virtiofsd|kernel:' | tail -n 120")[1])
     assert not failures, failures
   '';
 }
