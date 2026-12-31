@@ -28,6 +28,7 @@ use super::super::dmabuf::SurfaceFeedback;
 use super::super::fate::Candidacy;
 use super::super::{Painter, background};
 use super::hdr::{self, frame_flags};
+use super::late::Late;
 use super::mirror::{Shown, fitted};
 use super::retry::Retry;
 use crate::fitting::fit;
@@ -77,6 +78,10 @@ pub struct Monitor {
     pub waiting: bool,
     /// A timer will draw it again: a draw failed.
     pub retrying: bool,
+    /// How late in its refresh it is drawn, if that is asked for (`late`).
+    pub late: Option<Late>,
+    /// A timer lets it be drawn: it waits to be drawn late.
+    pub holding: bool,
     /// How the draws that fail in a row are tried again.
     pub retry: Retry,
     /// The kernel refused an asynchronous page flip: the screen waits for the vblank until the
