@@ -334,9 +334,9 @@ MIT License  (MIT)
 --------------------------------------------------------------------------------
 
 Used by:
+  - libseat 0.2.4  https://github.com/PolyMeilex/libseat-rs
   - drm-fourcc 2.2.0  https://github.com/danielzfranklin/drm-fourcc-rs
   - libseat-sys 0.2.0  https://github.com/PolyMeilex/libseat-rs
-  - libseat 0.2.4  https://github.com/PolyMeilex/libseat-rs
 
 MIT License
 
