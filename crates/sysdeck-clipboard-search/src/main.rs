@@ -65,7 +65,14 @@ async fn serve(tell: Sender<Event>, mut wanted: UnboundedReceiver<Act>) {
         eprintln!("sysdeck-clipboard-search: there is no session bus");
         return;
     };
-    match bus::open(&session).await {
+    let opened = match bus::come_in(&session).await {
+        Ok(history) => bus::open(&history).await,
+        Err(error) => {
+            eprintln!("sysdeck-clipboard-search: the history did not let the box in: {error}");
+            None
+        }
+    };
+    match opened {
         None => {
             let _ = tell.send(Event::Failed);
             // The reason stays on the screen until the user closes it.

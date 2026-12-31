@@ -1,13 +1,14 @@
-//! `org.sysdeck.Clipboard1` on the session bus. **Every method is for owners only** (the menu of
-//! the bar, the search box and the panel): the history is read where the user acts, by nobody
-//! else. What is told of an entry is its id and its label, and the content only goes back to the
-//! clipboard, never over the bus.
+//! `org.sysdeck.Clipboard1`. **Every method is for owners only** (the menu of the bar, the search
+//! box and the panel), who come in at the door of the service (`door`); on the session bus every
+//! call is refused. The history is read where the user acts, by nobody else. What is told of an
+//! entry is its id and its label, and the content only goes back to the clipboard, never over the
+//! bus.
 
 use std::sync::{Arc, PoisonError};
 
 use tokio::sync::Notify;
 
-use zbus::{interface, message::Header, object_server::SignalEmitter};
+use zbus::{Connection, interface, message::Header, object_server::SignalEmitter};
 
 use crate::{
     failure::Failure,
@@ -16,7 +17,7 @@ use crate::{
     watch::Shared,
 };
 pub use sysdeck_core::clipboard::{NAME, PATH};
-use sysdeck_owners::{Owners, reason};
+use sysdeck_owners::{Owners, door::caller, reason};
 
 /// The most entries `List` gives, whatever is asked.
 pub const MOST_LISTED: u32 = 100;
@@ -28,6 +29,8 @@ pub struct Service {
     settings: Arc<dyn Settings>,
     /// Told when the history is turned off, so the service ends.
     quit: Arc<Notify>,
+    /// Where `Changed` is said; `None` is the connection of the call.
+    heard_on: Option<Connection>,
 }
 
 impl Service {
@@ -38,6 +41,7 @@ impl Service {
             put,
             settings: Arc::new(Defaults),
             quit: Arc::new(Notify::new()),
+            heard_on: None,
         }
     }
 
@@ -48,12 +52,32 @@ impl Service {
         self
     }
 
-    /// Lets the call through if its sender is an owner, and notes who did what. Never a content.
-    async fn enter(&self, header: &Header<'_>, what: &str) -> Result<(), Failure> {
-        let Some(sender) = header.sender() else {
-            return Err(Failure::NotOwner("the call has no sender".into()));
+    /// Says `Changed` on `bus`, whatever connection the call came on: the service that the door
+    /// serves, whose connections are each one owner's, while the bar listens on the bus.
+    pub fn heard_on(mut self, bus: Connection) -> Self {
+        self.heard_on = Some(bus);
+        self
+    }
+
+    /// Tells whoever listens that the history changed: on the bus it was told to, or on the
+    /// connection of the call.
+    async fn tell_changed(&self, emitter: &SignalEmitter<'_>) {
+        let told = match &self.heard_on {
+            Some(bus) => {
+                bus.emit_signal(None::<&str>, PATH, NAME, "Changed", &())
+                    .await
+            }
+            None => Self::changed(emitter).await,
         };
-        self.owners.check(sender.as_str()).await.map_err(|denied| {
+        if let Err(error) = told {
+            eprintln!("sysdeck-clipboardd: Changed was not told: {error}");
+        }
+    }
+
+    /// Lets the call through if it came from an owner, and notes who did what. Never a content.
+    async fn enter(&self, header: &Header<'_>, what: &str) -> Result<(), Failure> {
+        let sender = caller(header);
+        self.owners.check(sender).await.map_err(|denied| {
             let why = reason(&denied);
             eprintln!("sysdeck-clipboardd: {sender} is refused: {why}");
             Failure::NotOwner(why)
@@ -107,7 +131,7 @@ impl Service {
         if !self.history().delete(id) {
             return Err(Failure::Missing("there is no such entry".into()));
         }
-        Self::changed(&emitter).await.ok();
+        self.tell_changed(&emitter).await;
         Ok(())
     }
 
@@ -118,7 +142,7 @@ impl Service {
     ) -> Result<(), Failure> {
         self.enter(&header, "clears the history").await?;
         self.history().clear();
-        Self::changed(&emitter).await.ok();
+        self.tell_changed(&emitter).await;
         Ok(())
     }
 
@@ -131,7 +155,7 @@ impl Service {
     ) -> Result<(), Failure> {
         self.enter(&header, "pauses or resumes").await?;
         self.history().set_paused(paused);
-        Self::changed(&emitter).await.ok();
+        self.tell_changed(&emitter).await;
         Ok(())
     }
 
@@ -160,7 +184,7 @@ impl Service {
             }
         }
         if chosen.enabled() {
-            Self::changed(&emitter).await.ok();
+            self.tell_changed(&emitter).await;
         } else {
             self.quit.notify_one();
         }
@@ -178,3 +202,6 @@ mod tests;
 
 #[cfg(test)]
 mod reload_tests;
+
+#[cfg(test)]
+mod door_tests;

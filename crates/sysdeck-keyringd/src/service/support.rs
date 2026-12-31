@@ -16,10 +16,8 @@ use crate::{
     state::{Fields, Planned},
 };
 use sysdeck_core::keyring::batch;
+use sysdeck_owners::door::caller;
 use zbus::Connection;
-
-/// Who a call that came at the door is, in the journal: it has no name of a bus.
-const AT_THE_DOOR: &str = "an owner at the door";
 
 /// Id, kind, name and attributes of an entry, as `List` gives them.
 pub(super) type Row = (String, String, String, HashMap<String, String>);
@@ -86,7 +84,7 @@ impl Service {
     /// Lets the call through if its sender is an owner; if not, the journal says who and why,
     /// and the answer is `NotOwner`.
     pub(super) async fn gate(&self, header: &Header<'_>) -> Result<(), Failure> {
-        let sender = who(header);
+        let sender = caller(header);
         self.owners.check(sender).await.map_err(|denied| {
             let why = owners::reason(&denied);
             eprintln!("sysdeck-keyringd: {sender} is refused: {why}");
@@ -116,18 +114,9 @@ pub(super) fn kind(word: &str) -> Result<Kind, Failure> {
     Kind::parse(word).ok_or_else(|| Failure::Invalid("not allowed: kind".into()))
 }
 
-/// Who sent a call. The bus puts the sender in every message; a call with none came peer to peer,
-/// at the door, where it is the owners of the service that say (`CameIn`), and any other tells
-/// nobody by no name.
-pub(super) fn who<'a>(header: &'a Header<'_>) -> &'a str {
-    header
-        .sender()
-        .map_or(AT_THE_DOOR, |sender| sender.as_str())
-}
-
 /// A line for the journal: who, and what. Never a secret.
 pub(super) fn note(header: &Header<'_>, what: &str) {
-    eprintln!("sysdeck-keyringd: {} {what}", who(header));
+    eprintln!("sysdeck-keyringd: {} {what}", caller(header));
 }
 
 pub(super) fn give(secret: &str) -> Result<OwnedFd, Failure> {
@@ -196,22 +185,4 @@ pub(super) fn plan(fd: OwnedFd) -> Result<Vec<Planned>, Failure> {
             })
         })
         .collect()
-}
-
-#[cfg(test)]
-mod who_tests {
-    use zbus::message::Message;
-
-    use super::*;
-
-    #[test]
-    fn a_call_is_said_by_its_sender_or_as_at_the_door() {
-        let on_the_bus = Message::method_call(PATH, "List")
-            .sender(":1.42")
-            .build(&())
-            .unwrap();
-        assert_eq!(who(&on_the_bus.header()), ":1.42");
-        let at_the_door = Message::method_call(PATH, "List").build(&()).unwrap();
-        assert_eq!(who(&at_the_door.header()), AT_THE_DOOR);
-    }
 }

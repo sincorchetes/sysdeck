@@ -1,6 +1,10 @@
-//! The clipboard history, on the thread of the bus: lists it, and puts back what was chosen.
+//! The clipboard history, on the thread of the bus: comes in at its door, lists it, and puts back
+//! what was chosen.
 
-use sysdeck_core::{clipboard::ClipboardProxy, hardening::keep_memory_private};
+use sysdeck_core::{
+    clipboard::{self, ClipboardProxy},
+    hardening::keep_memory_private,
+};
 use tokio::sync::mpsc::UnboundedReceiver;
 use zbus::Connection;
 
@@ -9,14 +13,16 @@ use crate::{
     search::Act,
 };
 
-/// Lists the history, or `None` when the service is not there (or does not let the box in).
-pub async fn open(session: &Connection) -> Option<(ClipboardProxy<'static>, Vec<Entry>)> {
-    let history = ClipboardProxy::new(session).await.ok()?;
-    // The clipboard tells its callers by their executable, which nobody can read once the memory
-    // is private: it is told first, with a call that carries nothing, and only then is the
-    // memory made private, before any text of the history comes.
-    let _ = history.paused().await;
-    keep_memory_private("sysdeck-clipboard-search");
+/// Comes in at the door of the history of `session`, making the memory of the box private
+/// between the two looks of the door, before any text of the history comes.
+pub async fn come_in(session: &Connection) -> zbus::Result<Connection> {
+    clipboard::reach(session, || keep_memory_private("sysdeck-clipboard-search")).await
+}
+
+/// Lists the history on `history`, the connection the box came in with, or `None` when the
+/// service does not answer.
+pub async fn open(history: &Connection) -> Option<(ClipboardProxy<'static>, Vec<Entry>)> {
+    let history = ClipboardProxy::new(history).await.ok()?;
     let rows = history.list(MOST_ENTRIES as u32).await.ok()?;
     let entries = rows.into_iter().take(MOST_ENTRIES).map(Entry::of).collect();
     Some((history, entries))

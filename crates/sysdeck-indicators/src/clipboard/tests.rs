@@ -9,8 +9,8 @@ use sysdeck_clipboardd::{
     service::{PATH, Service},
 };
 use sysdeck_core::bar_indicators::Indicator;
-use sysdeck_owners::Everyone;
-use sysdeck_testutil::PrivateBus;
+use sysdeck_owners::{CameIn, Everyone, testing::open_door};
+use sysdeck_testutil::{PrivateBus, TempDir};
 
 use super::*;
 use crate::icon::{Tone, glyph};
@@ -75,23 +75,42 @@ fn the_clipboard_is_the_text_color_while_it_keeps_and_muted_while_paused() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_service_that_is_not_there_has_no_icon() {
     let bus = PrivateBus::start();
-    assert_eq!(read_on(&bus.connect().await).await, None);
+    let runtime = TempDir::for_sockets("ind-clip-none");
+    assert_eq!(read_on(&bus.connect().await, runtime.path()).await, None);
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_service_that_is_there_says_whether_it_is_paused() {
+async fn the_service_that_is_there_says_at_its_door_whether_it_is_paused() {
     let bus = PrivateBus::start();
     let (_server, history) = serve(&bus).await;
+    let runtime = TempDir::for_sockets("ind-clip-door");
+    let at_the_door = history.clone();
+    let make = move || Service::new(at_the_door.clone(), Arc::new(CameIn), Arc::new(NoPut));
+    if open_door(clipboard::PLACE, runtime.path(), PATH, make).is_err() {
+        return;
+    }
     let client = bus.connect().await;
     assert_eq!(
-        read_on(&client).await,
+        read_on(&client, runtime.path()).await,
         Some(State::Clipboard(Clipboard::Keeping))
     );
     history.lock().unwrap().set_paused(true);
     assert_eq!(
-        read_on(&client).await,
+        read_on(&client, runtime.path()).await,
         Some(State::Clipboard(Clipboard::Paused))
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_service_whose_door_does_not_let_in_has_no_icon() {
+    let bus = PrivateBus::start();
+    let (_server, _history) = serve(&bus).await;
+    let runtime = TempDir::for_sockets("ind-clip-shut");
+    // A socket that nobody listens on any more: the door is there and lets nobody in.
+    let door = clipboard::PLACE.path_in(runtime.path());
+    std::fs::create_dir(door.parent().unwrap()).unwrap();
+    drop(std::os::unix::net::UnixListener::bind(&door).unwrap());
+    assert_eq!(read_on(&bus.connect().await, runtime.path()).await, None);
 }
 
 #[tokio::test(flavor = "multi_thread")]

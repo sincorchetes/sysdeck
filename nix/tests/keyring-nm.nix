@@ -1,7 +1,7 @@
 { pkgs
   # Where the programs are: a folder with `sysdeck-keyringd`, shared with the virtual machine.
   # Built in the shell of the repository with `cargo build --release -p sysdeck-keyringd -p sysdeck-owners
-  # -p sysdeck-keyring-login` and `cargo build --release -p sysdeck-keyringd --example door-call` (the owner
+  # -p sysdeck-keyring-login` and `cargo build --release -p sysdeck-core --example door-call` (the owner
   # of these tests, installed as `/opt/owner/sysdeck`), and copied there.
   # The folder is outside the store, so the test is run with its `driver` (not `nix build` of
   # the test), outside the sandbox:

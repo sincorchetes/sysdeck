@@ -287,8 +287,10 @@ exclude_re = [
     "sysdeck-owners/src/serve.rs:.*replace \\+ with \\* in serve",
     # Reads `XDG_RUNTIME_DIR` and hands it to `runtime_from`, which is tried; what the variable is
     # depends on the machine the tests run on, so no test can say what the answer must be.
-    "sysdeck-core/src/keyring/door.rs:.*replace runtime -> Option<PathBuf>",
-    # One line of the journal of the keyring, who and what, and nothing else (`who` is tried).
+    "sysdeck-owners/src/door/place.rs:.*replace runtime -> Option<PathBuf>",
+    # The wait for a door ends at its length or a moment after it: no test can tell the two apart.
+    "sysdeck-owners/src/door/place.rs:.*replace < with <= in reach_within",
+    # One line of the journal of the keyring, who and what, and nothing else (`door::caller` is tried).
     "sysdeck-keyringd/src/service/support.rs:.*replace note with \\(\\)",
     # The same for the deadline of a command of the backups.
     "sysdeck-backup-proc/src/lib.rs:.*replace < with <= in bounded",

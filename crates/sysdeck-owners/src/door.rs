@@ -27,10 +27,13 @@ use std::{
 };
 
 mod enter;
+pub mod host;
 mod listen;
+pub mod place;
 
 pub use enter::{Refused, enter};
 pub use listen::{Entered, Probes, listen};
+pub use place::Place;
 
 /// The service says it hears the client.
 pub(crate) const READY: [u8; 1] = [0xd0];
@@ -110,7 +113,11 @@ pub async fn connection(
     role: Role,
     private: impl FnOnce() + Send + 'static,
 ) -> zbus::Result<zbus::Connection> {
-    let stream = let_in(path, role, private).await?;
+    speak(let_in(path, role, private).await?).await
+}
+
+/// The client's side of D-Bus peer to peer on a socket it was let in with.
+pub(crate) async fn speak(stream: UnixStream) -> zbus::Result<zbus::Connection> {
     zbus::connection::Builder::unix_stream(stream)
         .p2p()
         .build()
@@ -125,13 +132,32 @@ pub async fn let_in(
     private: impl FnOnce() + Send + 'static,
 ) -> zbus::Result<UnixStream> {
     let path = path.to_owned();
+    on_a_thread(move || knock(&path, role, private)).await
+}
+
+/// Runs `work`, which waits, on a thread of its own, and is waited for with no timer: so it works
+/// on any executor, with or without a runtime of tokio.
+pub(crate) async fn on_a_thread(
+    work: impl FnOnce() -> io::Result<UnixStream> + Send + 'static,
+) -> zbus::Result<UnixStream> {
     let (done, knocked) = tokio::sync::oneshot::channel();
     std::thread::spawn(move || {
-        let _ = done.send(knock(&path, role, private));
+        let _ = done.send(work());
     });
     Ok(knocked
         .await
         .map_err(|_| zbus::Error::Failure("the door was not knocked at".into()))??)
+}
+
+/// Who a call that came at the door is, in the journal: it has no name of a bus.
+pub const AT_THE_DOOR: &str = "an owner at the door";
+
+/// Who sent a call, for the journal. The bus puts the sender in every message; a call with none
+/// came peer to peer, at the door, where the handshake said who it is.
+pub fn caller<'a>(header: &'a zbus::message::Header<'_>) -> &'a str {
+    header
+        .sender()
+        .map_or(AT_THE_DOOR, |sender| sender.as_str())
 }
 
 /// Reads exactly `frame`, or fails: a door that says something else, or closes, did not let in.

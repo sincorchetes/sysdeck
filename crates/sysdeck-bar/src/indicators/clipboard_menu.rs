@@ -7,7 +7,7 @@
 use futures_lite::future::block_on;
 use rust_i18n::t;
 use sysdeck_core::{
-    clipboard::{ClipboardProxy, Row},
+    clipboard::{ClipboardProxy, Row, of_session},
     clipboard_settings::DEFAULT_SHOWN,
     config::Store,
 };
@@ -56,7 +56,7 @@ pub fn build(rows: &[Row], paused: bool) -> (Entry, Pins) {
 pub fn read() -> Option<(Entry, Pins)> {
     let shown =
         Store::of_user().map_or(DEFAULT_SHOWN, |store| store.load().config.clipboard.shown());
-    block_on(async { read_on(&Connection::session().await.ok()?, shown).await })
+    block_on(async { read_on(&of_session(|| {}).await.ok()?, shown).await })
 }
 
 /// The menu as it is on `connection`, listing the newest `shown` entries.
@@ -93,7 +93,7 @@ pub fn action_of(id: i32, pins: &Pins) -> Option<Action> {
 /// The entry `id` was chosen. Says whether something was done.
 pub fn click(id: i32, pins: &Pins) -> bool {
     block_on(async {
-        match Connection::session().await {
+        match of_session(|| {}).await {
             Ok(connection) => click_on(&connection, id, pins).await,
             Err(_) => false,
         }

@@ -32,3 +32,15 @@ fn turns_are_as_many_as_the_most_and_come_back_when_dropped() {
     assert!(turns.take().is_some());
     assert!(Turns::new(0).take().is_none());
 }
+
+#[test]
+fn a_call_is_said_by_its_sender_or_as_at_the_door() {
+    use zbus::message::Message;
+    let on_the_bus = Message::method_call("/a", "List")
+        .sender(":1.42")
+        .build(&())
+        .unwrap();
+    assert_eq!(caller(&on_the_bus.header()), ":1.42");
+    let at_the_door = Message::method_call("/a", "List").build(&()).unwrap();
+    assert_eq!(caller(&at_the_door.header()), AT_THE_DOOR);
+}

@@ -18,7 +18,7 @@ impl Owners for Nobody {
 }
 
 #[derive(Default)]
-struct Offered(Mutex<Vec<Content>>);
+pub(super) struct Offered(pub(super) Mutex<Vec<Content>>);
 
 impl Put for Offered {
     fn put(&self, content: &Content) -> Result<(), String> {
@@ -64,7 +64,12 @@ async fn rig(owners: Arc<dyn Owners>, put: Arc<dyn Put>) -> Rig {
 }
 
 fn keep(rig: &Rig, text: &str) -> u64 {
-    rig.history
+    keep_in(&rig.history, text)
+}
+
+/// Keeps `text` in `history` as if it was copied, and gives its id.
+pub(super) fn keep_in(history: &Shared, text: &str) -> u64 {
+    history
         .lock()
         .unwrap()
         .offer(Content::Text(Zeroizing::new(text.to_owned())))
