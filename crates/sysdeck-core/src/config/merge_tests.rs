@@ -35,6 +35,13 @@ pub(super) fn user_text(layers: &Layers) -> String {
 }
 
 #[test]
+fn the_default_under_the_user_file_is_told_and_a_lone_file_has_none() {
+    let l = layers();
+    assert_eq!(l.store.base(), Some(l.base.as_path()));
+    assert_eq!(Store::at(l.base.clone()).base(), None);
+}
+
+#[test]
 fn the_default_is_what_is_shown_when_the_user_has_no_file() {
     let l = layers();
     put(

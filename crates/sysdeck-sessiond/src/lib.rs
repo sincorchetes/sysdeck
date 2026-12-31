@@ -2,6 +2,7 @@
 //! runs low and the machine goes to sleep. It holds no privilege; logind and systemd decide what
 //! it may do.
 
+pub mod choices;
 pub mod cli;
 pub mod idle;
 pub mod notify;

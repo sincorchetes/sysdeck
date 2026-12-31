@@ -27,7 +27,8 @@ const UPOWER_PATH: &str = "/org/freedesktop/UPower";
 const BATTERY_PATH: &str = "/org/freedesktop/UPower/devices/DisplayDevice";
 const DEVICE: &str = "org.freedesktop.UPower.Device";
 
-/// How often to look again even if nothing was announced: the battery and the choices.
+/// How often the choices are looked at, so a choice made in the panel applies within this. The
+/// machine is looked at again only when they changed, or when UPower says it did.
 const LOOK_EVERY: Duration = Duration::from_secs(10);
 
 pub struct Session {
@@ -41,6 +42,8 @@ pub struct Session {
     dimmer: Dimmer,
     /// Whether a program asks for the screen to be left as it is (a game, a video).
     holds: Option<watch::Receiver<bool>>,
+    /// How often the choices are looked at: [`LOOK_EVERY`], shorter in the tests.
+    look_every: Duration,
 }
 
 impl Session {
@@ -55,6 +58,7 @@ impl Session {
             locker: Locker::default(),
             dimmer: Dimmer::default(),
             holds: None,
+            look_every: LOOK_EVERY,
         }
     }
 
@@ -73,6 +77,11 @@ impl Session {
 
     pub fn is_dimmed(&self) -> bool {
         self.dimmer.is_dimmed()
+    }
+
+    /// Looks at the choices this often instead of every [`LOOK_EVERY`].
+    pub fn looking_every(self, look_every: Duration) -> Self {
+        Self { look_every, ..self }
     }
 
     pub fn locking_with(self, locker: Locker) -> Self {

@@ -8,6 +8,7 @@ use zbus::{OwnedObjectPath, interface};
 
 use super::*;
 
+mod follows;
 mod recheck;
 
 #[derive(Default)]

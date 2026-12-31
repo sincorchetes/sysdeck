@@ -63,6 +63,11 @@ impl Store {
         &self.path
     }
 
+    /// The read-only default under the user's file, if there is one.
+    pub fn base(&self) -> Option<&Path> {
+        self.base.as_deref()
+    }
+
     /// Reads both files. What is not there is the defaults, with nothing wrong.
     pub fn load(&self) -> Loaded {
         let user = Layer::of(&file::bytes(&self.path));
