@@ -7,7 +7,10 @@ use std::time::{Duration, Instant};
 
 use sysdeck_compositor::backend::renderer::element::RenderElementState;
 
+use sysdeck_compositor::backend::allocator::Format;
+
 use super::fate::{Candidacy, word_for};
+use super::formats_seen::FormatsSeen;
 #[cfg(test)]
 use super::samples::KEPT;
 use super::samples::Samples;
@@ -28,6 +31,8 @@ pub struct Timings {
     handed: u64,
     /// What became of the window with the keyboard in each frame, and why.
     window: BTreeMap<&'static str, u64>,
+    /// What the primary plane needed and what that window brought, for when the card says nothing.
+    formats: FormatsSeen,
 }
 
 impl Timings {
@@ -53,6 +58,17 @@ impl Timings {
             "gpu: frames {} median_us {} p99_us {} max_us {}",
             spread.count, spread.median_us, spread.p99_us, spread.max_us
         )
+    }
+
+    /// The frame was drawn by us into a buffer of this format and modifier.
+    pub fn drawn_into(&mut self, format: Format) {
+        self.formats.drawn_into(format);
+    }
+
+    /// Whether the element of the window with the keyboard had a buffer a plane could show, if it
+    /// was in the frame.
+    pub fn focused_element(&mut self, has_buffer: Option<bool>) {
+        self.formats.window(has_buffer);
     }
 
     /// A frame was handed to the kernel, and this is what became of the window that has the
@@ -86,7 +102,7 @@ impl Timings {
             .map(|(word, count)| format!("{word} {count}"))
             .collect();
         format!(
-            "handed {} in {} ms = {}.{} per s; focused window: {}",
+            "handed {} in {} ms = {}.{} per s; focused window: {}; {}",
             self.handed,
             millis,
             tenths / 10,
@@ -95,7 +111,8 @@ impl Timings {
                 "none".to_owned()
             } else {
                 window.join(", ")
-            }
+            },
+            self.formats.summary()
         )
     }
 
@@ -208,7 +225,8 @@ mod tests {
         let mut timings = Timings::default();
         assert_eq!(
             timings.handed_summary(),
-            "handed 0 in 1 ms = 0.0 per s; focused window: none"
+            "handed 0 in 1 ms = 0.0 per s; focused window: none; \
+             drawn into: none; focused element: as_is 0 converted 0"
         );
         let on_a_plane = shown(RenderElementPresentationState::ZeroCopy);
         let drawn = shown(RenderElementPresentationState::Rendering { reason: None });
@@ -219,8 +237,31 @@ mod tests {
         let summary = timings.handed_summary();
         assert!(summary.starts_with("handed 4 in "), "{summary}");
         assert!(
+            summary.contains(
+                "focused window: drawn_not_marked_for_a_plane 1, not_in_the_frame 1, zero_copy 2;"
+            ),
+            "{summary}"
+        );
+    }
+
+    /// When the card gives no reason, the line says what the primary plane needed and what the
+    /// window brought: a buffer of eight bits cannot go where ten are drawn into.
+    #[test]
+    fn the_line_of_the_frames_handed_says_what_was_drawn_into_and_what_the_window_had() {
+        use sysdeck_compositor::backend::allocator::{Fourcc, Modifier};
+        let mut timings = Timings::default();
+        let drawn = shown(RenderElementPresentationState::Rendering { reason: None });
+        timings.drawn_into(Format {
+            code: Fourcc::Xrgb2101010,
+            modifier: Modifier::Linear,
+        });
+        timings.focused_element(Some(true));
+        timings.handed(drawn, Candidacy::NotMarked);
+        let summary = timings.handed_summary();
+        assert!(
             summary.ends_with(
-                "focused window: drawn_not_marked_for_a_plane 1, not_in_the_frame 1, zero_copy 2"
+                "focused window: drawn_not_marked_for_a_plane 1; \
+                 drawn into: XR30/Linear 1; focused element: as_is 1 converted 0"
             ),
             "{summary}"
         );
