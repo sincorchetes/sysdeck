@@ -8,6 +8,8 @@ dnf config-manager --set-enabled crb >/dev/null 2>&1 || true
 mkdir -p /root/rpmbuild/SOURCES
 cp /sources/* /root/rpmbuild/SOURCES/
 dnf -y builddep /spec/sysdeck.spec >/dev/null
+# The volume keeps what earlier builds made: only this build's packages are handed out.
+rm -rf /root/rpmbuild/RPMS
 rpmbuild -ba /spec/sysdeck.spec
 cp /root/rpmbuild/RPMS/*/*.rpm /out/
 chown "$OWNER" /out/*.rpm
