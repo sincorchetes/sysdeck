@@ -24,6 +24,7 @@ use sysdeck_compositor::utils::DeviceFd;
 use sysdeck_monitors::Entry;
 
 use super::cursor::Cursor;
+use super::latency::vblank_time;
 use super::{Painter, ask_for_frames, capture, dmabuf, syncobj};
 use crate::app::App;
 use crate::state::State;
@@ -31,6 +32,7 @@ use crate::timing::seen;
 pub use cards::Cards;
 use monitor::{Monitor, Outputs, Queued};
 use on_renderer::Primary;
+use timers::monotonic_now;
 
 #[macro_use]
 mod on_renderer;
@@ -45,6 +47,7 @@ mod gamut;
 // Driving an output in HDR: whether it is wanted, and what is asked of the card (`docs/design/color.md`).
 mod hdr;
 mod hotplug;
+mod late;
 mod lease;
 mod mirror;
 mod monitor;
@@ -172,11 +175,12 @@ impl Tty {
         if all {
             self.monitors.iter_mut().for_each(|m| m.dirty = true);
         }
-        // One frame at a time on each: the next is drawn when this one is on the monitor.
+        // One frame at a time on each: the next is drawn when this one is on the monitor, and
+        // when its time comes if it is drawn late.
         let ready: Vec<_> = self
             .monitors
             .iter()
-            .filter(|m| m.dirty && m.queued.is_none())
+            .filter(|m| m.dirty && m.queued.is_none() && !m.holding)
             .map(|m| m.connector)
             .collect();
         for connector in ready {
@@ -192,6 +196,9 @@ impl Tty {
         let drawn = on_renderer!(self, renderer => {
             monitor.render(renderer, &mut self.painter, &mut self.cursor, state)
         });
+        if let Some(late) = &mut monitor.late {
+            late.drawn(monotonic_now(), matches!(drawn, Ok(Some(_))));
+        }
         match drawn {
             Ok(Some(states)) => {
                 monitor.retry.drawn();
@@ -236,6 +243,11 @@ impl Tty {
 
     /// The frame queued on a monitor is seen.
     fn shown(&mut self, crtc: crtc::Handle, when: Option<DrmEventMetadata>, state: &mut State) {
+        self.hold(
+            crtc,
+            when.and_then(|metadata| vblank_time(metadata.time)),
+            state,
+        );
         let Some(monitor) = self.monitors.iter_mut().find(|m| m.crtc == crtc) else {
             return;
         };

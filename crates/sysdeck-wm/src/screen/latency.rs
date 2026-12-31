@@ -130,7 +130,7 @@ impl Latency {
 }
 
 /// When the card says a frame was shown, if it says it with the monotonic clock and says it.
-fn vblank_time(time: DrmEventTime) -> Option<Duration> {
+pub(super) fn vblank_time(time: DrmEventTime) -> Option<Duration> {
     match time {
         DrmEventTime::Monotonic(time) => Some(time).filter(|time| !time.is_zero()),
         DrmEventTime::Realtime(_) => None,

@@ -6,6 +6,7 @@ use crate::color_policy::Mode;
 
 use super::super::hdr::card::first_try;
 use super::super::hdr::{creation_formats, driven_in_hdr, wants_hdr};
+use super::super::late::Late;
 use super::super::retry::Retry;
 
 impl Tty {
@@ -96,6 +97,8 @@ impl Tty {
             dirty: true,
             waiting: false,
             retrying: false,
+            late: Late::from_env(),
+            holding: false,
             retry: Retry::default(),
             tearing_refused: false,
             tinted: None,
