@@ -1,9 +1,14 @@
-//! The printing service, on the thread of the bus: reads the jobs, again at each signal, and asks
-//! what the box asks. It is the only thing the box talks to: no IPP, no system bus. An action
-//! carries the printer, the id and the uuid the user saw, and nothing refreshes the list before
-//! the service says `JobsChanged`.
+//! The printing service, on the thread of the bus: comes in at its door, reads the jobs, again at
+//! each signal, which is heard on the session bus, and asks what the box asks. It is the only
+//! thing the box talks to: no IPP, no system bus. An action carries the printer, the id and the
+//! uuid the user saw, and nothing refreshes the list before the service says `JobsChanged`.
 
-use sysdeck_core::{hardening::keep_memory_private, printing_service::PrintingProxy};
+use std::path::{Path, PathBuf};
+
+use sysdeck_core::{
+    hardening::keep_memory_private,
+    printing_service::{self, PrintingProxy},
+};
 use tokio::sync::mpsc::UnboundedReceiver;
 use zbus::{Connection, fdo::DBusProxy};
 
@@ -67,31 +72,58 @@ pub async fn act(printing: &PrintingProxy<'_>, action: Action, pin: &Pin) -> Ans
     }
 }
 
-/// Serves the box until it is closed: tells it the jobs now and at each change of the service
-/// (its signals, and its coming or going), and does what it asks.
-pub async fn serve(
+/// Comes in at the door of the service of `session`, under `runtime`, making the memory of the
+/// box private between the two looks of the door, before any title of a job comes.
+pub async fn come_in(session: &Connection, runtime: &Path) -> zbus::Result<Connection> {
+    printing_service::connection(session, runtime, || {
+        keep_memory_private("sysdeck-printing-jobs")
+    })
+    .await
+}
+
+/// Serves the box until it is closed, with what it came in with at the door of the service of
+/// `session`, under `runtime`; without it, the box says the service is missing.
+pub async fn open(
     session: &Connection,
+    runtime: Option<PathBuf>,
     tell: &(dyn Fn(Event) + Sync),
     wanted: &mut UnboundedReceiver<Act>,
 ) {
-    let Ok(printing) = PrintingProxy::new(session).await else {
-        tell(Event::Missing);
-        return wait_for_quit(wanted).await;
+    let came_in = match runtime {
+        Some(runtime) => come_in(session, &runtime).await,
+        None => Err(zbus::Error::Failure("no runtime folder".into())),
     };
-    // The service tells its callers by their executable, which nobody can read once the memory is
-    // private: it is told first, with a call that carries nothing, and only then is the memory
-    // made private, before any title of a job comes.
-    let _ = printing.status().await;
-    keep_memory_private("sysdeck-printing-jobs");
-    let (Ok(bus), Ok(mut jobs), Ok(mut printers)) = (
+    match came_in {
+        Ok(service) => serve(session, &service, tell, wanted).await,
+        Err(_) => {
+            tell(Event::Missing);
+            wait_for_quit(wanted).await;
+        }
+    }
+}
+
+/// Serves the box until it is closed: tells it the jobs now and at each change of the service
+/// (its signals and its coming or going, heard on `session`), and does what it asks, on `service`,
+/// the connection it came in with.
+pub async fn serve(
+    session: &Connection,
+    service: &Connection,
+    tell: &(dyn Fn(Event) + Sync),
+    wanted: &mut UnboundedReceiver<Act>,
+) {
+    let (Ok(printing), Ok(heard), Ok(bus)) = (
+        PrintingProxy::new(service).await,
+        PrintingProxy::new(session).await,
         DBusProxy::new(session).await,
-        printing.receive_jobs_changed().await,
-        printing.receive_printers_changed().await,
     ) else {
         tell(Event::Missing);
         return wait_for_quit(wanted).await;
     };
-    let Ok(mut owners) = bus.receive_name_owner_changed().await else {
+    let (Ok(mut jobs), Ok(mut printers), Ok(mut owners)) = (
+        heard.receive_jobs_changed().await,
+        heard.receive_printers_changed().await,
+        bus.receive_name_owner_changed().await,
+    ) else {
         tell(Event::Missing);
         return wait_for_quit(wanted).await;
     };
@@ -127,3 +159,6 @@ async fn wait_for_quit(wanted: &mut UnboundedReceiver<Act>) {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod door_tests;

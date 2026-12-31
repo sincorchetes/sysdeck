@@ -17,7 +17,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use sysdeck_core::locale::resolve_locale;
+use sysdeck_core::{locale::resolve_locale, printing_service};
 use sysdeck_overlay::{Sender, channel};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
@@ -70,7 +70,8 @@ fn listen(tell: Sender<Event>, mut wanted: UnboundedReceiver<Act>) {
                             let tell = |event| {
                                 let _ = tell.send(event);
                             };
-                            bus::serve(&session, &tell, &mut wanted).await;
+                            let runtime = printing_service::runtime();
+                            bus::open(&session, runtime, &tell, &mut wanted).await;
                         }
                         Err(_) => {
                             eprintln!("sysdeck-printing-jobs: there is no session bus");

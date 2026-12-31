@@ -8,12 +8,12 @@ use zbus::{DBusError, interface};
 use super::*;
 
 #[derive(Default)]
-struct Told {
-    reachable: bool,
-    rows: Vec<JobRow>,
-    details: Vec<PrinterDetail>,
-    refuse: Option<&'static str>,
-    acts: Mutex<Vec<(String, String, u32, String)>>,
+pub(super) struct Told {
+    pub(super) reachable: bool,
+    pub(super) rows: Vec<JobRow>,
+    pub(super) details: Vec<PrinterDetail>,
+    pub(super) refuse: Option<&'static str>,
+    pub(super) acts: Mutex<Vec<(String, String, u32, String)>>,
 }
 
 #[derive(DBusError, Debug)]
@@ -26,7 +26,7 @@ enum Refused {
     Failed(String),
 }
 
-struct Fake(Arc<Told>);
+pub(super) struct Fake(pub(super) Arc<Told>);
 
 impl Fake {
     fn answer(&self, what: &str, printer: &str, id: u32, uuid: &str) -> Result<(), Refused> {
@@ -66,7 +66,7 @@ impl Fake {
     }
 }
 
-fn row(id: u32, state: &str, reason: &str) -> JobRow {
+pub(super) fn row(id: u32, state: &str, reason: &str) -> JobRow {
     (
         id,
         format!("urn:uuid:{id}"),
@@ -81,28 +81,28 @@ fn row(id: u32, state: &str, reason: &str) -> JobRow {
 }
 
 /// A bus with the service on it, and the queue that asks it.
-async fn with_service(told: Arc<Told>) -> (PrivateBus, Arc<OnBus>, zbus::Connection) {
+async fn with_service(told: Arc<Told>) -> (PrivateBus, Arc<AtTheDoor>, zbus::Connection) {
     let bus = PrivateBus::start();
     let server = bus.connect().await;
     server.object_server().at(PATH, Fake(told)).await.unwrap();
     server.request_name(NAME).await.unwrap();
-    let queue = Arc::new(OnBus::over(bus.connect().await));
+    let queue = Arc::new(AtTheDoor::over(bus.connect().await));
     (bus, queue, server)
 }
 
-async fn jobs(queue: &Arc<OnBus>) -> Result<Vec<Job>, Failure> {
+pub(super) async fn jobs(queue: &Arc<AtTheDoor>) -> Result<Vec<Job>, Failure> {
     let queue = queue.clone();
     spawn_blocking(move || queue.jobs()).await.unwrap()
 }
 
-async fn act(queue: &Arc<OnBus>, action: Action, job: Job) -> Result<(), Failure> {
+pub(super) async fn act(queue: &Arc<AtTheDoor>, action: Action, job: Job) -> Result<(), Failure> {
     let queue = queue.clone();
     spawn_blocking(move || queue.act(action, &job))
         .await
         .unwrap()
 }
 
-fn read(id: u32) -> Job {
+pub(super) fn read(id: u32) -> Job {
     job_of(&row(id, "pending", "")).unwrap()
 }
 
@@ -144,7 +144,7 @@ async fn a_service_that_says_cups_does_not_answer_is_cups_not_running() {
 #[tokio::test(flavor = "multi_thread")]
 async fn no_service_on_the_bus_is_told_as_that() {
     let bus = PrivateBus::start();
-    let queue = Arc::new(OnBus::over(bus.connect().await));
+    let queue = Arc::new(AtTheDoor::over(bus.connect().await));
     assert_eq!(jobs(&queue).await.unwrap_err(), Failure::ServiceMissing);
     assert_eq!(
         act(&queue, Action::Cancel, read(1)).await.unwrap_err(),
@@ -276,7 +276,7 @@ fn detail(name: &str, default: bool) -> PrinterDetail {
     )
 }
 
-async fn printers(queue: &Arc<OnBus>) -> Result<Printers, Failure> {
+async fn printers(queue: &Arc<AtTheDoor>) -> Result<Printers, Failure> {
     let queue = queue.clone();
     spawn_blocking(move || queue.printers()).await.unwrap()
 }
@@ -321,7 +321,7 @@ async fn no_default_printer_is_none_and_cups_down_or_no_service_are_told() {
     assert_eq!(printers(&queue).await.unwrap_err(), Failure::NotRunning);
 
     let bus = PrivateBus::start();
-    let queue = Arc::new(OnBus::over(bus.connect().await));
+    let queue = Arc::new(AtTheDoor::over(bus.connect().await));
     assert_eq!(printers(&queue).await.unwrap_err(), Failure::ServiceMissing);
 }
 

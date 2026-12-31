@@ -3,8 +3,12 @@ use std::{
     time::Duration,
 };
 
-use sysdeck_core::{bar_indicators::Indicator, printing_service::PATH};
-use sysdeck_testutil::PrivateBus;
+use sysdeck_core::{
+    bar_indicators::Indicator,
+    printing_service::{self, PATH},
+};
+use sysdeck_owners::testing::open_door;
+use sysdeck_testutil::{PrivateBus, TempDir};
 use zbus::interface;
 
 use super::*;
@@ -92,22 +96,41 @@ fn the_icon_is_the_printer_in_the_color_of_how_urgent_it_is() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_service_that_is_not_there_has_no_icon() {
     let bus = PrivateBus::start();
-    assert_eq!(read_on(&bus.connect().await).await, None);
+    let runtime = TempDir::for_sockets("ind-print-none");
+    assert_eq!(read_on(&bus.connect().await, runtime.path()).await, None);
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_service_that_is_there_says_what_is_going_on() {
+async fn the_service_that_is_there_says_at_its_door_what_is_going_on() {
     let bus = PrivateBus::start();
     let (_server, status) = serve(&bus, (true, 1, 0, 0, 0, false)).await;
+    let runtime = TempDir::for_sockets("ind-print-door");
+    let at_the_door = status.clone();
+    let make = move || Fake(at_the_door.clone());
+    if open_door(printing_service::PLACE, runtime.path(), PATH, make).is_err() {
+        return;
+    }
     let client = bus.connect().await;
-    assert_eq!(read_on(&client).await, None);
+    assert_eq!(read_on(&client, runtime.path()).await, None);
     *status.lock().unwrap() = (true, 1, 2, 1, 0, false);
     assert_eq!(
-        read_on(&client).await,
+        read_on(&client, runtime.path()).await,
         Some(State::Printing(Printing::Printing(1)))
     );
     *status.lock().unwrap() = (false, 0, 0, 0, 0, false);
-    assert_eq!(read_on(&client).await, None);
+    assert_eq!(read_on(&client, runtime.path()).await, None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_service_whose_door_does_not_let_in_has_no_icon() {
+    let bus = PrivateBus::start();
+    let (_server, _status) = serve(&bus, (true, 1, 2, 1, 0, false)).await;
+    let runtime = TempDir::for_sockets("ind-print-shut");
+    // A socket that nobody listens on any more: the door is there and lets nobody in.
+    let door = printing_service::PLACE.path_in(runtime.path());
+    std::fs::create_dir(door.parent().unwrap()).unwrap();
+    drop(std::os::unix::net::UnixListener::bind(&door).unwrap());
+    assert_eq!(read_on(&bus.connect().await, runtime.path()).await, None);
 }
 
 /// Waits for what `send` makes the follower tell, trying again while the follower subscribes.

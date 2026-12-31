@@ -42,7 +42,7 @@ pub const ID: &str = "printing";
 
 pub fn panel() -> Box<dyn PanelView> {
     let panel = panel::PrintingPanel::new(
-        Arc::new(backend::Ipp::local().with_queue(Arc::new(queue::OnBus::new()))),
+        Arc::new(backend::Ipp::local().with_queue(Arc::new(queue::AtTheDoor::new()))),
         epoch_seconds,
     );
     Box::new(panel.with_discovery(Arc::new(discovery::Local::system())))

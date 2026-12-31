@@ -1,16 +1,18 @@
-//! The printing indicator: what `sysdeck-printingd` says on the session bus is going on with the
-//! printers of the user. The icon is there only when there is something to see (a job failed in
-//! the last day, a printer needs attention, something is printing or waiting), and is left out
-//! while all is quiet, while CUPS does not answer and while the service is not running: the bar
-//! never reads cupsd, and says nothing of a service that is not there. It is told by the signals
-//! of the service and does not start it. The bar is one of the programs that may ask it
+//! The printing indicator: what `sysdeck-printingd` says at its door is going on with the
+//! printers of the user, and its changes heard on the session bus. The icon is there only when
+//! there is something to see (a job failed in the last day, a printer needs attention, something
+//! is printing or waiting), and is left out while all is quiet, while CUPS does not answer and
+//! while the service is not running: the bar never reads cupsd, and says nothing of a service that
+//! is not there. It does not start it. The bar is one of the programs that may come in at the door
 //! (`sysdeck-owners`).
+
+use std::path::Path;
 
 use futures_lite::{
     StreamExt,
     future::{block_on, race},
 };
-use sysdeck_core::printing_service::{NAME, PrintingProxy, Status};
+use sysdeck_core::printing_service::{self, NAME, PrintingProxy, Status, runtime};
 use tokio::sync::mpsc;
 use zbus::{Connection, fdo::DBusProxy, names::BusName};
 
@@ -40,26 +42,26 @@ pub fn state_of(status: Option<Status>) -> Option<State> {
     Some(State::Printing(shown))
 }
 
-/// The state on `connection`.
-pub async fn read_on(connection: &Connection) -> Option<State> {
-    let bus = DBusProxy::new(connection).await.ok()?;
+/// The state of the service of `session`, whose door is under `runtime`: none if it is not running
+/// (it is not started for the bar), else what it says at its door, which the bar comes in at as
+/// it is.
+pub async fn read_on(session: &Connection, runtime: &Path) -> Option<State> {
+    let bus = DBusProxy::new(session).await.ok()?;
     let name = BusName::try_from(NAME).ok()?;
     if !bus.name_has_owner(name).await.unwrap_or(false) {
         return None;
     }
-    let status = PrintingProxy::new(connection)
+    let service = printing_service::connection(session, runtime, || {})
         .await
-        .ok()?
-        .status()
-        .await
-        .ok();
+        .ok()?;
+    let status = PrintingProxy::new(&service).await.ok()?.status().await.ok();
     state_of(status)
 }
 
 fn read() -> Option<State> {
     block_on(async {
-        let connection = Connection::session().await.ok()?;
-        read_on(&connection).await
+        let session = Connection::session().await.ok()?;
+        read_on(&session, &runtime()?).await
     })
 }
 

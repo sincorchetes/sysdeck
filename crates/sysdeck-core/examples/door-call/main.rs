@@ -11,10 +11,11 @@
 
 use std::{fs::File, process::ExitCode};
 
-use sysdeck_core::{clipboard, keyring};
+use sysdeck_core::{clipboard, keyring, printing_service};
 use zbus::Connection;
 
 mod history;
+mod printing;
 mod vault;
 
 type Failure = Box<dyn std::error::Error>;
@@ -83,6 +84,10 @@ async fn run(words: &[String]) -> Result<String, Failure> {
         clipboard::NAME => {
             let owner = clipboard::connection(&session, &runtime, || {}).await?;
             history::call(&owner, method, args).await
+        }
+        printing_service::NAME => {
+            let owner = printing_service::connection(&session, &runtime, || {}).await?;
+            printing::call(&owner, method, args).await
         }
         other => Err(format!("{other} is not a service this tool comes in at").into()),
     }

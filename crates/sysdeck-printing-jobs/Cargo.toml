@@ -16,6 +16,7 @@ tokio = { workspace = true, features = ["rt-multi-thread", "sync", "macros"] }
 zbus.workspace = true
 
 [dev-dependencies]
+sysdeck-owners = { workspace = true, features = ["testing"] }
 sysdeck-printingd.workspace = true
 sysdeck-testutil.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "sync", "macros", "time"] }
