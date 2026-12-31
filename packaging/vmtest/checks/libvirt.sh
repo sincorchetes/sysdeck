@@ -47,6 +47,11 @@ for file in /etc/libvirt/libvirtd.conf /etc/libvirt/virtqemud.conf; do
     [ -f "$file" ] && echo 'access_drivers = [ "polkit" ]' >>"$file"
 done
 for daemon in libvirtd virtqemud; do systemctl try-restart "$daemon" >/dev/null 2>&1; done
+# Where the daemons are the split ones, the sockets of libvirt itself are those of its proxy.
+if [ -f /etc/libvirt/virtqemud.conf ]; then
+    systemctl enable --now virtproxyd.socket virtproxyd-ro.socket >/dev/null 2>&1
+fi
+note "the sockets of libvirt: $(ls /run/libvirt | grep '^libvirt-sock' | tr '\n' ' ')"
 cp /usr/share/doc/sysdeck/polkit-backup-guest.rules.example /etc/polkit-1/rules.d/61-sysdeck-backup-guest.rules
 sleep 2
 out=$(as_guest virsh -c qemu:///system list --all --name)

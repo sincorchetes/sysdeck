@@ -12,6 +12,7 @@ require {
 	type hugetlbfs_t;
 	type proc_kcore_t;
 	type initctl_t;
+	type virt_etc_t;
 	attribute device_node;
 }
 
@@ -251,6 +252,9 @@ manage_files_pattern(sysdeck_backup_guest_t, sysdeck_backup_guest_run_t, sysdeck
 allow sysdeck_backup_guest_t sysdeck_backup_guest_state_t:dir rw_dir_perms;
 manage_files_pattern(sysdeck_backup_guest_t, sysdeck_backup_guest_state_t, sysdeck_backup_guest_state_t)
 allow sysdeck_backup_guest_t sysdeck_backup_guest_sock_t:sock_file getattr;
+# Whether libvirt asks polkit about each call (`check`, before it serves): its configuration.
+allow sysdeck_backup_guest_t virt_etc_t:dir search_dir_perms;
+allow sysdeck_backup_guest_t virt_etc_t:file read_file_perms;
 
 ########################################
 #
