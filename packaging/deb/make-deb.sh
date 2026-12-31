@@ -7,7 +7,7 @@
 # the build needs:
 #
 #   sudo apt install build-essential clang libclang-dev libpam0g-dev pkg-config linux-libc-dev dpkg-dev \
-#       libseat-dev libinput-dev
+#       libseat-dev libinput-dev libxkbcommon-dev
 set -eu
 
 top=$(cd "$(dirname "$0")/../.." && pwd)
