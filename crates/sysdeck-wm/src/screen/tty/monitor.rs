@@ -3,6 +3,7 @@
 use std::error::Error;
 use std::time::Instant;
 
+use sysdeck_compositor::backend::allocator::Buffer;
 use sysdeck_compositor::backend::allocator::gbm::GbmAllocator;
 use sysdeck_compositor::backend::drm::DrmDeviceFd;
 use sysdeck_compositor::backend::drm::compositor::PrimaryPlaneElement;
@@ -151,6 +152,9 @@ impl Monitor {
             }
         }
         painter.took(started);
+        if let PrimaryPlaneElement::Swapchain(drawn) = &frame.primary_element {
+            painter.timings.drawn_into(Buffer::format(drawn.buffer()));
+        }
         let scanned_out = matches!(frame.primary_element, PrimaryPlaneElement::Element(_));
         painter
             .timings
@@ -162,10 +166,11 @@ impl Monitor {
         let focused = focused_id
             .clone()
             .and_then(|id| states.element_render_state(id));
-        let kind = focused_id.and_then(|id| {
-            let found = elements.iter().find(|element| *element.id() == id);
-            found.map(Element::kind)
-        });
+        let found = focused_id.and_then(|id| elements.iter().find(|element| *element.id() == id));
+        let kind = found.map(Element::kind);
+        // An element with no buffer of its own (its colors are converted) never goes to a plane.
+        let has_buffer = found.map(|element| element.underlying_storage(renderer).is_some());
+        painter.timings.focused_element(has_buffer);
         let candidacy = Candidacy::of(flags, kind);
         let feedback = state.feedback_for(&self.output);
         let tear = self.allow_tearing(state);

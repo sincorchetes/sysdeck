@@ -13,7 +13,10 @@ pub enum Candidacy {
     /// The frame did not allow any plane but the one we draw in (HDR is converted by drawing).
     ScanoutOff,
     /// The element is not marked `ScanoutCandidate`: overlay planes are never tried for it. Only
-    /// the bottom element of the frame, if it fills the screen, is tried on the primary plane.
+    /// the bottom element of the frame, if it fills the screen, is tried on the primary plane, and
+    /// only if its buffer has the format and the modifier of the one we draw into; when it has not,
+    /// the card is not asked and gives no reason. `SYSDECK_WM_TIMINGS` says both: the format drawn
+    /// into on the line of `handed`, the last buffer of the window on the line of its commits.
     NotMarked,
     /// A plane may be tried; if it was not, it was the place in the frame (something above or
     /// below it, a background that is not black) and the card does not say which.

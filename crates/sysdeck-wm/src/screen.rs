@@ -46,6 +46,7 @@ mod dmabuf;
 mod elements;
 mod fate;
 mod fitted;
+mod formats_seen;
 mod latency;
 mod nested;
 mod samples;
