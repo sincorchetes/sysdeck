@@ -7,7 +7,7 @@
 
 phase install
 if [ "$DIST" = rpm ]; then
-    install_sysdeck libvirt-daemon-driver-qemu libvirt-daemon-config-network libvirt-client qemu-kvm-core socat
+    install_sysdeck libvirt-daemon-driver-qemu libvirt-daemon-config-network libvirt-daemon-proxy libvirt-client qemu-kvm-core socat
 else
     install_sysdeck libvirt-daemon-system libvirt-clients socat
 fi
@@ -49,7 +49,7 @@ done
 for daemon in libvirtd virtqemud; do systemctl try-restart "$daemon" >/dev/null 2>&1; done
 # Where the daemons are the split ones, the sockets of libvirt itself are those of its proxy.
 if [ -f /etc/libvirt/virtqemud.conf ]; then
-    systemctl enable --now virtproxyd.socket virtproxyd-ro.socket >/dev/null 2>&1
+    systemctl enable --now virtproxyd.socket virtproxyd-ro.socket 2>&1 | grep -iv created | sed 's/^/   /'
 fi
 note "the sockets of libvirt: $(ls /run/libvirt | grep '^libvirt-sock' | tr '\n' ' ')"
 cp /usr/share/doc/sysdeck/polkit-backup-guest.rules.example /etc/polkit-1/rules.d/61-sysdeck-backup-guest.rules

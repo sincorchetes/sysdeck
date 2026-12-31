@@ -12,7 +12,6 @@ require {
 	type hugetlbfs_t;
 	type proc_kcore_t;
 	type initctl_t;
-	type virt_etc_t;
 	attribute device_node;
 }
 
@@ -252,9 +251,32 @@ manage_files_pattern(sysdeck_backup_guest_t, sysdeck_backup_guest_run_t, sysdeck
 allow sysdeck_backup_guest_t sysdeck_backup_guest_state_t:dir rw_dir_perms;
 manage_files_pattern(sysdeck_backup_guest_t, sysdeck_backup_guest_state_t, sysdeck_backup_guest_state_t)
 allow sysdeck_backup_guest_t sysdeck_backup_guest_sock_t:sock_file getattr;
-# Whether libvirt asks polkit about each call (`check`, before it serves): its configuration.
-allow sysdeck_backup_guest_t virt_etc_t:dir search_dir_perms;
-allow sysdeck_backup_guest_t virt_etc_t:file read_file_perms;
+# libvirt, where its policy is loaded (measured on AlmaLinux 10, packaging/vmtest, check libvirt):
+# whether it asks polkit about each call (`check`, before it serves) is in its configuration; its
+# sockets are those of the one daemon (virtd_t) or of the proxy of the split ones (virtproxyd_t);
+# and whoever is behind them reads the start time of the caller in /proc, to ask polkit about it.
+optional_policy(`
+	gen_require(`
+		type virt_etc_t;
+		type virt_var_run_t;
+		type virtd_t;
+	')
+	allow sysdeck_backup_guest_t virt_etc_t:dir search_dir_perms;
+	allow sysdeck_backup_guest_t virt_etc_t:file read_file_perms;
+	allow sysdeck_backup_guest_t virt_var_run_t:dir search_dir_perms;
+	allow sysdeck_backup_guest_t virt_var_run_t:sock_file write_sock_file_perms;
+	allow sysdeck_backup_guest_t virtd_t:unix_stream_socket connectto;
+	allow virtd_t sysdeck_backup_guest_t:dir search_dir_perms;
+	allow virtd_t sysdeck_backup_guest_t:file read_file_perms;
+')
+optional_policy(`
+	gen_require(`
+		type virtproxyd_t;
+	')
+	allow sysdeck_backup_guest_t virtproxyd_t:unix_stream_socket connectto;
+	allow virtproxyd_t sysdeck_backup_guest_t:dir search_dir_perms;
+	allow virtproxyd_t sysdeck_backup_guest_t:file read_file_perms;
+')
 
 ########################################
 #
