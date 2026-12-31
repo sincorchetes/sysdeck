@@ -1,13 +1,21 @@
-{ pkgs ? import <nixpkgs> { } }:
+{ pkgs ? import <nixpkgs> { }
+  # Where the owner of these tests is: a folder with `door-call`, shared with the virtual machine,
+  # built in the shell of the repository with `cargo build --release -p sysdeck-core --example
+  # door-call` and copied there (it comes in at the door of the service as `/opt/owner/sysdeck`).
+  # The folder is outside the store, so the test is run with its `driver`, outside the sandbox:
+  #   nix build --impure -o /tmp/backups-watch-driver --expr \
+  #     '(import ./nix/tests/backups-watch.nix { }).driver'
+  #   /tmp/backups-watch-driver/bin/nixos-test-driver
+, binDir ? "/home/sincorchetes/Projects/sysdeck-vmbin"
+}:
 
 # `sysdeck-backup-watch` in the session of a user, in front of the **real** service of the system
 # (docs/design/backups.md, "State and alarms"): the unit of `packaging/user` confined as it says, the
-# owners-only methods, the one call it makes on the system bus, and the notices it tells when the records
-# of the calendar say a backup is late or fails, each at most once in a day and with no name in it. The
-# states are made by writing the records that the runs leave, and the notices are heard by a notification
-# server of the test on the session bus. The bar itself is not here (it needs a compositor): what it reads
-# is `Status`, which this tries.
-#   nix-build nix/tests/backups-watch.nix
+# owners-only methods at its door, the one call it makes on the system bus, and the notices it tells
+# when the records of the calendar say a backup is late or fails, each at most once in a day and with
+# no name in it. The states are made by writing the records that the runs leave, and the notices are
+# heard by a notification server of the test on the session bus. The bar itself is not here (it needs
+# a compositor): what it reads is `Status`, which this tries.
 pkgs.testers.runNixOSTest {
   name = "sysdeck-backups-watch";
 
@@ -67,6 +75,7 @@ pkgs.testers.runNixOSTest {
       (pkgs.python3.withPackages (p: [ p.dbus-next ]))
     ];
     virtualisation.memorySize = 2048;
+    virtualisation.sharedDirectories.bin = { source = binDir; target = "/mnt/bin"; };
   };
 
   testScript = ''
@@ -76,7 +85,8 @@ pkgs.testers.runNixOSTest {
     ENV = "XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"
     alice = lambda cmd: machine.succeed("su alice -s /run/current-system/sw/bin/bash -c " + shlex.quote(f"export {ENV}; {cmd}"))
     alice_status = lambda cmd: machine.execute("su alice -s /run/current-system/sw/bin/bash -c " + shlex.quote(f"export {ENV}; {cmd} 2>&1"))
-    # The program the service accepts as one of sysdeck: its name and being root's decide it.
+    # The program the service lets in at its door as one of sysdeck: its name and being root's decide
+    # it. It makes one call, as `busctl call` would.
     OWNER = "/opt/owner/sysdeck"
     STATUS = f"{OWNER} --user call org.sysdeck.BackupWatch1 /org/sysdeck/BackupWatch1 org.sysdeck.BackupWatch1 Status"
     HISTORY = "/var/lib/sysdeck-backup"
@@ -130,7 +140,9 @@ pkgs.testers.runNixOSTest {
     machine.wait_for_unit("multi-user.target")
     machine.wait_until_succeeds("loginctl list-sessions | grep -q alice", timeout=60)
     machine.wait_for_unit("user@1000.service")
-    machine.succeed("mkdir -p /opt/owner && chmod 755 /opt/owner && install -m755 $(readlink -f $(command -v busctl)) " + OWNER)
+    machine.succeed("mkdir -p /opt/owner /opt/other && chmod 755 /opt/owner /opt/other && install -m755 /mnt/bin/door-call " + OWNER)
+    # The same program under a name that is not one of sysdeck: the door does not let it in.
+    machine.succeed("install -m755 /mnt/bin/door-call /opt/other/caller")
     machine.succeed("rm -f /tmp/notices; touch /tmp/notices; chown alice /tmp/notices")
     alice("systemd-run --user --unit=fake-notify python3 /etc/fake-notify.py")
     machine.wait_until_succeeds(f"su alice -s /run/current-system/sw/bin/bash -c {shlex.quote(f'export {ENV}; busctl --user list | grep -q org.freedesktop.Notifications')}", timeout=30)
@@ -169,13 +181,20 @@ pkgs.testers.runNixOSTest {
         journal = machine.succeed("journalctl _UID=1000 --no-pager | grep sysdeck-backup-watch || true")
         finding("confined", [l for l in journal.splitlines() if "write" in l][-1:])
         assert "it can write only in its own folder" in journal, journal
+        # The door is a folder of the user alone, made before the service confined itself.
+        assert "the owners come in at /run/user/1000/sysdeck-backup-watch/door.sock" in journal, journal
+        assert machine.succeed("stat -c %a /run/user/1000/sysdeck-backup-watch").strip() == "700"
         folder = machine.succeed("stat -c '%a %U' /home/alice/.local/state/sysdeck").strip()
         assert folder == "700 alice", folder
     attempt("2. it starts confined, reads the real service, and has a folder of its own that only it enters", it_starts_confined_and_writes_only_its_folder)
 
     def only_programs_of_sysdeck_may_ask():
         out = alice_status("busctl --user call org.sysdeck.BackupWatch1 /org/sysdeck/BackupWatch1 org.sysdeck.BackupWatch1 Status")
-        assert out[0] != 0 and "is not a program of sysdeck" in out[1], out
+        # On the bus every call is told that the owners come in at the door.
+        assert out[0] != 0 and "door" in out[1], out
+        # At the door, a program that is not one of sysdeck is not let in.
+        out = alice_status("/opt/other/caller --user call org.sysdeck.BackupWatch1 /org/sysdeck/BackupWatch1 org.sysdeck.BackupWatch1 Status")
+        assert out[0] != 0, out
         assert alice(STATUS).strip(), "an owner is refused"
     attempt("3. only the programs of sysdeck may ask it", only_programs_of_sysdeck_may_ask)
 

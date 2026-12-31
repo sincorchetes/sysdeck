@@ -1,16 +1,19 @@
-//! The backups indicator: how `sysdeck-backup-watch` says the system backups stand, which is a
-//! summary of numbers and **no name** (`sysdeck_core::backups::summary`). The icon is there only
-//! when something is backed up (the service of the system says there is a source), and is left out
-//! while the service of the session is not running: the bar never asks the service of the system and
-//! never starts anything. It is told by the signal `Changed` of the service and by it coming or
-//! going. The bar is one of the programs that may ask it (`sysdeck-owners`).
+//! The backups indicator: how `sysdeck-backup-watch` says at its door the system backups stand,
+//! which is a summary of numbers and **no name** (`sysdeck_core::backups::summary`). The icon is
+//! there only when something is backed up (the service of the system says there is a source), and
+//! is left out while the service of the session is not running: the bar never asks the service of
+//! the system and never starts anything. It is told by the signal `Changed` of the service on the
+//! session bus and by it coming or going. The bar is one of the programs that may come in at the
+//! door (`sysdeck-owners`).
+
+use std::path::Path;
 
 use futures_lite::{
     StreamExt,
     future::{block_on, race},
 };
 use sysdeck_core::{
-    backup_watch::{BackupWatchProxy, NAME, Status},
+    backup_watch::{self, BackupWatchProxy, NAME, Status, runtime},
     backups::summary::{Health, Maintenance, Summary},
 };
 use tokio::sync::mpsc;
@@ -58,14 +61,19 @@ pub fn state_of(status: Option<Status>) -> Option<State> {
     Some(State::Backups(shown))
 }
 
-/// The state on `connection`.
-pub async fn read_on(connection: &Connection) -> Option<State> {
-    let bus = DBusProxy::new(connection).await.ok()?;
+/// The state of the service of `session`, whose door is under `runtime`: none if it is not running
+/// (it is not started for the bar), else what it says at its door, which the bar comes in at as
+/// it is.
+pub async fn read_on(session: &Connection, runtime: &Path) -> Option<State> {
+    let bus = DBusProxy::new(session).await.ok()?;
     let name = BusName::try_from(NAME).ok()?;
     if !bus.name_has_owner(name).await.unwrap_or(false) {
         return None;
     }
-    let status = BackupWatchProxy::new(connection)
+    let service = backup_watch::connection(session, runtime, || {})
+        .await
+        .ok()?;
+    let status = BackupWatchProxy::new(&service)
         .await
         .ok()?
         .status()
@@ -76,8 +84,8 @@ pub async fn read_on(connection: &Connection) -> Option<State> {
 
 fn read() -> Option<State> {
     block_on(async {
-        let connection = Connection::session().await.ok()?;
-        read_on(&connection).await
+        let session = Connection::session().await.ok()?;
+        read_on(&session, &runtime()?).await
     })
 }
 
@@ -135,3 +143,6 @@ pub const SESSION_BUS: Server = Server { read, follow };
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod bus_tests;

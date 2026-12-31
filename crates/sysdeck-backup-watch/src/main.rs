@@ -1,13 +1,13 @@
 //! `sysdeck-backup-watch`: how the system backups stand, for the user of the session. It asks the
 //! service of the system for a summary (numbers, no name), tells the programs of sysdeck where the
-//! user acts and nobody else, and tells the user when a backup fails or is late. See
+//! user acts, at its door, and nobody else, and tells the user when a backup fails or is late. See
 //! `docs/design/backups.md`, "State and alarms".
 
 use std::{
     env,
     error::Error,
     fs,
-    os::unix::fs::DirBuilderExt,
+    os::unix::{fs::DirBuilderExt, net::UnixListener},
     path::PathBuf,
     sync::{Arc, Mutex},
 };
@@ -16,15 +16,18 @@ use sysdeck_backup_watch::{
     ask::OnBus as OnSystem,
     follow::{Follower, unix_now},
     notices::Notices,
-    owners::{on_the_bus, start_probe},
+    owners::start_probe,
     say::OnBus,
     service::{NAME, PATH, Published, Service, announce},
     settings::OfUser,
     told::{Store, state_folder},
 };
 use sysdeck_confine::confine_or_stop;
-use sysdeck_core::{hardening::keep_memory_private, locale::resolve_locale};
-use sysdeck_owners::Probe;
+use sysdeck_core::{backup_watch::PLACE, hardening::keep_memory_private, locale::resolve_locale};
+use sysdeck_owners::{
+    CameIn, OnlyAtTheDoor, Probe,
+    door::{host::serve_owners, place::path_of},
+};
 use tokio::{
     signal::unix::{SignalKind, signal},
     sync::mpsc,
@@ -45,22 +48,38 @@ fn main() -> Result<(), Box<dyn Error>> {
         .recursive(true)
         .mode(0o700)
         .create(&folder)?;
-    // Before Landlock: the probe is outside the domain, which is what lets it read `/proc/<pid>/exe`.
+    // Before Landlock: the probe is outside the domain, which is what lets it read `/proc/<pid>/exe`,
+    // and the socket of the door is made in its folder, where the service writes nothing afterwards.
     let probe = start_probe();
+    let door = PLACE.open()?;
+    eprintln!(
+        "sysdeck-backup-watch: the owners come in at {}",
+        path_of(&door).unwrap_or_default().display()
+    );
     eprintln!("sysdeck-backup-watch: {}", confine_or_stop(Some(&folder))?);
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?
-        .block_on(serve(probe, folder))
+        .block_on(serve(probe, door, folder))
 }
 
-async fn serve(probe: Arc<Probe>, folder: PathBuf) -> Result<(), Box<dyn Error>> {
+async fn serve(
+    probe: Arc<Probe>,
+    door: UnixListener,
+    folder: PathBuf,
+) -> Result<(), Box<dyn Error>> {
     let published = Arc::new(Mutex::new(Published::default()));
     let session = sysdeck_serving::session().await?;
-    let service = Service::new(
-        published.clone(),
-        Arc::new(on_the_bus(session.clone(), probe)),
-    );
+    let at_the_door = published.clone();
+    tokio::spawn(serve_owners(
+        door,
+        probe,
+        "sysdeck-backup-watch",
+        PATH,
+        move || Service::new(at_the_door.clone(), Arc::new(CameIn)),
+    ));
+    // On the bus every call is told that the owners come in at the door.
+    let service = Service::new(published.clone(), Arc::new(OnlyAtTheDoor));
     session.object_server().at(PATH, service).await?;
     session.request_name(NAME).await?;
     let (changes, changed) = mpsc::unbounded_channel();

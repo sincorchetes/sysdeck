@@ -1,13 +1,14 @@
-//! `org.sysdeck.BackupWatch1` on the session bus. **Every method is for owners only** (the panel and
-//! the bar). What it says is the summary that the service of the system gave, which has no name in
-//! it, and whether that service answered the last time it was asked.
+//! `org.sysdeck.BackupWatch1`. **Every method is for owners only** (the panel and the bar), who
+//! come in at the door of the service; on the session bus every call is refused and only the
+//! signal is said. What it says is the summary that the service of the system gave, which has no
+//! name in it, and whether that service answered the last time it was asked.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use sysdeck_core::backup_watch::Status;
 pub use sysdeck_core::backup_watch::{NAME, PATH};
 use sysdeck_core::backups::summary::Summary;
-use sysdeck_owners::{Owners, reason};
+use sysdeck_owners::{Owners, door::caller, reason};
 use tokio::sync::mpsc::UnboundedReceiver;
 use zbus::{Connection, DBusError, interface, message::Header, object_server::SignalEmitter};
 
@@ -41,10 +42,8 @@ impl Service {
 
     /// Lets the call through if its sender is an owner.
     async fn enter(&self, header: &Header<'_>) -> Result<(), Failure> {
-        let Some(sender) = header.sender() else {
-            return Err(Failure::NotOwner("the call has no sender".into()));
-        };
-        self.owners.check(sender.as_str()).await.map_err(|denied| {
+        let sender = caller(header);
+        self.owners.check(sender).await.map_err(|denied| {
             let why = reason(&denied);
             eprintln!("sysdeck-backup-watch: {sender} is refused: {why}");
             Failure::NotOwner(why)

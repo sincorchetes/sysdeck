@@ -15,6 +15,12 @@ RestartSec=5
 # the keyring has its own in, and both make it with this mode.
 StateDirectory=sysdeck
 StateDirectoryMode=0700
+# The folder of its door, $XDG_RUNTIME_DIR/sysdeck-backup-watch, for the user alone and gone with
+# the service: the owners come in there and not by the bus (docs/design/keyring.md, "The door").
+# The service makes the socket in it before it confines itself; systemd keeps the folder writable
+# under ProtectSystem=strict and ReadOnlyPaths=/run, and tells it in $RUNTIME_DIRECTORY.
+RuntimeDirectory=sysdeck-backup-watch
+RuntimeDirectoryMode=0700
 
 # It talks to the session bus (its own name and the notices) and to the system bus, and to the system
 # bus only to call `Summary` of `org.sysdeck.Backups1`, which says numbers and no name, all local
