@@ -503,9 +503,9 @@ bounds (decided with the user's review):
 
 **What this leaves open:** an owner that leaks its bus socket to a child that makes itself non-dumpable and calls with it rides the verdict. The same program could always have called the service itself, since it is an owner; it is the weakness of finding 12 of `toctou-audit.md` (the trust is in the connection), not a new one. The owners do not hand their sockets to anybody (`CLOEXEC`).
 
-## Who holds the connection: the door of the keyring (N-01, designed 2026-12-30, parts 1 to 4 built)
+## Who holds the connection: the door of the keyring (N-01, designed 2026-12-30, parts 1 to 5 built)
 
-**Decided with the owner 2026-12-30.** Built: the door and the new looks of the probe, in `sysdeck-owners` (pull request 1 below), the keyring with its owners over it (pull request 2), the prompter over it (3), and of the other services (4) the clipboard, printing and the watch of the backups. Not built: the option of `ptrace_scope` (5).
+**Decided with the owner 2026-12-30.** Built: the door and the new looks of the probe, in `sysdeck-owners` (pull request 1 below), the keyring with its owners over it (pull request 2), the prompter over it (3), and of the other services (4) the clipboard, printing and the watch of the backups. And the option of `ptrace_scope` (5).
 
 ### What was found
 
@@ -586,7 +586,7 @@ So there is nothing left to remember by connection: the identity is the handshak
 
 1. **An ancestor that writes into the owner during its first milliseconds.**
    - A program that starts an owner can write to its memory through `/proc/<pid>/mem`, or trace it, between the `exec` and the moment it makes its memory private. `ptrace_scope` 1, the default of most distributions, lets an ancestor do it. A write leaves no trace in `TracerPid` or `maps`.
-   - `kernel.yama.ptrace_scope = 2` closes it, because writes to `/proc/<pid>/mem` need the same right as `ptrace`. That is a policy of the machine (it also stops `gdb` and `strace` of the user), so it is proposed as an option of the NixOS module, off by default. The docs say what it buys.
+   - `kernel.yama.ptrace_scope = 2` closes it, because writes to `/proc/<pid>/mem` need the same right as `ptrace`. That is a policy of the machine (it also stops `gdb` and `strace` of the user), so it is an option of the NixOS module, off by default (`programs.sysdeck.ptraceAdminOnly.enable`, pull request 5 below).
 2. **A program that drives the panel** through the terminal it runs in. It sees what the panel shows, as before.
 3. **The Secret Service.** Its clients are any program that speaks the specification, on the bus, and the same `exec` gets a program the grants of another one. A client of the specification cannot be moved to the door. It stays off by default, and its section must say that its grants hold against a program that only speaks D-Bus, not against one that starts the granted program itself.
 4. **Root, and the kernel.**
@@ -623,7 +623,7 @@ So there is nothing left to remember by connection: the identity is the handshak
    - **Shared pieces.** `sysdeck_owners::door::let_in` (the knock on a thread, for a client that puts D-Bus on the socket itself) and `sysdeck_owners::testing` (feature `testing`: a probe in the test program, used by the tests of the core, the keyring and the window).
    - **The tests.** In the keyring, the seat (`prompt/inside_tests.rs`) and the prompter at the door with the real handshake (`door/prompter_tests.rs`: started and asked, not awaited and sent away, not the installed file and not let in). In the window (`door/tests.rs`): no keyring and no knock, in and asked, and a door that another process listens on is not the keyring's. The test of N-01 against the bus became `a_box_on_the_bus_is_never_asked_for_the_password`.
 4. **The other services that `sysdeck-owners` guards**, one in each PR: the clipboard (`sysdeck-clipboardd` and its boxes; built 2026-12-31, `clipboard.md`, "State"), printing (`sysdeck-printingd`, the panel, the bar and the jobs box; built 2026-12-31, `printing.md`, "Built") and the watch of the backups (`sysdeck-backup-watch` and the bar; built 2026-12-31, `backups.md`, "State and alarms"). The pieces they share moved out of the keyring into `sysdeck-owners` with the first: `door::place` (where a door is, the folder of the user alone, the start through the bus and the wait for the socket, on the thread that knocks) and `door::host` (`serve_owners`, and the side of the service of D-Bus peer to peer); `door::caller` names a call that came at the door in the journal.
-5. **The option `ptrace_scope = 2`** of the NixOS module, off by default, with what it costs.
+5. **The option `ptrace_scope = 2`** of the NixOS module, off by default, with what it costs (built 2026-12-31): `programs.sysdeck.ptraceAdminOnly.enable` (`nix/ptrace-module.nix`) sets `kernel.yama.ptrace_scope = 2`. Only a process with `CAP_SYS_PTRACE` may then trace another or write to its memory through `/proc/<pid>/mem`, so a program of the user can no longer write into an owner it started before the owner makes its memory private (point 1 of "What it leaves open"). It costs the user `gdb`, `strace` and every debugger run as the user, also on a program the debugger starts, and the crash handlers that trace their own program (`PR_SET_PTRACER` no longer counts). Reading `/proc/<pid>/exe`, which the probe does, needs no more than before (the check of Yama is only for attaching), so the owners are still told. A value that the Sysctl panel writes to `/etc/sysctl.d/90-sysdeck.conf` comes after the one of NixOS and wins at the next boot. **Tests:** `nix/tests/ptrace-scope.nix`, two machines, one with the option and one without: with it a write to the memory of a child of the user is `Permission denied`, without it the write is let through, and on both the user still reads which file another of its programs runs.
 
 This section went to the repository with pull requests 1 to 3, together.
 
