@@ -1,10 +1,9 @@
-//! Who may talk to `org.sysdeck.BackupWatch1`: the programs of sysdeck where the user acts (the rule
-//! is `sysdeck-owners`'s) and, of them, these.
+//! Who may come in at the door of `org.sysdeck.BackupWatch1`: the programs of sysdeck where the
+//! user acts (the rule is `sysdeck-owners`'s) and, of them, these.
 
 use std::sync::Arc;
 
-use sysdeck_owners::{OnTheBus, Probe, ROOT};
-use zbus::Connection;
+use sysdeck_owners::{Probe, ROOT};
 
 /// The TUI and the window, which hold the panel, and the bar, which has the icon.
 pub const OWNERS: [&str; 3] = ["sysdeck", "sysdeck-window", "sysdeck-bar"];
@@ -19,11 +18,6 @@ const SERVICE: &str = "backup-watch";
 pub fn start_probe() -> Arc<Probe> {
     let socket = sysdeck_owners::socket_of(SERVICE);
     Arc::new(Probe::start_through(socket.as_deref(), ROOT, &OWNERS))
-}
-
-/// The daemon of the session bus, with the owners of the service.
-pub fn on_the_bus(connection: Connection, probe: Arc<Probe>) -> OnTheBus {
-    OnTheBus::new(connection, probe)
 }
 
 #[cfg(test)]
@@ -75,6 +69,8 @@ mod tests {
         assert!(has("Requires=sysdeck-owners-backup-watch.socket"));
         assert!(has("StateDirectory=sysdeck"));
         assert!(has("StateDirectoryMode=0700"));
+        assert!(has("RuntimeDirectory=sysdeck-backup-watch"));
+        assert!(has("RuntimeDirectoryMode=0700"));
     }
 
     #[test]
