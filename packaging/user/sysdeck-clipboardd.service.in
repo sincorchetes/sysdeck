@@ -10,6 +10,12 @@ BusName=org.sysdeck.Clipboard1
 ExecStart=@BINDIR@/sysdeck-clipboardd
 Restart=on-failure
 RestartSec=5
+# The folder of its door, $XDG_RUNTIME_DIR/sysdeck-clipboard, for the user alone and gone with the
+# service: the owners come in there and not by the bus (docs/design/keyring.md, "The door"). The
+# service makes the socket in it before it confines itself; systemd keeps the folder writable
+# under ProtectSystem=strict and ReadOnlyPaths=/run, and tells it in $RUNTIME_DIRECTORY.
+RuntimeDirectory=sysdeck-clipboard
+RuntimeDirectoryMode=0700
 
 # It talks to the session bus and to the compositor, and writes nothing: the history is only in
 # memory (the service also confines itself with Landlock so that it can write nowhere).

@@ -30,7 +30,7 @@ mod proven;
 pub mod serve;
 mod wire;
 
-#[cfg(feature = "testing")]
+#[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
 pub use bus::OnTheBus;

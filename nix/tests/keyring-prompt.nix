@@ -2,7 +2,7 @@
   # Where the programs are: a folder with `sysdeck-keyringd` and `sysdeck-keyring-prompt`, shared
   # with the virtual machine. Built in the shell of the repository with
   # `cargo build --release -p sysdeck-keyringd -p sysdeck-owners -p sysdeck-keyring-prompt` and
-  # `cargo build --release -p sysdeck-keyringd --example door-call` (the owner of these tests), and copied there
+  # `cargo build --release -p sysdeck-core --example door-call` (the owner of these tests), and copied there
   # (optimized, as they are installed: the keyring reads the whole file of the window that asks while
   # the window waits 5 s for it, and a build that is not optimized is too big for that). The folder is
   # outside the store, so the test is run with its `driver` (not `nix build` of the test):

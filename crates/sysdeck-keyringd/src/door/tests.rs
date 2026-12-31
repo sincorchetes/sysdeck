@@ -2,9 +2,14 @@
 //! prompter (a probe of the test tells it, as the user's own build standing in for root's), and
 //! the interfaces of the owners answer on what came in. On the bus the same calls are refused.
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
 
-use futures_util::future::BoxFuture;
+use futures_util::{StreamExt, future::BoxFuture};
 use sysdeck_core::keyring::{KeyringProxy, door as place};
 use sysdeck_owners::{
     CameIn, OnlyAtTheDoor, door,
@@ -148,6 +153,3 @@ async fn an_owner_comes_in_at_the_door_and_the_bus_lets_nobody_in() {
 
 #[path = "prompter_tests.rs"]
 mod prompter_tests;
-
-#[path = "place_tests.rs"]
-mod place_tests;

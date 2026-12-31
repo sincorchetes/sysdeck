@@ -1,7 +1,11 @@
 //! Writing a change to the file, on a task of its own: the disk is not touched on the thread
 //! that draws.
 
-use sysdeck_core::{clipboard::ClipboardProxy, config::Store, printing_service::PrintingProxy};
+use sysdeck_core::{
+    clipboard::{self, ClipboardProxy},
+    config::Store,
+    printing_service::PrintingProxy,
+};
 use sysdeck_panel::Job;
 use tokio::task;
 use zbus::Connection;
@@ -39,7 +43,11 @@ pub fn save(store: Store, change: Change) -> Job {
             && let Ok(session) = Connection::session().await
         {
             match reader {
-                Reader::Clipboard => reload_clipboard(&session).await,
+                // The history is told at its door, which the TUI comes in at as it is.
+                Reader::Clipboard => match clipboard::reach(&session, || {}).await {
+                    Ok(history) => reload_clipboard(&history).await,
+                    Err(_) => false,
+                },
                 Reader::Printing => reload_printing(&session).await,
             };
         }

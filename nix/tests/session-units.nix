@@ -97,6 +97,9 @@ pkgs.testers.runNixOSTest {
         print(result, journal)
         assert "status=218" not in journal and "CAPABILITIES" not in journal, journal
         assert "SIGSYS" not in journal and "core-dump" not in journal, journal
+        # Its door was made, before it confined itself, in the folder that systemd made for it.
+        said = machine.succeed("journalctl _UID=1000 --no-pager | grep -F 'sysdeck-clipboardd: the owners come in at' || true")
+        assert "/run/user/1000/sysdeck-clipboard/door.sock" in said, said
 
     def clipboard_probe_is_a_unit_of_the_session():
         # The clipboard lives in a namespace of its own, so the probe that reads /proc is a unit of
@@ -106,7 +109,7 @@ pkgs.testers.runNixOSTest {
         assert machine.succeed(f"stat -c '%a %U' {sock}").strip() == "600 alice"
         assert machine.succeed("stat -c %a /run/user/1000/sysdeck-owners").strip() == "700"
         text = alice("systemctl --user cat sysdeck-clipboardd.service")
-        for line in ("ProtectSystem=strict", "ProtectHome=read-only", "PrivateTmp=true", "Requires=sysdeck-owners-clipboardd.socket"):
+        for line in ("ProtectSystem=strict", "ProtectHome=read-only", "PrivateTmp=true", "Requires=sysdeck-owners-clipboardd.socket", "RuntimeDirectory=sysdeck-clipboard", "RuntimeDirectoryMode=0700"):
             assert line in text, (line, text)
         probe = alice("systemctl --user cat sysdeck-owners-clipboardd@.service")
         assert "/nix/store/" in probe and "--client sysdeck-clipboardd 0 sysdeck sysdeck-window" in probe, probe

@@ -1,12 +1,16 @@
 //! The clipboard indicator: whether the history keeps what is copied, read from
-//! `sysdeck-clipboardd` on the session bus. It does not start the service: with the service not
-//! running there is no icon. The bar is one of the programs that may ask it (`sysdeck-owners`).
+//! `sysdeck-clipboardd` at its door, and its changes heard on the session bus. It does not start
+//! the service: with the service not running there is no icon. The bar is one of the programs that
+//! may come in at the door (`sysdeck-owners`).
+
+use std::path::Path;
 
 use futures_lite::{
     StreamExt,
     future::{block_on, race},
 };
-use sysdeck_core::clipboard::{ClipboardProxy, NAME};
+
+use sysdeck_core::clipboard::{self, ClipboardProxy, NAME, runtime};
 use tokio::sync::mpsc;
 use zbus::{Connection, fdo::DBusProxy, names::BusName};
 
@@ -26,14 +30,17 @@ pub fn state_of(paused: Option<bool>) -> Option<State> {
     })
 }
 
-/// The state on `connection`.
-pub async fn read_on(connection: &Connection) -> Option<State> {
-    let bus = DBusProxy::new(connection).await.ok()?;
+/// The state of the history of `session`, whose door is under `runtime`: none if it is not
+/// running (it is not started for the bar), else what it says at its door, which the bar comes in
+/// at as it is.
+pub async fn read_on(session: &Connection, runtime: &Path) -> Option<State> {
+    let bus = DBusProxy::new(session).await.ok()?;
     let name = BusName::try_from(NAME).ok()?;
     if !bus.name_has_owner(name).await.unwrap_or(false) {
         return None;
     }
-    let paused = ClipboardProxy::new(connection)
+    let history = clipboard::connection(session, runtime, || {}).await.ok()?;
+    let paused = ClipboardProxy::new(&history)
         .await
         .ok()?
         .paused()
@@ -44,8 +51,8 @@ pub async fn read_on(connection: &Connection) -> Option<State> {
 
 fn read() -> Option<State> {
     block_on(async {
-        let connection = Connection::session().await.ok()?;
-        read_on(&connection).await
+        let session = Connection::session().await.ok()?;
+        read_on(&session, &runtime()?).await
     })
 }
 

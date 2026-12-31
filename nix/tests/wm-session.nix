@@ -1,8 +1,16 @@
-{ pkgs }:
+{ pkgs
+  # Where `door-call` is, the owner that asks the clipboard history at its door: a folder shared
+  # with the virtual machine, built in the shell of the repository with
+  # `cargo build --release -p sysdeck-core --example door-call` and copied there.
+, binDir ? "/home/sincorchetes/Projects/sysdeck-vmbin"
+}:
 
 # The whole way in a virtual machine: log in on the screen of sysdeck, land in `sysdeck-wm`,
-# lock, unlock, leave and see the login screen again. Run it with:
-#   nix build --impure --expr 'import ./nix/tests/wm-session.nix { pkgs = import <nixpkgs> { }; }'
+# lock, unlock, leave and see the login screen again. The folder of `door-call` is outside the
+# store, so the test is run with its `driver`, outside the sandbox:
+#   nix build --impure -o /tmp/wm-session-driver --expr \
+#     '(import ./nix/tests/wm-session.nix { pkgs = import <nixpkgs> { }; }).driver'
+#   /tmp/wm-session-driver/bin/nixos-test-driver
 pkgs.testers.runNixOSTest {
   name = "sysdeck-wm-session";
 
@@ -32,6 +40,7 @@ pkgs.testers.runNixOSTest {
       "-vga none -device virtio-gpu-pci -device virtio-mouse-pci"
       "-audiodev none,id=snd0 -device intel-hda -device hda-duplex,audiodev=snd0"
     ];
+    virtualisation.sharedDirectories.bin = { source = binDir; target = "/mnt/bin"; };
   };
 
   testScript = ''
@@ -89,9 +98,17 @@ pkgs.testers.runNixOSTest {
     machine.screenshot("pasted")
 
     # `sysdeck-clipboardd` follows the selection through `wlr-data-control` (the toolkit's
-    # `data_control`) and keeps it. It is asked as one of sysdeck's own programs: a copy of `busctl`
-    # named `sysdeck`, in a folder that only root writes.
-    machine.succeed("mkdir -p /opt/owner && chmod 755 /opt/owner && install -m755 $(readlink -f $(command -v busctl)) /opt/owner/sysdeck")
+    # `data_control`) and keeps it. It is asked as one of sysdeck's own programs, at its door:
+    # `door-call` named `sysdeck`, in a folder that only root writes.
+    machine.succeed("mkdir -p /opt/owner && chmod 755 /opt/owner && install -m755 /mnt/bin/door-call /opt/owner/sysdeck")
+    # The door is a folder of the user alone, and a program that only speaks D-Bus is told that
+    # the owners come in there.
+    machine.wait_until_succeeds("stat -c %a /run/user/$(id -u alice)/sysdeck-clipboard | grep -qx 700", timeout=30)
+    refused = machine.fail(
+        f"su alice -c '{runtime} busctl --user call org.sysdeck.Clipboard1 "
+        "/org/sysdeck/Clipboard1 org.sysdeck.Clipboard1 List u 10' 2>&1"
+    )
+    assert "door" in refused, refused
     history = (
         f"su alice -c '{runtime} /opt/owner/sysdeck --user call org.sysdeck.Clipboard1 "
         "/org/sysdeck/Clipboard1 org.sysdeck.Clipboard1 List u 10'"
