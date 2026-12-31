@@ -8,7 +8,13 @@ Description=Freezes the libvirt guests of the system backups of sysdeck while a 
 # serves nothing unless it says that polkit is asked about each call. It is `libvirt-asks-polkit`
 # only where that file is not there to be read and whoever builds the system makes sure of the line
 # (NixOS, whose module does).
-ExecStart=@LIBEXECDIR@/sysdeck-backup-guest-run serve @LIBVIRT@
+# The configuration is read before the program serves, by itself and with `!`: as root, so that a
+# file that only root may read is read (AlmaLinux ships it `0600`), and with everything else of this
+# unit, no capability among it. If it says no, the program that serves is never started, and the
+# connection is closed. The program that serves is then told, and does not read it again: as its
+# own user it could not, there. (Measured on Debian 13 and AlmaLinux 10, packaging/vmtest.)
+ExecStartPre=!@LIBEXECDIR@/sysdeck-backup-guest-run check @LIBVIRT@
+ExecStart=@LIBEXECDIR@/sysdeck-backup-guest-run serve libvirt-asks-polkit
 # Whatever way it ends (it is done, it fails, it is stopped, it is killed, it runs out of time) a
 # guest that a run froze and could not thaw is thawed from the journal of the run. The `-` is so that
 # a sweep that leaves something frozen does not make the unit that already ended fail: what it says

@@ -17,8 +17,8 @@ work=${SYSDECK_VMTEST_DIR:-$top/target/vmtest}
 
 distro=${1:-}
 case "$distro" in
-debian) image=debian.qcow2 checks="services backups-mount zfs" ;;
-almalinux) image=almalinux.qcow2 checks="services selinuxd zfs" ;;
+debian) image=debian.qcow2 checks="services backups-mount zfs polkit libvirt" ;;
+almalinux) image=almalinux.qcow2 checks="services selinuxd zfs polkit libvirt" ;;
 *)
     echo "usage: $0 debian|almalinux [--packages DIR] [CHECK...]" >&2
     exit 64
