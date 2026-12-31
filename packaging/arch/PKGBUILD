@@ -17,7 +17,7 @@ url='https://github.com/sincorchetes/sysdeck'
 license=(GPL-3.0-or-later)
 # rustables (nftables over netlink) makes its bindings with bindgen while it builds, and the login
 # manager links PAM.
-makedepends=(cargo clang pkgconf make linux-api-headers pam seatd libinput)
+makedepends=(cargo clang pkgconf make linux-api-headers pam seatd libinput libxkbcommon)
 # The C that some crates compile cannot be linked with makepkg's LTO.
 options=('!lto' '!debug')
 

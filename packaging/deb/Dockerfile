@@ -5,7 +5,7 @@ FROM ${BASE}
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         build-essential ca-certificates clang curl dpkg-dev libclang-dev linux-libc-dev libpam0g-dev pkg-config \
-        libseat-dev libinput-dev
+        libseat-dev libinput-dev libxkbcommon-dev
 
 # The distribution's rustc is too old.
 ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:$PATH

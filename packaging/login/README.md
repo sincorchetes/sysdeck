@@ -15,8 +15,8 @@ processor, so no compositor and no Vulkan are installed for it):
 
 | System | Command |
 | --- | --- |
-| AlmaLinux 10 | `dnf install epel-release && dnf config-manager --set-enabled crb && dnf install git gcc pkgconf pam-devel libseat-devel libinput-devel libxkbcommon dejavu-sans-mono-fonts policycoreutils selinux-policy-devel make` |
-| Debian / Ubuntu | `apt install sway gcc pkg-config libpam0g-dev libseat-dev libinput-dev libxkbcommon0 apparmor-utils` |
+| AlmaLinux 10 | `dnf install epel-release && dnf config-manager --set-enabled crb && dnf install git gcc pkgconf pam-devel libseat-devel libinput-devel libxkbcommon-devel dejavu-sans-mono-fonts policycoreutils selinux-policy-devel make` |
+| Debian / Ubuntu | `apt install sway gcc pkg-config libpam0g-dev libseat-dev libinput-dev libxkbcommon-dev apparmor-utils` |
 | Arch | `pacman -S sway gcc pkgconf pam seatd libinput libxkbcommon` |
 
 Rust comes from [rustup](https://rustup.rs). You also need a session to log into: any Wayland

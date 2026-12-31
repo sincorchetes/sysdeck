@@ -33,6 +33,8 @@ BuildRequires:  pam-devel
 # The kiosk of the login screen links libseat (the seat) and libinput (the keys).
 BuildRequires:  pkgconfig(libseat)
 BuildRequires:  pkgconfig(libinput)
+# The window that the kiosk shows (sysdeck-softwindow) links xkbcommon (the keymap).
+BuildRequires:  pkgconfig(xkbcommon)
 # The policy of SELinux of the services, which is compiled here (packaging/selinux).
 BuildRequires:  selinux-policy-devel
 
