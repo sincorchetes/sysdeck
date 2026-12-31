@@ -1,8 +1,8 @@
 { pkgs }:
 
 # `xwayland-satellite` and its X server confined with Landlock (`docs/design/xwayland-confine.md`),
-# in a virtual machine: `programs.sysdeck.wm.xwayland.confine.enable` with the compositor nested
-# in cage, as `xwayland-sockets.nix` runs it. What this shows:
+# in a virtual machine: `programs.sysdeck.wm.xwayland.confine.enable` with the compositor on the
+# screen, as `xwayland-sockets.nix` runs it. What this shows:
 #   - X still works under it: the first X program starts the satellite, `xdpyinfo` answers, and a
 #     killed satellite is started again (confined again);
 #   - the satellite and the X server hold the folder of their own as their runtime directory, and
@@ -16,7 +16,16 @@ pkgs.testers.runNixOSTest {
   name = "sysdeck-xwayland-confine";
 
   nodes.machine = { config, pkgs, ... }: {
-    imports = [ ../module.nix ];
+    imports = [
+      ../module.nix
+      (import ./wm-on-tty.nix {
+        user = "alice";
+        program = { config, pkgs }: pkgs.writeShellScript "wm" ''
+          export RUST_LOG=xwayland_satellite=debug
+          exec ${config.system.path}/bin/sysdeck-wm foot
+        '';
+      })
+    ];
     programs.sysdeck.wm.enable = true;
     programs.sysdeck.wm.xwayland.confine = {
       enable = true;
@@ -32,14 +41,6 @@ pkgs.testers.runNixOSTest {
     users.users.alice = {
       isNormalUser = true;
       password = "secret-of-alice";
-    };
-    services.cage = {
-      enable = true;
-      user = "alice";
-      program = pkgs.writeShellScript "nested-wm" ''
-        export RUST_LOG=xwayland_satellite=debug
-        exec ${config.system.path}/bin/sysdeck-wm foot
-      '';
     };
     hardware.graphics.enable = true;
     virtualisation.memorySize = 2048;

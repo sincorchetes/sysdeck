@@ -1,26 +1,27 @@
 { pkgs }:
 
-# Runs `sysdeck-wm` inside cage in a virtual machine, lets it lock and types on the lock
+# Runs `sysdeck-wm` on the screen of a virtual machine, lets it lock and types on the lock
 # screen: a wrong password keeps it locked and the right one unlocks. Run it with:
 #   nix build --impure --expr 'import ./nix/tests/lock.nix { pkgs = import <nixpkgs> { }; }'
 pkgs.testers.runNixOSTest {
   name = "sysdeck-lock";
 
-  nodes.machine = { config, pkgs, ... }: {
-    imports = [ ../module.nix ];
+  nodes.machine = { pkgs, ... }: {
+    imports = [
+      ../module.nix
+      (import ./wm-on-tty.nix {
+        user = "alice";
+        program = { config, pkgs }: pkgs.writeShellScript "wm" ''
+          export SYSDECK_WM_LOCK_AFTER=5
+          exec ${config.system.path}/bin/sysdeck-wm foot
+        '';
+      })
+    ];
     programs.sysdeck.wm.enable = true;
     environment.systemPackages = [ pkgs.foot ];
     users.users.alice = {
       isNormalUser = true;
       password = "secret-of-alice";
-    };
-    services.cage = {
-      enable = true;
-      user = "alice";
-      program = pkgs.writeShellScript "nested-wm" ''
-        export SYSDECK_WM_LOCK_AFTER=5
-        exec ${config.system.path}/bin/sysdeck-wm foot
-      '';
     };
     hardware.graphics.enable = true;
     virtualisation.memorySize = 2048;
