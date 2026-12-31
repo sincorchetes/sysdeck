@@ -26,6 +26,7 @@ in
 {
   imports = [
     ./keyring-module.nix
+    ./ptrace-module.nix
     ./hardware-module.nix
     ./modules-module.nix
     ./settings
