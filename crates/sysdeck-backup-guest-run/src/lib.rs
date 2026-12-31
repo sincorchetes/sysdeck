@@ -50,7 +50,7 @@ pub use app::run;
 pub use args::{Action, USAGE, parse as parse_args};
 pub use asked::{LIBVIRT_CONFIG, LIBVIRT_FILES, NotAsked, libvirt_asks_polkit};
 pub use clock::{Clock, FakeClock, SystemClock};
-pub use cmd::{DONE, FAILED, REFUSED, pin_of, serve_one, sweep_now};
+pub use cmd::{DONE, FAILED, REFUSED, check_libvirt, pin_of, serve_one, sweep_now};
 pub use fake::FakeHost;
 pub use files::{Paths, read_profile, read_volumes};
 pub use gather::{Unreachable, gather};

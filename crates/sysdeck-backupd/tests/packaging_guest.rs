@@ -98,13 +98,25 @@ fn the_connection_is_the_input_and_nothing_it_prints_goes_to_the_client() {
     assert!(has(&service, "StandardInput", "socket"));
     assert!(has(&service, "StandardOutput", "journal"));
     assert!(has(&service, "StandardError", "journal"));
+    // The configuration of libvirt is looked at first, as root (`!`: a distribution may keep it for
+    // root only), and the program that serves is told and does not look again.
+    let [before] = value(&service, "ExecStartPre")[..] else {
+        panic!("one ExecStartPre");
+    };
+    assert!(before.starts_with("!@LIBEXECDIR@/"), "{before}");
     assert!(
-        value(&service, "ExecStart")
-            .iter()
-            .all(|line| line.ends_with("sysdeck-backup-guest-run serve @LIBVIRT@"))
+        before.ends_with("sysdeck-backup-guest-run check @LIBVIRT@"),
+        "{before}"
+    );
+    let [start] = value(&service, "ExecStart")[..] else {
+        panic!("one ExecStart");
+    };
+    assert!(
+        start.ends_with("sysdeck-backup-guest-run serve libvirt-asks-polkit"),
+        "{start}"
     );
     // What the Makefile puts there is nothing, unless whoever installs says otherwise: the
-    // program then reads the configuration of libvirt for itself.
+    // configuration of libvirt is then read.
     assert!(
         MAKEFILE
             .lines()

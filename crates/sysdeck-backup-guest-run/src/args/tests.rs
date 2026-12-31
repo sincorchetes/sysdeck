@@ -17,6 +17,11 @@ fn the_three_words_are_the_three_actions() {
         parse(&words(&["serve", "libvirt-asks-polkit"])),
         Ok(Action::ServeVouched)
     );
+    assert_eq!(parse(&words(&["check"])), Ok(Action::Check));
+    assert_eq!(
+        parse(&words(&["check", "libvirt-asks-polkit"])),
+        Ok(Action::CheckVouched)
+    );
     assert_eq!(parse(&words(&["sweep"])), Ok(Action::Sweep));
     let uuid = sample_uuid(3);
     assert_eq!(
@@ -28,8 +33,10 @@ fn the_three_words_are_the_three_actions() {
 #[test]
 fn everything_else_is_the_usage() {
     let uuid = sample_uuid(3);
-    let cases: [Vec<&str>; 12] = [
+    let cases: [Vec<&str>; 14] = [
         vec![],
+        vec!["check", "now"],
+        vec!["check", "libvirt-asks-polkit", "too"],
         vec!["serve", "now"],
         vec!["serve", "libvirt-asks-polkit", "too"],
         vec!["sweep", "libvirt-asks-polkit"],

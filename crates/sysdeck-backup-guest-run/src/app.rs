@@ -8,7 +8,7 @@ use sysdeck_libvirt_rpc::RpcHypervisor;
 
 use crate::{
     args::{Action, parse},
-    cmd::{FAILED, REFUSED, pin_of, serve_one, sweep_now},
+    cmd::{FAILED, REFUSED, check_libvirt, pin_of, serve_one, sweep_now},
     files::Paths,
     real::RealHost,
     stdin::connection_on_stdin,
@@ -26,6 +26,8 @@ pub fn run(args: &[OsString]) -> ExitCode {
             libvirt: None,
             ..Paths::system()
         }),
+        Ok(Action::Check) => check_libvirt(Paths::system().libvirt.as_deref()),
+        Ok(Action::CheckVouched) => check_libvirt(None),
         // Not held back by what libvirt asks polkit (`cmd::serve_one`): it only thaws.
         Ok(Action::Sweep) => sweep_now(&Paths::system(), &RpcHypervisor::system()),
         Ok(Action::Pin(uuid)) => pin_of(

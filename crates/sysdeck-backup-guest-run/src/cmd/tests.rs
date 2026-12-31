@@ -90,6 +90,22 @@ fn where_libvirt_does_not_ask_polkit_nothing_is_served_and_libvirt_is_not_touche
 }
 
 #[test]
+fn the_check_alone_says_what_the_configuration_of_libvirt_says() {
+    let folder = sysdeck_testutil::TempDir::new("guest-run-cmd-check");
+    assert_eq!(check_libvirt(Some(folder.path())), REFUSED, "no file");
+    // The split daemons only, as AlmaLinux ships them.
+    fs::write(folder.path().join("virtqemud.conf"), POLKIT_IS_ASKED).unwrap();
+    assert_eq!(check_libvirt(Some(folder.path())), DONE);
+    fs::write(
+        folder.path().join("libvirtd.conf"),
+        "access_drivers = [ \"none\" ]\n",
+    )
+    .unwrap();
+    assert_eq!(check_libvirt(Some(folder.path())), REFUSED, "one of two");
+    assert_eq!(check_libvirt(None), DONE, "the unit says so");
+}
+
+#[test]
 fn a_unit_that_was_told_that_libvirt_asks_polkit_does_not_look_for_its_configuration() {
     let rig = rig(1);
     let mut home = home(&rig);

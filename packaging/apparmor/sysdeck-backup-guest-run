@@ -18,8 +18,9 @@ profile sysdeck-backup-guest-run @LIBEXEC@/sysdeck-backup-guest-run {
   # Whether libvirt asks polkit about each call: without these it serves nothing (asked.rs).
   /etc/libvirt/libvirtd.conf r,
   /etc/libvirt/virtqemud.conf r,
-  # libvirt itself, which asks polkit about each call it is made.
+  # libvirt itself, which asks polkit about each call it is made, and its socket of reads (`pin`).
   /run/libvirt/libvirt-sock rw,
+  /run/libvirt/libvirt-sock-ro rw,
   /run/sysdeck-backup-guest/ r,
   /run/sysdeck-backup-guest/* rwkl,
   /var/lib/sysdeck-backup-guest/ r,

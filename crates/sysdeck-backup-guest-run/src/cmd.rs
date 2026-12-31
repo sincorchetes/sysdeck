@@ -1,9 +1,10 @@
-//! The three things the binary does, each one with what it needs given to it: so that they are tried
+//! The things the binary does, each one with what it needs given to it: so that they are tried
 //! with a fake libvirt and a folder of the test, and `main` is only the place where the real ones are
 //! put in.
 
 use std::io::Write;
 use std::os::unix::net::UnixStream;
+use std::path::Path;
 
 use sysdeck_backup_guest::DiskPin;
 use sysdeck_libvirt::{DomainUuid, Hypervisor, XmlKind};
@@ -47,11 +48,7 @@ pub fn serve_one<H: Hypervisor + ?Sized, X: Host>(
         eprintln!("sysdeck-backup-guest-run: the folders of the unit are not ours to use");
         return FAILED;
     };
-    if let Some(Err(why)) = paths.libvirt.as_deref().map(libvirt_asks_polkit) {
-        eprintln!(
-            "sysdeck-backup-guest-run: no guest is frozen: libvirt is not told to ask polkit about \
-             what is done to a machine ({why}), so this unit could do anything to any of them"
-        );
+    if check_libvirt(paths.libvirt.as_deref()) != DONE {
         return REFUSED;
     }
     let Ok(mut wire) = SocketWire::new(stream) else {
@@ -73,6 +70,22 @@ pub fn serve_one<H: Hypervisor + ?Sized, X: Host>(
     eprintln!("sysdeck-backup-guest-run: {served:?}");
     match served {
         Served::Gone => FAILED,
+        _ => DONE,
+    }
+}
+
+/// Whether the configuration of libvirt in `folder` says that polkit is asked about each call, and
+/// why not in the journal; `None` is a unit that says so itself, and nothing is looked at.
+pub fn check_libvirt(folder: Option<&Path>) -> u8 {
+    match folder.map(libvirt_asks_polkit) {
+        Some(Err(why)) => {
+            eprintln!(
+                "sysdeck-backup-guest-run: no guest is frozen: libvirt is not told to ask polkit \
+                 about what is done to a machine ({why}), so this unit could do anything to any of \
+                 them"
+            );
+            REFUSED
+        }
         _ => DONE,
     }
 }
