@@ -109,11 +109,17 @@ pub fn creation_formats() -> Vec<Fourcc> {
 /// directly** (decided with the user): a surface that goes straight to a plane skips the conversion to
 /// PQ and would be shown as if its values were already PQ. The cursor plane is left too, for the same
 /// reason, until the cursor is converted.
+///
+/// **Otherwise the primary plane takes a buffer of any format**, not only the one we draw into: every
+/// output is made with ten bits first (`creation_formats`), so a program of eight bits (`XR24`,
+/// `AR24`, nearly all of them) would never be shown with no drawing. Nothing is converted outside HDR,
+/// so the colors are the same; a format the plane does not take fails the test commit, and the frame
+/// is drawn as before.
 pub fn frame_flags(state: State) -> FrameFlags {
     if driven_in_hdr(state) {
         FrameFlags::empty()
     } else {
-        FrameFlags::DEFAULT
+        FrameFlags::DEFAULT | FrameFlags::ALLOW_PRIMARY_PLANE_SCANOUT_ANY
     }
 }
 
