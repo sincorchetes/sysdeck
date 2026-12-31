@@ -39,6 +39,7 @@ use solids::Solids;
 use timings::Timings;
 use tty::Cards;
 
+mod candidate;
 mod capture;
 mod converted;
 mod cursor;
