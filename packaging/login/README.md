@@ -142,7 +142,7 @@ Tick each on each system; for anything that fails, send `sudo bash packaging/log
 
 - **SELinux:** the module `selinux/sysdeck_login.*` gives the supervisor and the worker a domain
   each, and `selinux/sysdeck_kiosk.*` the kiosk and its window (`docs/design/mac-policies.md`).
-  The domain of the unit of the login screen still has what `cage` needed (the card, the keys,
-  memory that is executable): it is to be narrowed to what the script that starts the kiosk needs,
-  on a machine with SELinux. Only users of the `unconfined_u` kind were tried.
+  The domain of the unit of the login screen has only what the script that starts the kiosk needs
+  (narrowed 2026-12-31 by reading it; it compiles against the policy of AlmaLinux 10, and has not
+  been run there yet). Only users of the `unconfined_u` kind were tried.
 - **AppArmor:** the profile of `sysdeck-entryd` is in enforce (`docs/design/mac-policies.md`). The login screen itself (the kiosk) has none yet.
