@@ -1,5 +1,7 @@
 # The kiosk compositor of the login screen
 
+**`cage` is gone (decided 2026-12-31 by the user):** the kiosk is the only compositor of the login screen, on NixOS and in the packages and `install.sh` of the other distributions, with `sysdeck-softwindow` as the only greeter; `cage` is not supported. This was decided before the gates of steps 5 and 11 below were met: the audit of what is left (step 10) is not closed, and the kiosk has not been tried on Debian 13 or on real hardware. What is below is kept as it was written (`nix/tests/login-software.nix`, named below, is gone too: `nix/tests/login.nix` is that cycle now).
+
 Design, **partly built**: the scanout and the Wayland server exist; the loop that joins them is built and not yet tried on a seat (see "Order of work"). Decided 2026-12-28 by the user: the login screen stops using `cage` and runs on a compositor of ours. The reasons and the list of what to study are in `docs/design/login.md` ("A kiosk compositor of our own"); this file is the design that follows from them, and the plan for the audit that `unsafe` code in the way requires.
 
 ## What it is

@@ -7,8 +7,8 @@
 #     measurements of the plan (three scenarios, each with and without `--keep-mapping`) on the card
 #     it is given and saves them in a file named after the card;
 #   - it refuses to run in a graphical session, where it would only fail on a card held by a compositor;
-#   - `programs.sysdeck.login.compositor` is `cage` by default; `sysdeck-kiosk` is refused with a
-#     message unless the window is `sysdeck-softwindow`, and then its unit has the limits of the audit.
+#   - the login screen is the kiosk with the window that draws with the processor, its unit has the
+#     limits of the audit, and nothing of cage is left (no option to choose it, nothing that runs it).
 #   nix-build nix/tests/kiosk-eval.nix
 let
   inherit (pkgs) lib;
@@ -47,10 +47,6 @@ let
   } extra);
   failed = config: builtins.filter (a: !a.assertion) config.assertions;
   byDefault = login { };
-  withKiosk = login { programs.sysdeck.login.compositor = "sysdeck-kiosk"; };
-  withKioskSoft = login {
-    programs.sysdeck.login = { compositor = "sysdeck-kiosk"; window = "sysdeck-softwindow"; };
-  };
   # The limits of the audit (F2, F3) that the unit of the greeter has, of the ones that are for the kiosk.
   limitsOf = config: lib.filterAttrs (name: _: builtins.elem name [ "LimitNOFILE" "MemoryMax" "TasksMax" ])
     config.systemd.services.sysdeck-greeter.serviceConfig;
@@ -86,16 +82,11 @@ assert lib.assertMsg (!(builtins.elem "sysdeck-kiosk-fake" (installed off)) && m
   "the kiosk installs something although it is off";
 assert lib.assertMsg (builtins.elem "sysdeck-kiosk-fake" (installed on) && measure != null)
   "the kiosk and its measuring command are not installed when it is on";
-assert lib.assertMsg (byDefault.programs.sysdeck.login.compositor == "cage") "the compositor is not cage by default";
-assert lib.assertMsg (failed byDefault == [ ]) "the login screen with cage is refused";
-assert lib.assertMsg (builtins.length (failed withKiosk) == 1
-  && lib.hasInfix "sysdeck-softwindow" (builtins.head (failed withKiosk)).message)
-  "sysdeck-kiosk is accepted with the window that needs the GPU, or refused without saying why";
-assert lib.assertMsg (failed withKioskSoft == [ ]) "the kiosk with the window that draws with the processor is refused";
-assert lib.assertMsg (limitsOf withKioskSoft == { LimitNOFILE = 1024; MemoryMax = "1G"; TasksMax = 64; })
+assert lib.assertMsg (failed byDefault == [ ]) "the login screen is refused";
+assert lib.assertMsg (!(byDefault.programs.sysdeck.login ? compositor) && !(byDefault.programs.sysdeck.login ? window))
+  "an option still chooses the compositor or the window of the login screen";
+assert lib.assertMsg (limitsOf byDefault == { LimitNOFILE = 1024; MemoryMax = "1G"; TasksMax = 64; })
   "the unit of the kiosk does not have the limits of the audit";
-assert lib.assertMsg (limitsOf byDefault == { })
-  "the unit of cage got limits that are for the kiosk";
 pkgs.runCommand "sysdeck-kiosk-eval" { } ''
   ls ${run} > /dev/null
   # The command of the first try is installed with the kiosk (building it is what shellchecks it), runs the
@@ -106,16 +97,12 @@ pkgs.runCommand "sysdeck-kiosk-eval" { } ''
   grep -q 'SYSDECK_SOFTWINDOW=.*/libexec/sysdeck-login/sysdeck-softwindow' $try
   if WAYLAND_DISPLAY=wayland-1 $try 2> refused-try; then exit 1; fi
   grep -q 'text console' refused-try
-  # The script starts the kiosk with the window, and not cage; with cage it is the other way round.
-  script=${withKioskSoft.systemd.services.sysdeck-greeter.serviceConfig.ExecStart}
-  grep -q 'sysdeck-kiosk --serve -- env -u DISPLAY .*/sysdeck-softwindow --greeter$' $script
-  # (A `! grep` does not fail a build, so what must not be there is looked for with `if`.) The last line of the
-  # script is what it runs when nobody said otherwise: the kiosk here, and no cage anywhere that is run.
-  tail -n 1 $script | grep -q 'sysdeck-kiosk --serve'
-  if grep -qE '^exec .*/bin/cage' $script; then echo "cage is run" >&2; exit 1; fi
+  # The script starts the kiosk with the window that draws with the processor, and nothing else.
   script=${byDefault.systemd.services.sysdeck-greeter.serviceConfig.ExecStart}
-  tail -n 1 $script | grep -q '/bin/cage -s -m last -- env -u DISPLAY .*/sysdeck-window --greeter$'
-  # The kiosk is there as well, for a machine where root says so (/etc/sysdeck/greeter-compositor).
-  grep -qE '^    exec .*/bin/sysdeck-kiosk --serve -- .*/sysdeck-softwindow --greeter$' $script
+  tail -n 1 $script | grep -qE '^exec /nix/store/.*/bin/sysdeck-kiosk --serve -- /nix/store/.*/libexec/sysdeck-login/sysdeck-softwindow --greeter$'
+  # (A `! grep` does not fail a build, so what must not be there is looked for with `if`.)
+  if grep -q '@LIBEXEC@' $script; then echo "a path was left unreplaced" >&2; exit 1; fi
+  if grep -qiE 'cage|sysdeck-window|WLR_' $script; then echo "something of cage is left" >&2; exit 1; fi
+  test "$(grep -c '^exec ' $script)" = 1
   touch $out
 ''

@@ -251,27 +251,24 @@ Test: `nix-build nix/tests/settings-eval.nix` (an evaluation, no virtual machine
 - `programs.sysdeck.machines.enable` (off, the panel is not built): libvirt, `libvirt-dbus` and
   `virt-viewer`; `machines.tpm.enable`, `machines.anyUserMayCall`.
 - `programs.sysdeck.kiosk.enable` (off): `sysdeck-kiosk` and `sysdeck-kiosk-measure`
-  (`kiosk-module.nix`). The kiosk is so far the prototype of the scanout of the compositor that is to
-  replace `cage` on the login screen (`docs/design/kiosk.md`): it measures what a picture costs on a
-  card, it shows no login screen and starts nothing. From a console (Ctrl+Alt+F3, no graphical
+  (`kiosk-module.nix`). The kiosk is the compositor of the login screen (`docs/design/kiosk.md`), which
+  `programs.sysdeck.login` uses whether this is on or not; this installs it for measuring: what a picture
+  costs on a card, with no login screen and nothing started. From a console (Ctrl+Alt+F3, no graphical
   session open) run `sysdeck-kiosk-measure [/dev/dri/cardN [seconds]]`: the three scenarios, each
   with and without `--keep-mapping`, saved in `kiosk-cardN.txt` in the folder where it is run.
   `nix-build nix/tests/kiosk-eval.nix` checks it. It also installs `sysdeck-kiosk-try`
   (`tools/kiosk-try.sh`): the first try of `sysdeck-kiosk --serve` on a machine, from a text console and as
   your user, which keeps what it says in one folder and one `.tar.gz` to send back (`docs/design/kiosk.md`,
   "Trying it on a machine"). `nix/tests/kiosk-try.nix` runs it in a virtual machine.
-- `programs.sysdeck.login.compositor` (`cage`): the compositor of the greeter. `sysdeck-kiosk` shows what
-  `sysdeck-softwindow` draws with the CPU, so it needs `window = "sysdeck-softwindow"` (an assertion says
-  so). Its unit also has `LimitNOFILE=1024`, `MemoryMax=1G` and `TasksMax=64`
-  (`docs/design/kiosk-audit.md`, F2 and F3). `nix/tests/login-kiosk.nix` runs the whole cycle of
-  `nix/tests/login.nix` with it, in a virtual machine (it needs `/dev/kvm`), and checks the limits, what the
-  window was and was not given, and a change of console and back. Not tried on a real machine.
-- `programs.sysdeck.login.window` (`sysdeck-window`): the program that draws the greeter inside the
-  compositor. `sysdeck-softwindow` draws with the CPU and `wl_shm`, with no GPU stack
-  (`docs/design/kiosk.md`, "The greeter with no GPU"). `nix/tests/login-software.nix` runs the whole
-  cycle of `nix/tests/login.nix` with it inside `cage` (a virtual machine, it needs `/dev/kvm`), and
-  reads the text from the screen. `nix/tests/softwindow.nix` runs the tests of the CPU greeter in a
-  build with a font given, so the tests that look at the ink of a letter do check it.
+- The login screen (`programs.sysdeck.login`) is shown by `sysdeck-kiosk` and drawn by
+  `sysdeck-softwindow`, with the CPU and `wl_shm` and no GPU stack (`docs/design/kiosk.md`); there is no
+  option to choose another (`cage` and the window of the GPU were dropped on 2026-12-31). Its unit has
+  `LimitNOFILE=1024`, `MemoryMax=1G` and `TasksMax=64` (`docs/design/kiosk-audit.md`, F2 and F3).
+  `nix/tests/login.nix` runs the whole cycle in a virtual machine (it needs `/dev/kvm`) and reads the
+  text from the screen; `nix/tests/login-kiosk.nix` runs it on two screens and checks the limits, what
+  the window was and was not given, a change of console and back, and screens that come and go. Not
+  tried on a real machine. `nix/tests/softwindow.nix` runs the tests of the CPU greeter in a build with
+  a font given, so the tests that look at the ink of a letter do check it.
 
 Tests that evaluate and build no program: `nix-build nix/tests/options-eval.nix` and
 `nix-build nix/tests/settings-eval.nix`.

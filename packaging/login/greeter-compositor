@@ -21,23 +21,7 @@ if [ -n "$layout" ]; then
     [ -z "$options" ] || export XKB_DEFAULT_OPTIONS="$options"
 fi
 
-# The kiosk of sysdeck (docs/design/kiosk.md) in place of cage, if root says so: a file with the word `kiosk`.
-# It starts the window itself, which draws with the processor, so it needs no GPU stack and no keyboard
-# variable of the compositor; the window is another program than cage's, and it runs in a domain of its own
-# (docs/design/mac-policies.md).
-if [ "$(cat /etc/sysdeck/greeter-compositor 2>/dev/null || true)" = kiosk ]; then
-    exec @LIBEXEC@/sysdeck-kiosk --serve -- @LIBEXEC@/sysdeck-softwindow --greeter
-fi
-
-# On the virtio card of a virtual machine the screen only repainted when the mouse moved, unless
-# the compositor draws with the processor.
-if [ -d /sys/bus/virtio/drivers/virtio_gpu ]; then
-    export WLR_RENDERER="${WLR_RENDERER:-pixman}"
-fi
-
-# `-m last` shows the greeter on one output, the last one connected. The default of cage, `-m extend`,
-# makes one window across all the outputs, so with two screens each showed a part of the login.
-#
-# A cage that was built with Xwayland always offers an X server and names it in DISPLAY, and starts
-# it when the first program connects. The login screen needs none, so it is not told where it is.
-exec /usr/bin/cage -s -m last -- env -u DISPLAY @LIBEXEC@/sysdeck-window --greeter
+# The kiosk of sysdeck (docs/design/kiosk.md) makes the keymap from those variables and starts the window
+# itself, which draws with the processor, so the screen needs no GPU stack. The window runs in a domain of
+# its own (docs/design/mac-policies.md), which the kiosk changes to when it starts it: nothing goes between them.
+exec @LIBEXEC@/sysdeck-kiosk --serve -- @LIBEXEC@/sysdeck-softwindow --greeter

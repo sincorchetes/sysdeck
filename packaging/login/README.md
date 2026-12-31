@@ -10,14 +10,14 @@ Debian 13, Arch and NixOS (see "On NixOS" below). Use one with a snapshot. The d
   on that console once to see it works.
 - Review `crates/sysdeck-pam` first (`docs/design/pam-binding.md` lists every `unsafe`).
 
-Packages (a compositor for the screen, what the build needs, and software Vulkan for a virtual
-machine with no GPU):
+Packages (what the build needs; the screen is shown by the kiosk of sysdeck, which draws with the
+processor, so no compositor and no Vulkan are installed for it):
 
 | System | Command |
 | --- | --- |
-| AlmaLinux 10 | `dnf install epel-release && dnf install cage git gcc pkgconf pam-devel mesa-vulkan-drivers libxkbcommon dejavu-sans-mono-fonts policycoreutils selinux-policy-devel make` |
-| Debian / Ubuntu | `apt install cage sway gcc pkg-config libpam0g-dev mesa-vulkan-drivers libxkbcommon0 apparmor-utils` |
-| Arch | `pacman -S cage sway gcc pkgconf pam vulkan-swrast libxkbcommon` |
+| AlmaLinux 10 | `dnf install epel-release && dnf config-manager --set-enabled crb && dnf install git gcc pkgconf pam-devel libseat-devel libinput-devel libxkbcommon dejavu-sans-mono-fonts policycoreutils selinux-policy-devel make` |
+| Debian / Ubuntu | `apt install sway gcc pkg-config libpam0g-dev libseat-dev libinput-dev libxkbcommon0 apparmor-utils` |
+| Arch | `pacman -S sway gcc pkgconf pam seatd libinput libxkbcommon` |
 
 Rust comes from [rustup](https://rustup.rs). You also need a session to log into: any Wayland
 session in `/usr/share/wayland-sessions`. `sway` above is only that. EPEL 10 has no `sway`, so
@@ -26,36 +26,26 @@ install AlmaLinux with a graphical environment and log into GNOME.
 ## Install
 
 ```sh
-# As your user, from the top of the repository.
+# As your user, from the top of the repository. The kiosk, the compositor of the login screen
+# (docs/design/kiosk.md), is a workspace of its own.
+cargo build --release --locked --manifest-path crates/sysdeck-kiosk/Cargo.toml
 cargo build --release --locked -p sysdeck-entryd -p sysdeck-entry-worker \
-    -p sysdeck-session-exec -p sysdeck-greeter -p sysdeck-window
+    -p sysdeck-session-exec -p sysdeck-greeter -p sysdeck-softwindow
 
 sudo bash packaging/login/install.sh install   # changes nothing about how the machine logs in
 sudo bash packaging/login/install.sh enable    # from the next boot
 sudo reboot
 ```
 
-On AlmaLinux and other SELinux systems the installer loads a policy module of its own, so
-SELinux stays enforcing. If something fails there, set `SELINUX=permissive` in
-`/etc/selinux/config`, reboot and send the logs.
+The kiosk shows the window that draws with the processor, so the screen needs no GPU stack. On
+AlmaLinux and other SELinux systems the installer loads two policy modules of its own: one for the
+supervisor and the worker, and `sysdeck_kiosk`, with a domain for the kiosk and another for its window
+(`docs/design/mac-policies.md`), so SELinux stays enforcing. If something fails there, set
+`SELINUX=permissive` in `/etc/selinux/config`, reboot and send the logs. **The kiosk has been tried in
+virtual machines only**; `tools/kiosk-try.sh` is the first try on a real one.
 
-### With the kiosk in place of cage (not in the packages yet)
-
-The compositor of our own that is to replace `cage` (`docs/design/kiosk.md`) is built in its own workspace and
-shows the window that draws with the processor, so it needs no GPU stack. Only `install.sh` puts it, so far:
-
-```sh
-cargo build --release --locked --manifest-path crates/sysdeck-kiosk/Cargo.toml
-cargo build --release --locked -p sysdeck-entryd -p sysdeck-entry-worker -p sysdeck-session-exec \
-    -p sysdeck-greeter -p sysdeck-softwindow
-sudo COMPOSITOR=kiosk bash packaging/login/install.sh install
-```
-
-It does not need `cage` or `sysdeck-window`, and it writes `/etc/sysdeck/greeter-compositor` with the word `kiosk`,
-which `greeter-compositor` reads (remove the file, or install again without `COMPOSITOR`, to go back to `cage`).
-On SELinux it also loads the module `sysdeck_kiosk`, with a domain for the kiosk and another for its window
-(`docs/design/mac-policies.md`). **Tried in a virtual machine only**; `tools/kiosk-try.sh` is the first
-try on a real one.
+`cage` is not used any more (2026-12-31): an install of an earlier version is moved to the kiosk by
+installing again, which also removes the file `/etc/sysdeck/greeter-compositor` that chose between them.
 
 ## On NixOS
 
@@ -99,8 +89,10 @@ On AlmaLinux 10, instead of the steps above. If `install.sh` was used before, ru
 sudo dnf install ./sysdeck-login-*.rpm          # changes nothing about how the machine logs in
 sudo systemctl enable --force sysdeck-entryd    # from the next boot
 sudo systemctl enable --force gdm               # to go back
-journalctl -b -t sysdeck-entryd -t sysdeck-entry-worker -t greeter-compositor -t cage
+journalctl -b -t sysdeck-entryd -t sysdeck-entry-worker -t greeter-compositor
 ```
+
+`packaging/rpm/docker-rpm.sh almalinux:10` (or `fedora:latest`) makes the RPMs with Docker.
 
 ## From the .deb or the Arch package
 
@@ -143,12 +135,14 @@ Tick each on each system; for anything that fails, send `sudo bash packaging/log
 - [ ] Logging out brings the screen back.
 - [ ] `systemctl restart sysdeck-entryd` with a session open: the session stays and the screen
       does not take it over.
-- [ ] Killing `cage` four times within a minute ends at a text console on tty1.
+- [ ] Killing `sysdeck-kiosk` four times within a minute ends at a text console on tty1.
 - [ ] A locked account (`passwd -l`) and an expired one (`chage -E 0`) are refused with a reason.
 
 ## What is a draft
 
 - **SELinux:** the module `selinux/sysdeck_login.*` gives the supervisor and the worker a domain
-  each (`docs/design/mac-policies.md`). The login screen itself (`cage`) has none yet, and only
-  users of the `unconfined_u` kind were tried.
-- **AppArmor:** the profile of `sysdeck-entryd` is in enforce (`docs/design/mac-policies.md`). The login screen itself (`cage`) has none yet.
+  each, and `selinux/sysdeck_kiosk.*` the kiosk and its window (`docs/design/mac-policies.md`).
+  The domain of the unit of the login screen still has what `cage` needed (the card, the keys,
+  memory that is executable): it is to be narrowed to what the script that starts the kiosk needs,
+  on a machine with SELinux. Only users of the `unconfined_u` kind were tried.
+- **AppArmor:** the profile of `sysdeck-entryd` is in enforce (`docs/design/mac-policies.md`). The login screen itself (the kiosk) has none yet.

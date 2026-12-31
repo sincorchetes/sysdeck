@@ -8,7 +8,7 @@
 
 Name:           sysdeck
 Version:        0.1.0
-Release:        26%{?dist}
+Release:        27%{?dist}
 Summary:        Terminal dashboard to manage a Linux machine, and its system services
 # The license of the program. The crates built into it are MIT, Apache-2.0, ISC and the like; the
 # list of them is in the vendored tarball.
@@ -94,16 +94,14 @@ rest so that a server does not carry graphics libraries.
 
 %package login
 Summary:        The login manager of sysdeck (experimental)
-Requires:       cage
 # chvt, to bring the screen to the front.
 Requires:       kbd
 Requires:       pam
 Requires:       systemd
-# Loaded when the screen is drawn, so rpm cannot find them by itself.
+# Loaded when the screen is drawn, so rpm cannot find them by itself. The kiosk and the window that
+# draws with the processor need no GPU stack.
 Requires:       libwayland-client
 Requires:       libxkbcommon
-Requires:       vulkan-loader
-Requires:       mesa-vulkan-drivers
 Requires:       dejavu-sans-mono-fonts
 Requires(post): policycoreutils
 Requires(post): selinux-policy-base
@@ -321,6 +319,10 @@ fi
 %{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule_kiosk}.pp.*
 
 %changelog
+* Thu Dec 31 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-27
+- The login screen is the kiosk alone: sysdeck-login no longer requires cage, Vulkan or Mesa,
+  and no longer carries the window that drew with the GPU inside cage.
+
 * Thu Dec 31 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-26
 - sysdeck-login carries the kiosk, the window that draws with the processor and the SELinux
   module of the two.
