@@ -23,7 +23,7 @@ use std::{
 /// Where libvirt keeps its configuration.
 pub const LIBVIRT_CONFIG: &str = "/etc/libvirt";
 /// The daemons whose file counts: the one daemon, and the one of QEMU of the split ones.
-const FILES: [&str; 2] = ["libvirtd.conf", "virtqemud.conf"];
+pub const LIBVIRT_FILES: [&str; 2] = ["libvirtd.conf", "virtqemud.conf"];
 /// The most that is read of a file. The ones of libvirt are some 20 KiB of comments.
 const MOST: u64 = 256 * 1024;
 const KEY: &str = "access_drivers";
@@ -55,7 +55,7 @@ impl std::fmt::Display for NotAsked {
 /// Whether every file of libvirt under `folder` says that polkit is asked.
 pub fn libvirt_asks_polkit(folder: &Path) -> Result<(), NotAsked> {
     let mut found = false;
-    for name in FILES {
+    for name in LIBVIRT_FILES {
         let Some(text) = read(&folder.join(name), name)? else {
             continue;
         };
