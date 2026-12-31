@@ -25,6 +25,17 @@ fn recorder_started(home: &Home) -> bool {
     !capture::stop_asked(&home.folders())
 }
 
+/// Whether a write of the box of the first question fails within two seconds.
+fn nobody_reads_the_answer(stand: &Stand) -> bool {
+    (0..200).any(|_| {
+        let failed = stand.writes(0, b"y").is_err();
+        if !failed {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        failed
+    })
+}
+
 /// Whether the program of the box was told to go: its connection was closed.
 fn gone(display: &mut Display<State>, state: &mut State, program: &Client) -> bool {
     display.dispatch_clients(state).unwrap();
@@ -42,8 +53,10 @@ fn locking_the_screen_takes_the_question_away_and_a_yes_after_it_is_nothing() {
     state.lock_now();
     assert_eq!(state.confirm.asking(), None);
     assert!(gone(&mut display, &mut state, stand.program(0)));
-    // Our end of its socket went with it: nobody is left to read a yes.
-    assert!(stand.writes(0, b"y").is_err());
+    // Our end of its socket went with it: nobody is left to read a yes. A program that
+    // another test starts at the same moment may hold a copy of that end between its fork
+    // and its exec, so the write is tried for a while before it must fail.
+    assert!(nobody_reads_the_answer(&stand));
     state.confirm_answered_in(&home.folders(), number);
     assert!(!recorder_started(&home));
 }
@@ -179,9 +192,22 @@ fn the_keys_record_at_once_with_no_question() {
     state.toggle_recording_in(&home.folders(), false);
     assert!(recorder_started(&home));
     assert_eq!(state.confirm.asking(), None);
+
+    // A second press of any key of recording stops the one going on, so the key of the
+    // area is tried on a session with no recording.
+    let (mut state, _display, home, _stand) = ready();
     state.record_area_in(&home.folders(), false);
     assert_eq!(state.shot, Some(crate::shot::Shot::PickArea));
     assert_eq!(state.confirm.asking(), None);
+}
+
+#[test]
+fn the_key_of_the_area_stops_a_recording_that_is_going_on() {
+    let (mut state, _display, home, _stand) = ready();
+    state.toggle_recording_in(&home.folders(), false);
+    state.record_area_in(&home.folders(), false);
+    assert!(capture::stop_asked(&home.folders()));
+    assert_eq!(state.shot, None);
 }
 
 #[test]
