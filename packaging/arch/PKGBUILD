@@ -87,8 +87,7 @@ package_sysdeck-window() {
 
 package_sysdeck-login() {
     pkgdesc='The login manager of sysdeck (experimental)'
-    depends=(pam systemd gcc-libs glibc cage kbd seatd libinput wayland libxkbcommon vulkan-icd-loader
-        vulkan-swrast fontconfig ttf-dejavu)
+    depends=(pam systemd gcc-libs glibc kbd seatd libinput wayland libxkbcommon fontconfig ttf-dejavu)
     optdepends=('gnome-keyring: unlocking the keyring at login')
     backup=(etc/pam.d/sysdeck-entry etc/pam.d/sysdeck-greeter)
     install=sysdeck-login.install

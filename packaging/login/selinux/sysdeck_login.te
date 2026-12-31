@@ -104,10 +104,12 @@ allow sysdeck_entry_worker_t userdomain:process signal;
 
 ########################################
 #
-# The login screen: `cage` and `sysdeck-window --greeter`, started by `sysdeck-greeter.service` as the
-# user `sysdeck-greeter` (no `pam_selinux` for it, so without a domain of its own it ran in
-# `unconfined_service_t`). It draws on the screen the logind seat gives it, reads the keyboard, and
-# talks to the supervisor over its socket.
+# The login screen, started by `sysdeck-greeter.service` as the user `sysdeck-greeter` (no `pam_selinux`
+# for it, so without a domain of its own it ran in `unconfined_service_t`). Since 2026-12-31 only the
+# script `greeter-compositor` runs here, and it starts the kiosk, which has domains of its own
+# (`sysdeck_kiosk.te`). The rules below are still those of `cage` and `sysdeck-window --greeter`, which ran
+# here before (the screen, the keyboard, executable memory, the socket of the supervisor): they are to be
+# narrowed on a machine with SELinux, not by guess.
 #
 
 type sysdeck_greeter_t;

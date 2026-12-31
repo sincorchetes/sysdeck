@@ -1,4 +1,4 @@
-{ pkgs, window ? "sysdeck-window", compositor ? "cage", extraScript ? "", outputs ? 1, kernelParams ? [ ] }:
+{ pkgs, name ? "sysdeck-login", extraScript ? "", outputs ? 1, kernelParams ? [ ] }:
 
 # Boots NixOS with the login manager of sysdeck in a virtual machine, types a user and a
 # password on its screen and checks that the session starts as that user and that the screen
@@ -7,9 +7,9 @@
 # its password (M16), what a session says is the user's in the journal (M14), and a session that
 # is ended from outside, or that outlives the login manager, is closed in PAM (M15). Run it with:
 #   nix build --impure --expr 'import ./nix/tests/login.nix { pkgs = import <nixpkgs> { }; }'
-# `window` is the program that draws the greeter: `login-software.nix` runs it all with `sysdeck-softwindow`.
-# `compositor` is the one that shows it: `login-kiosk.nix` runs it all with `sysdeck-kiosk`, which also checks
-# what the kiosk adds (the limits of its unit, what the greeter was and was not given, the change of console).
+# The greeter is shown by `sysdeck-kiosk` and drawn by `sysdeck-softwindow`, the only ones there are.
+# `login-kiosk.nix` runs it all on two screens and also checks what the kiosk adds (the limits of its unit,
+# what the greeter was and was not given, the change of console, screens that come and go).
 let
   # A session that only writes down who runs it, and says one line where a session says what goes
   # wrong.
@@ -25,16 +25,13 @@ let
   '';
 in
 pkgs.testers.runNixOSTest {
-  name = if compositor == "sysdeck-kiosk" then "sysdeck-login-kiosk"
-    else if window == "sysdeck-window" then "sysdeck-login" else "sysdeck-login-${window}";
+  inherit name;
   # Reading the screen is how the test sees that the text of the greeter was drawn.
-  enableOCR = window == "sysdeck-softwindow";
+  enableOCR = true;
 
   nodes.machine = {
     imports = [ ../module.nix ];
     programs.sysdeck.login.enable = true;
-    programs.sysdeck.login.window = window;
-    programs.sysdeck.login.compositor = compositor;
     services.displayManager.sessionPackages = [ session ];
     users.users.alice = {
       isNormalUser = true;
@@ -57,14 +54,14 @@ pkgs.testers.runNixOSTest {
     machine.wait_until_succeeds(greeter)
     machine.sleep(10)
     machine.screenshot("greeter")
-    ${pkgs.lib.optionalString (window == "sysdeck-softwindow") ''
-      # The greeter is drawn by the program that draws with the CPU and not by the one that uses the
-      # GPU (the name of a process is cut at fifteen letters, so it is looked for by its command),
-      # and what it shows is text that can be read.
-      machine.succeed("pgrep -u sysdeck-greeter -f sysdeck-softwindow")
-      machine.fail("pgrep -x sysdeck-window")
-      machine.wait_for_text("(?i)user|login|name")
-    ''}
+    # The greeter is shown by the kiosk and drawn by the program that draws with the CPU (the name of a
+    # process is cut at fifteen letters, so it is looked for by its command), nothing of cage runs, and
+    # what it shows is text that can be read.
+    machine.succeed("pgrep -u sysdeck-greeter -x sysdeck-kiosk")
+    machine.succeed("pgrep -u sysdeck-greeter -f sysdeck-softwindow")
+    machine.fail("pgrep -x cage")
+    machine.fail("pgrep -x sysdeck-window")
+    machine.wait_for_text("(?i)user|login|name")
 
     # The sandbox of the login screen (`packaging/login/units`, the same lines in the module): the process
     # of the greeter has no capability and cannot get one, and what the sandbox does not allow has not
@@ -89,12 +86,8 @@ pkgs.testers.runNixOSTest {
     for wanted in ("ProtectSystem=strict", "PrivateTmp=yes", "ProtectProc=invisible", "ProtectKernelTunables=yes", "ProtectControlGroups=yes", "ReadWritePaths=/run/user"):
         assert wanted in unit, (wanted, unit)
     # What the file system looks like from inside the process of the greeter: its state and the runtime
-    # directory, where its compositor makes the Wayland socket, are writable; the system is not, and
-    # /tmp is its own.
+    # directory are writable; the system is not, and /tmp is its own.
     uid = machine.succeed("id -u sysdeck-greeter").strip()
-    ${pkgs.lib.optionalString (compositor == "cage") ''
-      machine.succeed(f"ls /run/user/{uid} | grep -q wayland")
-    ''}
     machine.succeed("touch /tmp/host-marker")
     inside = f"nsenter -t {pid} -m -- "
     machine.succeed(inside + "touch /var/lib/sysdeck-greeter/.probe")
@@ -112,9 +105,9 @@ pkgs.testers.runNixOSTest {
     # does not fail on them, a program may try a call and go without) so that they can be read.
     print(machine.succeed("journalctl -u sysdeck-greeter.service -b | grep -iE 'not permitted|EPERM' || echo 'no call was refused'"))
 
-    # The login screen offers no X server: its compositor was built with none, so nothing listens
-    # where X programs connect (the socket with no file is one that every user of the machine
-    # can reach), and the window looks for no clipboard.
+    # The login screen offers no X server: the kiosk makes none, so nothing listens where X programs
+    # connect (the socket with no file is one that every user of the machine can reach), and the
+    # window looks for no clipboard.
     def no_x_server():
         machine.fail("grep -a X11-unix /proc/net/unix")
         machine.fail("pgrep -x Xwayland")

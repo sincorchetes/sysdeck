@@ -103,6 +103,10 @@ let
     "ProtectControlGroups"
     "SystemCallFilter"
     "SystemCallErrorNumber"
+    # What a client may make the kiosk hold (docs/design/kiosk-audit.md, F2 and F3).
+    "LimitNOFILE"
+    "MemoryMax"
+    "TasksMax"
   ];
 
   # Not built: only the text of the unit is read, and the programs it points to do not exist here.

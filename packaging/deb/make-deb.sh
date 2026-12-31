@@ -97,7 +97,7 @@ done
 printf '/etc/%s\n' pam.d/sysdeck-entry pam.d/sysdeck-greeter apparmor.d/sysdeck-entryd \
     >"$work/sysdeck-login/DEBIAN/conffiles"
 pack sysdeck-login <<EOF
-Depends: libc6 (>= $libc), libgcc-s1, libpam0g, libpam-modules, libpam-runtime, libpam-systemd, systemd, cage, kbd, libseat1, libinput10, libwayland-client0, libxkbcommon0, libvulkan1, mesa-vulkan-drivers, fonts-dejavu-core
+Depends: libc6 (>= $libc), libgcc-s1, libpam0g, libpam-modules, libpam-runtime, libpam-systemd, systemd, kbd, libseat1, libinput10, libwayland-client0, libxkbcommon0, fonts-dejavu-core
 Recommends: libpam-gnome-keyring, apparmor
 Description: the login manager of sysdeck (experimental)
  A login screen in place of GDM: a supervisor, a worker that talks to PAM and an

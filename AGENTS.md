@@ -87,7 +87,7 @@ The detailed decisions, documented exceptions and their security reasoning live 
 | Window, desktop session, brightness, monitors | `docs/design/desktop.md` |
 | Color of the monitors: night light and ICC curves | `docs/design/color.md` |
 | Login manager of our own (replacing GDM): `sysdeck-entryd` with PAM and privilege separation, greeter, sessions | `docs/design/login.md` |
-| Kiosk compositor of the login screen (replacing `cage`): globals, behavior, and the audit of the `unsafe` it stands on (partly built: the scanout and the Wayland server) | `docs/design/kiosk.md`, `kiosk-audit.md` |
+| Kiosk compositor of the login screen (the only one since 2026-12-31; `cage` is not supported): globals, behavior, and the audit of the `unsafe` it stands on (partly built: the scanout and the Wayland server) | `docs/design/kiosk.md`, `kiosk-audit.md` |
 | Audit of greetd, OpenSSH, login, GDM, SDDM, LightDM and the PAM crates: the evidence for our own manager and PAM binding | `docs/design/login-audit.md` |
 | The binding to PAM (`sysdeck-pam`): API, each `unsafe` with its reason, tests, open decisions | `docs/design/pam-binding.md` |
 | Window manager of our own (i3 concept; only its tree of windows is built) | `docs/design/compositor.md`, `compositor-protocols.md` |

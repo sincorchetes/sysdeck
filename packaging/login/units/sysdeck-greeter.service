@@ -29,7 +29,7 @@ Environment=HOME=/var/lib/sysdeck-greeter XDG_SESSION_TYPE=wayland XDG_SESSION_C
 StateDirectory=sysdeck-greeter
 WorkingDirectory=/var/lib/sysdeck-greeter
 ExecStartPre=-+/usr/bin/chvt 1
-# cage, with the keyboard of the machine.
+# The kiosk and the greeter, with the keyboard of the machine.
 ExecStart=@LIBEXEC@/greeter-compositor
 # Never restarted by systemd: it leaves when a session starts, and only the supervisor, which
 # knows when the session ends, brings it back.
@@ -43,8 +43,9 @@ InaccessiblePaths=-/home -/root
 # sysdeck-entryd.service cannot. It runs as its own user, so it needs no capability (the ExecStartPre
 # line with a + is exempt from the empty set). It talks over Unix sockets (logind, the compositor) and
 # over netlink (udev, libinput), and never over the network.
-# Left open on purpose: PrivateDevices= (wlroots and libseat look at /dev/dri and /dev/input),
-# MemoryDenyWriteExecute= (Mesa and llvmpipe need memory that is both), PrivateNetwork= (udev events).
+# Left open on purpose: PrivateDevices= (the kiosk and libseat look at /dev/dri and /dev/input),
+# PrivateNetwork= (udev events), and MemoryDenyWriteExecute=, which the compositor before the kiosk
+# needed for Mesa and llvmpipe and is still to be measured with the kiosk alone.
 # Whatever else is here is also in nix/login-module.nix, and nix/tests/units-security.nix says if the
 # two differ.
 CapabilityBoundingSet=
@@ -85,3 +86,13 @@ ProtectControlGroups=true
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @mount @debug @obsolete @raw-io @reboot @swap @cpu-emulation @clock @module
 SystemCallErrorNumber=EPERM
+
+# What the one client may cost the kiosk (docs/design/kiosk-audit.md): the descriptors that it sends
+# with a request are not bounded by the server (F2; the kiosk also counts them and ends over 256), nor
+# are the objects that it makes (F3). The limits are of the unit, which has the kiosk and the greeter in
+# it. A picture of 4K is 33 MB, and the greeter keeps three of them and the kiosk two more, so a
+# gigabyte is several times what a login screen uses. (Until 2026-12-31 a drop-in that install.sh put
+# in place when the kiosk was asked for; finding A-41 of the audit of 2026-12-29.)
+LimitNOFILE=1024
+MemoryMax=1G
+TasksMax=64

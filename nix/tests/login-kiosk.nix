@@ -1,11 +1,10 @@
 { pkgs }:
 
-# The whole cycle of `login.nix` with the greeter shown by `sysdeck-kiosk` instead of `cage`, and drawn by
-# `sysdeck-softwindow`: PAM, the session, the screen coming back, the sandbox of the greeter, text that
-# can be read on the screen. On top of it, what the kiosk adds (`docs/design/kiosk.md`, "The loop"):
+# The whole cycle of `login.nix` (the greeter shown by `sysdeck-kiosk` and drawn by `sysdeck-softwindow`:
+# PAM, the session, the screen coming back, the sandbox of the greeter, text that can be read on the
+# screen) on two screens. On top of it, what the kiosk adds (`docs/design/kiosk.md`, "The loop"):
 #   - the unit has the limits of the audit: descriptors, memory and tasks (F2, F3);
-#   - the compositor is the kiosk and not `cage`, and the window it started was given its socket and
-#     not the card or a device of input (S3);
+#   - the window that the kiosk started was given its socket and not the card or a device of input (S3);
 #   - a change of console and back: the kiosk lets the devices go, takes them again, shows the screen
 #     again, and says no error.
 # It runs on the virtual card of qemu and with the logind of the machine, which is what the first real
@@ -13,8 +12,7 @@
 #   nix build --impure --no-link --expr 'import ./nix/tests/login-kiosk.nix { pkgs = import <nixpkgs> { }; }'
 import ./login.nix {
   inherit pkgs;
-  window = "sysdeck-softwindow";
-  compositor = "sysdeck-kiosk";
+  name = "sysdeck-login-kiosk";
   # Two screens: the kiosk shows the same greeter on both.
   outputs = 2;
   # qemu says that its second head is disconnected when no window shows it, so the kernel is told to treat it as
@@ -32,8 +30,7 @@ import ./login.nix {
     assert machine.succeed("cat /sys/class/drm/card*-Virtual-*/enabled | grep -c '^enabled$'").strip() == "2"
     machine.succeed("journalctl -b --no-pager | grep -F '2 screen(s) show the greeter, the picture is 1280x800'")
 
-    # The kiosk shows the greeter, not cage, and the window is its child.
-    machine.fail("pgrep -x cage")
+    # The kiosk shows the greeter, and the window is its child.
     kiosk = machine.succeed("pgrep -u sysdeck-greeter -x sysdeck-kiosk").split()[0]
     window = machine.succeed("pgrep -u sysdeck-greeter -x sysdeck-softwin").split()[0]
 
