@@ -24,8 +24,6 @@ as_guest() { runuser -u sysdeck-backup-guest -- env HOME=/tmp "$@" 2>&1; }
 ask_unit() { runuser -u sysdeck-backup -- socat -u /dev/null UNIX-CONNECT:/run/sysdeck-backup-guest.sock 2>&1; sleep 2; }
 unit_said() { journalctl -q -u 'sysdeck-backup-guest-run@*' --since "$1" --no-pager -o cat 2>/dev/null; }
 
-[ "$DIST" = rpm ] && semanage permissive -a sysdeck_backup_guest_t && note "MEASURING: the domain is permissive"
-forget_denials
 phase "as the package leaves it"
 refused "no rule of polkit installed names the user of the unit (but in a comment)" sh -c \
     "grep -rhs sysdeck-backup-guest /etc/polkit-1/rules.d /usr/share/polkit-1/rules.d | grep -qv '^ *//'"

@@ -185,8 +185,11 @@ one has to be made to the other. The names of the buses and users also live in
 
 `sysdeck-backup-guest-run.socket` and `sysdeck-backup-guest-run@.service` freeze the machines of `/etc/sysdeck/backup-guests` around a snapshot. They are installed and do nothing until two things are done by hand, because what a connection to libvirt is worth is a setting of the machine and not of this package:
 
-1. libvirt is told to ask polkit about each call: `access_drivers = [ "polkit" ]` in `/etc/libvirt/libvirtd.conf`, and in `/etc/libvirt/virtqemud.conf` where the daemons are the split ones, and the daemon is started again. Without that line a connection for writing may do anything to any machine. The program reads those files and serves nothing while the line is missing (it says so in the journal).
+1. libvirt is told to ask polkit about each call: `access_drivers = [ "polkit" ]` in `/etc/libvirt/libvirtd.conf`, and in `/etc/libvirt/virtqemud.conf` where the daemons are the split ones, and the daemon is started again. Without that line a connection for writing may do anything to any machine. The unit reads those files before it serves, as root with no capability (AlmaLinux keeps them `0600`), and serves nothing while the line is missing (it says so in the journal).
 2. `/usr/share/doc/sysdeck/polkit-backup-guest.rules.example` is copied to `/etc/polkit-1/rules.d/61-sysdeck-backup-guest.rules` with the uuids of those machines in its list. No rule for that user is installed otherwise.
+3. Where the daemons are the split ones (AlmaLinux and Fedora), the program speaks to `/run/libvirt/libvirt-sock` and `libvirt-sock-ro`, which are the sockets of the proxy: `libvirt-daemon-proxy` is installed and `systemctl enable --now virtproxyd.socket virtproxyd-ro.socket`. Debian, with the one daemon, has them already.
+
+Tried on Debian 13 and AlmaLinux 10 with libvirt as they ship it, under AppArmor and SELinux (`packaging/vmtest`, check `libvirt`): before these steps its user cannot even connect and the unit serves nothing; after them the unit serves and reads a machine, and its user still cannot define one. A freeze of a running guest there was not tried (`nix/tests/backups-guest.nix` does it on NixOS).
 
 ### The restore of the backups
 
