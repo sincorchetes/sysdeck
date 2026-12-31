@@ -1,18 +1,24 @@
 //! The battery as UPower has it, read on a thread of its own so the bar never waits for it.
+//! It is read again when UPower says that what the bar shows changed, not every few seconds.
 
 use std::thread;
 use std::time::Duration;
 
+use futures_lite::StreamExt;
 use futures_lite::future::block_on;
+use sysdeck_serving::{changed, patience};
 use sysdeck_wayland::reexports::calloop::channel::Sender;
-use zbus::proxy::CacheProperties;
+use zbus::proxy::{CacheProperties, SignalStream};
 use zbus::{Connection, Proxy};
 
 const UPOWER: &str = "org.freedesktop.UPower";
 const DEVICE: &str = "org.freedesktop.UPower.Device";
 const BATTERY: &str = "/org/freedesktop/UPower/devices/DisplayDevice";
-/// A cable plugged in shows within this.
-const EVERY: Duration = Duration::from_secs(20);
+/// What the bar shows is read from these; the energy, the rate and the time left that UPower
+/// tells of every few seconds are no reason to wake up.
+const SHOWN: [&str; 3] = ["IsPresent", "Percentage", "State"];
+/// Read again even if UPower said nothing: it started after the bar, or it is not there.
+const ANYWAY: Duration = Duration::from_secs(300);
 /// `State` of a device: charging, and full while still plugged in.
 const CHARGING: u32 = 1;
 
@@ -30,6 +36,7 @@ pub fn follow(tell: Sender<Option<Charge>>) {
                 Ok(bus) => bus,
                 Err(error) => return eprintln!("sysdeck-bar: no battery shown: {error}"),
             };
+            let mut changes = changes(&bus).await.ok();
             let mut told = None;
             loop {
                 // Without UPower there is nothing to show, not a reason to stop looking.
@@ -37,10 +44,41 @@ pub fn follow(tell: Sender<Option<Charge>>) {
                 if news(&mut told, now) && tell.send(now).is_err() {
                     return;
                 }
-                thread::sleep(EVERY);
+                next_change(&mut changes, ANYWAY).await;
             }
         });
     });
+}
+
+/// What UPower says changed in the battery.
+async fn changes(bus: &Connection) -> zbus::Result<SignalStream<'static>> {
+    let properties: Proxy<'static> = zbus::proxy::Builder::new(bus)
+        .destination(UPOWER)
+        .path(BATTERY)
+        .interface("org.freedesktop.DBus.Properties")
+        .cache_properties(CacheProperties::No)
+        .build()
+        .await?;
+    properties.receive_signal("PropertiesChanged").await
+}
+
+/// Waits until something shown may have changed, or `longest`. Once the bus has closed the
+/// stream, or there was none, it is always `longest`.
+async fn next_change(changes: &mut Option<SignalStream<'static>>, longest: Duration) {
+    let Some(stream) = changes else {
+        return thread::sleep(longest);
+    };
+    let shown = async {
+        while let Some(signal) = stream.next().await {
+            if changed::touches(&signal, &SHOWN) {
+                return true;
+            }
+        }
+        false
+    };
+    if patience::within(longest, shown).await == Some(false) {
+        *changes = None;
+    }
 }
 
 /// Whether this reading is to be told: the first one, and then only what changed.
@@ -68,6 +106,9 @@ async fn read(bus: &Connection) -> zbus::Result<Option<Charge>> {
         charging: state == CHARGING,
     }))
 }
+
+#[cfg(test)]
+mod waiting;
 
 #[cfg(test)]
 mod tests {
