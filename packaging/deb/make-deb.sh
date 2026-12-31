@@ -6,7 +6,8 @@
 # The distribution's rustc is too old, so cargo comes from rustup (https://rustup.rs). What else
 # the build needs:
 #
-#   sudo apt install build-essential clang libclang-dev libpam0g-dev pkg-config linux-libc-dev dpkg-dev
+#   sudo apt install build-essential clang libclang-dev libpam0g-dev pkg-config linux-libc-dev dpkg-dev \
+#       libseat-dev libinput-dev
 set -eu
 
 top=$(cd "$(dirname "$0")/../.." && pwd)
@@ -34,7 +35,10 @@ cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
     -p sysdeck-entry-worker -p sysdeck-session-exec -p sysdeck-greeter \
     -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-zfs-run -p sysdeck-backup-btrfs-run \
     -p sysdeck-backup-guest-run -p sysdeck-backup-capture -p sysdeck-backup-custody -p sysdeck-backup-schedule \
-    -p sysdeck-grant
+    -p sysdeck-grant -p sysdeck-softwindow
+# The compositor of the login screen is a workspace of its own; it goes into the same folder.
+cargo build --release --locked --manifest-path crates/sysdeck-kiosk/Cargo.toml \
+    --target-dir "${CARGO_TARGET_DIR:-$top/target}"
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -93,7 +97,7 @@ done
 printf '/etc/%s\n' pam.d/sysdeck-entry pam.d/sysdeck-greeter apparmor.d/sysdeck-entryd \
     >"$work/sysdeck-login/DEBIAN/conffiles"
 pack sysdeck-login <<EOF
-Depends: libc6 (>= $libc), libgcc-s1, libpam0g, libpam-modules, libpam-runtime, libpam-systemd, systemd, cage, kbd, libwayland-client0, libxkbcommon0, libvulkan1, mesa-vulkan-drivers, fonts-dejavu-core
+Depends: libc6 (>= $libc), libgcc-s1, libpam0g, libpam-modules, libpam-runtime, libpam-systemd, systemd, cage, kbd, libseat1, libinput10, libwayland-client0, libxkbcommon0, libvulkan1, mesa-vulkan-drivers, fonts-dejavu-core
 Recommends: libpam-gnome-keyring, apparmor
 Description: the login manager of sysdeck (experimental)
  A login screen in place of GDM: a supervisor, a worker that talks to PAM and an

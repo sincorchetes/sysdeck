@@ -18,8 +18,10 @@ git archive --format=tar.gz --prefix="sysdeck-$version/" -o "$out/sysdeck-$versi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-# `cargo vendor` leaves out the crates that are paths in the workspace (vendor/rustables).
-cargo vendor --locked --versioned-dirs "$work/vendor-crates" >/dev/null
+# `cargo vendor` leaves out the crates that are paths in the workspace (vendor/rustables). The kiosk
+# of the login screen is a workspace of its own, with a lock file of its own: its crates go in too.
+cargo vendor --locked --versioned-dirs --sync crates/sysdeck-kiosk/Cargo.toml \
+    "$work/vendor-crates" >/dev/null
 tar -C "$work" -czf "$out/sysdeck-$version-vendor.tar.gz" vendor-crates
 
 echo "made in $out:"

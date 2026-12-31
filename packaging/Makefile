@@ -82,7 +82,10 @@ SUBST = sed -e 's|@LIBEXECDIR@|$(LIBEXECDIR)|g' -e 's|@TOOLDIR@|$(TOOLDIR)|g' -e
 LOGINDIR    ?= $(PREFIX)/libexec/sysdeck-login
 SYSCONFDIR  ?= /etc
 PAM_FAMILY  ?= rhel
-LOGIN_PROGRAMS = sysdeck-entryd sysdeck-entry-worker sysdeck-session-exec sysdeck-keyring-login sysdeck-greeter sysdeck-window
+# The kiosk (built in its own workspace, `crates/sysdeck-kiosk`, into the same TARGET) and the window that
+# draws with the processor, which is the one it shows (docs/design/kiosk.md).
+LOGIN_PROGRAMS = sysdeck-entryd sysdeck-entry-worker sysdeck-session-exec sysdeck-keyring-login sysdeck-greeter sysdeck-window \
+	sysdeck-kiosk sysdeck-softwindow
 LOGIN_SUBST = sed -e 's|@LIBEXEC@|$(LOGINDIR)|g'
 
 install-login:

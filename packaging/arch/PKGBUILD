@@ -17,7 +17,7 @@ url='https://github.com/sincorchetes/sysdeck'
 license=(GPL-3.0-or-later)
 # rustables (nftables over netlink) makes its bindings with bindgen while it builds, and the login
 # manager links PAM.
-makedepends=(cargo clang pkgconf make linux-api-headers pam)
+makedepends=(cargo clang pkgconf make linux-api-headers pam seatd libinput)
 # The C that some crates compile cannot be linked with makepkg's LTO.
 options=('!lto' '!debug')
 
@@ -34,7 +34,10 @@ build() {
         -p sysdeck-greeter \
         -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-zfs-run -p sysdeck-backup-btrfs-run \
         -p sysdeck-backup-guest-run -p sysdeck-backup-capture -p sysdeck-backup-custody -p sysdeck-backup-schedule \
-        -p sysdeck-grant
+        -p sysdeck-grant -p sysdeck-softwindow
+    # The compositor of the login screen is a workspace of its own; it goes into the same folder.
+    cargo build --release --locked --manifest-path crates/sysdeck-kiosk/Cargo.toml \
+        --target-dir "$srcdir/target"
 }
 
 _make() {
@@ -84,7 +87,7 @@ package_sysdeck-window() {
 
 package_sysdeck-login() {
     pkgdesc='The login manager of sysdeck (experimental)'
-    depends=(pam systemd gcc-libs glibc cage kbd wayland libxkbcommon vulkan-icd-loader
+    depends=(pam systemd gcc-libs glibc cage kbd seatd libinput wayland libxkbcommon vulkan-icd-loader
         vulkan-swrast fontconfig ttf-dejavu)
     optdepends=('gnome-keyring: unlocking the keyring at login')
     backup=(etc/pam.d/sysdeck-entry etc/pam.d/sysdeck-greeter)

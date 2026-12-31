@@ -18,7 +18,7 @@ docker run --rm \
     -v sysdeck-arch-registry:/cargo/registry \
     -e "OWNER=$(id -u):$(id -g)" \
     archlinux:base-devel sh -ec '
-        pacman -Syu --noconfirm --needed rust clang pkgconf make linux-api-headers pam
+        pacman -Syu --noconfirm --needed rust clang pkgconf make linux-api-headers pam seatd libinput
         useradd -m builder
         mkdir -p /build/work /build/pkg
         chown -R builder /build /cargo

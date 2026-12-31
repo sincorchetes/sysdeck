@@ -8,7 +8,7 @@
 
 Name:           sysdeck
 Version:        0.1.0
-Release:        25%{?dist}
+Release:        26%{?dist}
 Summary:        Terminal dashboard to manage a Linux machine, and its system services
 # The license of the program. The crates built into it are MIT, Apache-2.0, ISC and the like; the
 # list of them is in the vendored tarball.
@@ -30,6 +30,9 @@ BuildRequires:  glibc-devel
 BuildRequires:  systemd-rpm-macros
 # The login manager links PAM.
 BuildRequires:  pam-devel
+# The kiosk of the login screen links libseat (the seat) and libinput (the keys).
+BuildRequires:  pkgconfig(libseat)
+BuildRequires:  pkgconfig(libinput)
 # The policy of SELinux of the services, which is compiled here (packaging/selinux).
 BuildRequires:  selinux-policy-devel
 
@@ -38,6 +41,8 @@ BuildRequires:  selinux-policy-devel
 %global selinuxmodule sysdeck
 %global selinuxmodule_backups sysdeck_backups
 %global selinuxmodule_login sysdeck_login
+# The domains of the kiosk and of the window it shows; it needs the types of the one above.
+%global selinuxmodule_kiosk sysdeck_kiosk
 # The services that have a domain of their own (packaging/selinux).
 %global sysdeck_domain_services sysdeck-groupd.service sysdeck-sysctld.service sysdeck-logindd.service sysdeck-repod.service sysdeck-netd.service sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service sysdeck-selinuxd.service sysdeck-ufwd.service sysdeck-zfsd.service sysdeck-backupd.service
 
@@ -128,12 +133,15 @@ cargo build --release --offline --locked -j%{_smp_build_ncpus} \
     -p sysdeck-entryd -p sysdeck-entry-worker -p sysdeck-session-exec -p sysdeck-greeter \
     -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-zfs-run -p sysdeck-backup-btrfs-run \
     -p sysdeck-backup-guest-run -p sysdeck-backup-capture -p sysdeck-backup-custody -p sysdeck-backup-schedule \
-    -p sysdeck-grant
+    -p sysdeck-grant -p sysdeck-softwindow
+# The compositor of the login screen is a workspace of its own; it goes into the same folder.
+cargo build --release --offline --locked -j%{_smp_build_ncpus} \
+    --manifest-path crates/sysdeck-kiosk/Cargo.toml --target-dir target
 
 # The policy of SELinux of the services, from its three files.
 make -C packaging/selinux -f %{_datadir}/selinux/devel/Makefile %{selinuxmodule}.pp %{selinuxmodule_backups}.pp
-make -C packaging/login/selinux -f %{_datadir}/selinux/devel/Makefile %{selinuxmodule_login}.pp
-bzip2 -9 -f packaging/login/selinux/%{selinuxmodule_login}.pp
+make -C packaging/login/selinux -f %{_datadir}/selinux/devel/Makefile %{selinuxmodule_login}.pp %{selinuxmodule_kiosk}.pp
+bzip2 -9 -f packaging/login/selinux/%{selinuxmodule_login}.pp packaging/login/selinux/%{selinuxmodule_kiosk}.pp
 bzip2 -9 -f packaging/selinux/%{selinuxmodule}.pp packaging/selinux/%{selinuxmodule_backups}.pp
 
 %install
@@ -143,6 +151,8 @@ install -D -m 0644 packaging/selinux/%{selinuxmodule_backups}.pp.bz2 \
     %{buildroot}%{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule_backups}.pp.bz2
 install -D -m 0644 packaging/login/selinux/%{selinuxmodule_login}.pp.bz2 \
     %{buildroot}%{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule_login}.pp.bz2
+install -D -m 0644 packaging/login/selinux/%{selinuxmodule_kiosk}.pp.bz2 \
+    %{buildroot}%{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule_kiosk}.pp.bz2
 install -D -m 0644 packaging/login/selinux/greeter-context.conf \
     %{buildroot}%{_unitdir}/sysdeck-greeter.service.d/10-selinux.conf
 %make_install -C packaging install-window install-login \
@@ -236,7 +246,8 @@ systemd-sysusers %{_sysusersdir}/sysdeck-login.conf >/dev/null 2>&1 || :
 if selinuxenabled 2>/dev/null; then
     # The domains of the login manager, and its labels (the old two modules go first). A failure is shown.
     semodule -r sysdeck_login_files >/dev/null 2>&1 || :
-    semodule -i %{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule_login}.pp.bz2 || :
+    semodule -i %{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule_login}.pp.bz2 \
+        -i %{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule_kiosk}.pp.bz2 || :
     restorecon -RF %{_libexecdir}/sysdeck-login %{_unitdir}/sysdeck-greeter.service || :
 fi
 
@@ -248,6 +259,8 @@ fi
 
 %postun login
 if [ $1 -eq 0 ] && selinuxenabled 2>/dev/null; then
+    # The kiosk's first: it needs the types of the other.
+    semodule -r sysdeck_kiosk || :
     semodule -r sysdeck_login || :
     # What had a type of the module has none now, and systemd could not run the programs.
     restorecon -RF %{_libexecdir}/sysdeck-login %{_unitdir}/sysdeck-greeter.service /run/sysdeck >/dev/null 2>&1 || :
@@ -305,8 +318,13 @@ fi
 %config(noreplace) %{_sysconfdir}/pam.d/sysdeck-entry
 %config(noreplace) %{_sysconfdir}/pam.d/sysdeck-greeter
 %{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule_login}.pp.*
+%{_datadir}/selinux/packages/%{selinuxtype}/%{selinuxmodule_kiosk}.pp.*
 
 %changelog
+* Thu Dec 31 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-26
+- sysdeck-login carries the kiosk, the window that draws with the processor and the SELinux
+  module of the two.
+
 * Thu Dec 10 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-25
 - sysdeck-login requires kbd.
 
