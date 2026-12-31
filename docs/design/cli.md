@@ -43,7 +43,7 @@ privileges should not grow their tree for a flag), no `unsafe`, no catalogs.
 
 ```
 sysdeck-wm 0.1.0 (286f76c2)
-sysdeck-compositor e86ad80f
+sysdeck-compositor 9218070d
 ```
 
 - **The number** is the one of the workspace.
