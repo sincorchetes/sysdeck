@@ -4,7 +4,8 @@
 # has a profile of its own below: it needs the bus of systemd and nothing else of the machine.
 #
 # Checked on Debian 13 with the greeter of the terminal driven by expect: a login, the end of the
-# session and the return of the login screen, a wrong password, an unknown user, a locked account.
+# session and the return of the login screen, a wrong password, an unknown user, a locked account;
+# and with the kiosk on the screen of a machine by packaging/vmtest (check login).
 abi <abi/3.0>,
 
 include <tunables/global>
@@ -23,6 +24,9 @@ profile sysdeck-entryd @LIBEXEC@/sysdeck-entryd {
   capability setgid,
   capability setuid,
   capability sys_resource,
+  # pam_systemd, in the worker, tries to force a bigger buffer on its socket to the bus
+  # (SO_SNDBUFFORCE) and does without when it may not (packaging/vmtest, check login).
+  deny capability net_admin,
 
   network unix stream,
   network netlink raw,
@@ -64,6 +68,9 @@ profile sysdeck-entryd @LIBEXEC@/sysdeck-entryd {
     # It looks at the process of systemd, whose own profile is none, to know who answers.
     @{PROC}/[0-9]*/stat r,
     ptrace (read) peer=unconfined,
+    # It tries to force a bigger buffer on its socket to the bus (SO_SNDBUFFORCE) and does without
+    # when it may not; refused here without a line in the log for each greeter (packaging/vmtest).
+    deny capability net_admin,
   }
 
   # What the administrator of the machine changes, without touching this file.
