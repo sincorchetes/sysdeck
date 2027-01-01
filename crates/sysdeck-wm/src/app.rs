@@ -177,6 +177,7 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
         eprintln!("sysdeck-wm: {}", app.state.latency.summary());
         let focused = app.state.buffers.focused_summary(timings.running_ms());
         eprintln!("sysdeck-wm: {focused}");
+        eprintln!("sysdeck-wm: {}", app.state.pace.summary());
     }
     Ok(())
 }

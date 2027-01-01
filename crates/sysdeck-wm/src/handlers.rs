@@ -1,5 +1,7 @@
 //! What the protocols ask of the compositor.
 
+use std::time::Instant;
+
 use sysdeck_compositor::backend::renderer::utils::on_commit_buffer_handler;
 use sysdeck_compositor::desktop::{PopupKind, find_popup_root_surface};
 use sysdeck_compositor::input::pointer::CursorImageStatus;
@@ -26,6 +28,7 @@ use sysdeck_compositor::wayland::dmabuf::get_dmabuf;
 use sysdeck_compositor::wayland::shm::{ShmBufferUserData, ShmHandler, ShmState};
 
 use crate::budget::Thing;
+use crate::buffers::buffer_id;
 use crate::client::ClientState;
 use crate::scaled::Scaled;
 use crate::state::State;
@@ -69,6 +72,7 @@ impl CompositorHandler for State {
             if let Some(id) = self.window_of(&root) {
                 if self.desktop.focused() == Some(id) {
                     self.buffers.count_focused(surface);
+                    self.pace.committed(buffer_id(surface), Instant::now());
                 }
                 self.committed(id);
             }

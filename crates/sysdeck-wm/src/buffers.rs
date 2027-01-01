@@ -5,6 +5,8 @@
 use sysdeck_compositor::backend::allocator::Buffer;
 use sysdeck_compositor::backend::renderer::utils::with_renderer_surface_state;
 use sysdeck_compositor::backend::renderer::{BufferType, buffer_type};
+use sysdeck_compositor::reexports::wayland_server::Resource;
+use sysdeck_compositor::reexports::wayland_server::backend::ObjectId;
 use sysdeck_compositor::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use sysdeck_compositor::wayland::dmabuf::get_dmabuf;
 
@@ -31,6 +33,11 @@ fn describe(surface: &WlSurface) -> Option<String> {
         })
     })
     .flatten()
+}
+
+/// The buffer the surface shows now, to tell one the program made again from one it reuses.
+pub fn buffer_id(surface: &WlSurface) -> Option<ObjectId> {
+    with_renderer_surface_state(surface, |state| state.buffer().map(|buffer| buffer.id())).flatten()
 }
 
 impl BufferKinds {
