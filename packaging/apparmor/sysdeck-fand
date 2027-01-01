@@ -9,6 +9,7 @@ profile sysdeck-fand @LIBEXEC@/sysdeck-fand {
   @LIBEXEC@/sysdeck-fand mr,
 
   /sys/devices/** r,
+  /sys/class/hwmon/ r,
   /sys/class/hwmon/** r,
   /sys/devices/**/hwmon/hwmon*/pwm[0-9]* w,
   /sys/devices/**/hwmon/hwmon*/pwm[0-9]*_enable w,

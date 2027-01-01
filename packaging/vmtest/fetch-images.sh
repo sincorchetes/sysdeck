@@ -37,8 +37,10 @@ fetch() {
 for distro in "$@"; do
     case "$distro" in
     debian)
+        # Not the image named genericcloud: its kernel has neither the driver of a virtio GPU nor uinput,
+        # which the check of the login screen needs.
         fetch debian https://cloud.debian.org/images/cloud/trixie/latest \
-            debian-13-genericcloud-amd64.qcow2 SHA512SUMS sha512sum
+            debian-13-generic-amd64.qcow2 SHA512SUMS sha512sum
         ;;
     almalinux)
         fetch almalinux https://repo.almalinux.org/almalinux/10/cloud/x86_64/images \

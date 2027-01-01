@@ -35,7 +35,7 @@ genisoimage -quiet -output seed.iso -volid cidata -joliet -rock user-data meta-d
 qemu-img create -q -f qcow2 -F qcow2 -b "/images/$image" overlay.qcow2 20G
 
 qemu-system-x86_64 -enable-kvm -cpu host -m "${VMTEST_MEMORY:-4096}" -smp "${VMTEST_CPUS:-4}" \
-    -display none -serial "file:$work/console.log" -daemonize -pidfile "$work/pid" \
+    -display none -vga virtio -serial "file:$work/console.log" -daemonize -pidfile "$work/pid" \
     -drive file=overlay.qcow2,if=virtio \
     -drive file=seed.iso,media=cdrom,readonly=on \
     -netdev user,id=n0,hostfwd=tcp:127.0.0.1:2222-:22 \
@@ -72,7 +72,7 @@ if [ "$up" != yes ]; then
 fi
 
 # shellcheck disable=SC2086
-scp -P 2222 $options /packages/* /checks/lib.sh "/checks/$check" tester@127.0.0.1:/home/tester/ >/dev/null
+scp -P 2222 $options /packages/* /checks/lib.sh /checks/type.py "/checks/$check" tester@127.0.0.1:/home/tester/ >/dev/null
 # shellcheck disable=SC2086
 ssh -n -p 2222 -o ServerAliveInterval=10 -o ServerAliveCountMax=6 $options tester@127.0.0.1 \
     "sudo timeout ${VMTEST_TIMEOUT:-900} bash /home/tester/$check" >"/out/$name.log" 2>&1

@@ -44,6 +44,7 @@ it. One run at a time: two machines at once want more memory than most desks hav
 | `backups-mount` | Debian | The profiles of the LVM and Btrfs classes of the backups let each mount what it asks, and nothing else |
 | `polkit` | both | With the polkit of the distribution, a question of `sysdeck-signalsd` and of `sysdeck-priorityd` about another user carries its details, the rules see them and the agent shows the message filled in (M4) |
 | `libvirt` | both | With libvirt as shipped, the user of the unit that freezes guests cannot define a machine and the unit serves nothing; with the two steps of `packaging/README.md` done, it serves, and that user still cannot define one (H4) |
+| `login` | both | The login packages: the kiosk shows the greeter on the screen of the machine (a virtio GPU), the supervisor, the kiosk and its window in their domains or profile; typed on a keyboard of `uinput` (`checks/type.py`), a wrong password and root are refused and the right password opens a session as the user, with her groups, on seat0 and tty1; closing it brings the screen back, and the policy refused nothing |
 
 A check is a `bash` script of `checks/` that sources `lib.sh`, says `PASS:` or `FAIL:` for each
 thing and ends with `summary`. To look inside a machine there is no shell to attach to: write a
