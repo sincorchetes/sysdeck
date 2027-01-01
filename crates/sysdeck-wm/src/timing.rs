@@ -89,6 +89,15 @@ impl State {
         feedback
     }
 
+    /// A screen was drawn and nothing had changed on it: it shows what was last handed to it,
+    /// which so had its turn. A picture held behind that one by `fifo` goes on now; left for
+    /// when the frames are next asked for (16 ms later), it would miss the refresh it was made
+    /// for. The frames themselves are still asked for later.
+    pub fn nothing_new_on(&mut self, output: &Output) {
+        self.pace.unchanged_draw();
+        self.release_fifo(output);
+    }
+
     /// A frame of a screen had its turn: what waited for it may go on. Windows that are not
     /// seen anywhere are let go too, or their programs would stop where they are.
     pub fn release_fifo(&mut self, output: &Output) {
@@ -183,3 +192,6 @@ mod tests {
 
 #[cfg(test)]
 mod held_tests;
+
+#[cfg(test)]
+mod fifo_tests;
