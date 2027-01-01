@@ -37,7 +37,7 @@ use crate::pointer::Extensions;
 use crate::record::Confirm;
 use crate::ruling::Ruling;
 use crate::sandbox::Sandbox;
-use crate::screen::Latency;
+use crate::screen::{Latency, Pace};
 use crate::shot::Shot;
 use crate::sync::ExplicitSync;
 use crate::tearing::Tearing;
@@ -120,6 +120,8 @@ pub struct State {
     pub hdr_changed: bool,
     /// What the programs commit, said at the end under `SYSDECK_WM_TIMINGS`.
     pub buffers: BufferKinds,
+    /// How the window with the keyboard keeps pace with the screen, said with the above.
+    pub pace: Pace,
     /// There is no host: we draw the pointer, and Super is the key of the shortcuts.
     pub bare: bool,
     pub cursor: CursorImageStatus,
@@ -210,6 +212,7 @@ impl State {
             needs_redraw: true,
             hdr_changed: false,
             buffers: BufferKinds::default(),
+            pace: Pace::default(),
             bare: false,
             cursor: CursorImageStatus::default_named(),
             switch_to: None,

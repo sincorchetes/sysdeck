@@ -215,6 +215,7 @@ impl Tty {
             }
             // The monitor already shows exactly this.
             Ok(None) => {
+                state.pace.unchanged_draw();
                 monitor.retry.drawn();
                 if state.lock.is_locked() {
                     state.locked_frame_shown(&monitor.output);

@@ -1,9 +1,11 @@
 //! The screen: a window of the host while nested, or the monitor itself. What is drawn is the
 //! same in both, and only when something changed.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::env;
 use std::error::Error;
+use std::ptr;
 use std::time::{Duration, Instant};
 
 use sysdeck_compositor::backend::renderer::element::utils::select_dmabuf_feedback;
@@ -35,6 +37,7 @@ pub use dmabuf::render_node;
 use elements::{Element, compose};
 pub use latency::{Latency, Mark};
 use nested::Nested;
+pub use pace::Pace;
 use solids::Solids;
 use timings::Timings;
 use tty::Cards;
@@ -50,6 +53,7 @@ mod fitted;
 mod formats_seen;
 mod latency;
 mod nested;
+mod pace;
 mod samples;
 #[cfg(test)]
 mod solid_tests;
@@ -228,8 +232,10 @@ fn backdrop(locked: bool, base: Rgb, how: Draw) -> [f32; 4] {
 type Scanout<'a> = (&'a SurfaceFeedback, &'a RenderElementStates);
 
 /// Tells each program on the monitor which formats the planes take, so one shown as it is,
-/// with no drawing, keeps being made in them and the others in those the card draws best.
-fn tell_buffers(state: &State, output: &Output, (feedback, states): Scanout) {
+/// with no drawing, keeps being made in them and the others in those the card draws best. Says
+/// how many times the window with the keyboard was told other formats than the last ones.
+fn tell_buffers(state: &State, output: &Output, (feedback, states): Scanout) -> u64 {
+    let changes = Cell::new(0_u64);
     for placed in state.scene_of(output).windows {
         let Some(window) = state.windows.get(&placed.window) else {
             continue;
@@ -244,10 +250,15 @@ fn tell_buffers(state: &State, output: &Output, (feedback, states): Scanout) {
                 default_primary_scanout_output_compare,
             );
         });
-        window.send_dmabuf_feedback(output, surface_primary_scanout_output, |surface, _| {
-            select_dmabuf_feedback(surface, states, &feedback.render, &feedback.scanout)
+        window.send_dmabuf_feedback(output, surface_primary_scanout_output, |surface, data| {
+            let told = select_dmabuf_feedback(surface, states, &feedback.render, &feedback.scanout);
+            if placed.focused && pace::feedback_switched(data, ptr::eq(told, &feedback.scanout)) {
+                changes.set(changes.get().saturating_add(1));
+            }
+            told
         });
     }
+    changes.get()
 }
 
 /// The clients that wait to draw their next frame are told they may.
@@ -258,7 +269,8 @@ fn ask_for_frames(state: &mut State, output: &Output, scanout: Option<Scanout>) 
         return;
     }
     if let Some(scanout) = scanout.filter(|_| !state.lock.is_locked()) {
-        tell_buffers(state, output, scanout);
+        let changes = tell_buffers(state, output, scanout);
+        state.pace.feedback_changed(changes);
     }
     // The clock of `presentation-time`, so a program can compare the two.
     let elapsed = Duration::from(Clock::<Monotonic>::new().now());
@@ -269,6 +281,9 @@ fn ask_for_frames(state: &mut State, output: &Output, scanout: Option<Scanout>) 
             if let Some(window) = state.windows.get(&placed.window) {
                 window.with_surfaces(|_, states| tell_scale(states, output));
                 window.send_frame(output, elapsed, None, |_, _| Some(output.clone()));
+            }
+            if placed.focused {
+                state.pace.asked(Instant::now());
             }
         }
         state.send_layer_frames(output);
