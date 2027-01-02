@@ -98,6 +98,13 @@ impl State {
         self.release_fifo(output);
     }
 
+    /// A frame went on a screen: its refresh came, so a picture held behind it by `fifo` goes on,
+    /// as the protocol means. A draw is not enough: drawn late, a screen is drawn once a refresh,
+    /// and a program that commits twice for each picture (Mesa's Vulkan) got one in two.
+    pub fn refreshed(&mut self, output: &Output) {
+        self.release_fifo(output);
+    }
+
     /// A frame of a screen had its turn: what waited for it may go on. Windows that are not
     /// seen anywhere are let go too, or their programs would stop where they are.
     pub fn release_fifo(&mut self, output: &Output) {

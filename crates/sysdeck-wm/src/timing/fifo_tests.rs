@@ -106,6 +106,16 @@ fn an_output() -> Output {
 
 #[test]
 fn a_draw_that_finds_nothing_new_lets_a_picture_waiting_for_its_turn_through() {
+    held_then_let_go(State::nothing_new_on);
+}
+
+#[test]
+fn a_refresh_lets_a_picture_waiting_for_its_turn_through() {
+    held_then_let_go(State::refreshed);
+}
+
+/// A program's commit waits behind a barrier; `let_go` has to let it through.
+fn held_then_let_go(let_go: fn(&mut State, &Output)) {
     let events: EventLoop<'static, App> = EventLoop::try_new().unwrap();
     let mut display: Display<State> = Display::new().unwrap();
     let sync = ExplicitSync::new(events.handle());
@@ -148,7 +158,7 @@ fn a_draw_that_finds_nothing_new_lets_a_picture_waiting_for_its_turn_through() {
     dispatch(&mut display, &mut state);
     assert!(!state.needs_redraw, "the commit that waits is held");
 
-    state.nothing_new_on(&output);
+    let_go(&mut state, &output);
     assert!(state.needs_redraw, "the commit that waited went through");
 
     stage.store(LEAVE, Ordering::SeqCst);

@@ -252,6 +252,7 @@ impl Tty {
         let Some(monitor) = self.monitors.iter_mut().find(|m| m.crtc == crtc) else {
             return;
         };
+        state.refreshed(&monitor.output);
         match monitor.scanout.frame_submitted() {
             Ok(Some(feedback)) => {
                 monitor.hdr_shown_once();
