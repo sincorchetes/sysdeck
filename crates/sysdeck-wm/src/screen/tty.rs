@@ -206,7 +206,7 @@ impl Tty {
                     locked: state.lock.is_locked(),
                     mark: state.latency.committed(),
                 });
-                state.screen_drawn();
+                state.screen_drawn(&monitor.output);
                 let scanout = monitor
                     .feedback
                     .as_ref()

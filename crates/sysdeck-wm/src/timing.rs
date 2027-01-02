@@ -26,6 +26,8 @@ use crate::commit_timing::{next_frame, release_due};
 use crate::monitors::id_of;
 use crate::state::State;
 
+pub mod drawn;
+
 /// Tells the programs of a frame when it reached the monitor, by the clock of the card if it
 /// says.
 pub fn seen(
@@ -95,45 +97,41 @@ impl State {
     /// for. The frames themselves are still asked for later.
     pub fn nothing_new_on(&mut self, output: &Output) {
         self.pace.unchanged_draw();
-        self.release_fifo(output);
+        self.release_fifo_where(output, Turn::Drawn);
     }
 
-    /// A screen was drawn with something new on it and handed to be shown.
-    pub fn screen_drawn(&mut self) {
+    /// A screen was drawn with something new on it and handed to be shown: what its surfaces
+    /// hold had its turn.
+    pub fn screen_drawn(&mut self, output: &Output) {
         self.capture.screen_drawn();
         self.pace.drawn();
+        self.each_surface_on(output, |_, states| drawn::drawn(states));
     }
 
     /// A frame went on a screen: its refresh came, so a picture held behind it by `fifo` goes on,
     /// as the protocol means. A draw is not enough: drawn late, a screen is drawn once a refresh,
-    /// and a program that commits twice for each picture (Mesa's Vulkan) got one in two.
+    /// and a program that commits twice for each picture (Mesa's Vulkan) got one in two. Only
+    /// behind a picture that was drawn, or the next takes its place unseen.
     pub fn refreshed(&mut self, output: &Output) {
-        self.release_fifo(output);
+        self.release_fifo_where(output, Turn::Drawn);
     }
 
     /// A frame of a screen had its turn: what waited for it may go on. Windows that are not
     /// seen anywhere are let go too, or their programs would stop where they are.
     pub fn release_fifo(&mut self, output: &Output) {
+        self.release_fifo_where(output, Turn::Any);
+    }
+
+    fn release_fifo_where(&mut self, output: &Output, turn: Turn) {
         let mut waiting: HashMap<ClientId, Client> = HashMap::new();
         let next = next_frame(output);
         let mut pending = false;
-        let mut release = |surface: &WlSurface, states: &SurfaceData| {
-            release_barrier(surface, states, &mut waiting);
-            pending |= release_due(surface, states, next, &mut waiting);
-        };
-        for (id, window) in &self.windows {
-            let seen_on = self.desktop.output_of(*id);
-            if seen_on.is_none() || seen_on == id_of(output) {
-                window.with_surfaces(&mut release);
+        self.each_surface_on(output, |surface, states| {
+            if turn == Turn::Any || !drawn::yet_to_be_drawn(states) {
+                release_barrier(surface, states, &mut waiting);
             }
-        }
-        // The map is let go before the commits are taken, which look at it again.
-        for layer in layer_map_for_output(output).layers() {
-            layer.with_surfaces(&mut release);
-        }
-        if let Some(surface) = id_of(output).and_then(|id| self.lock.surface_on(id)) {
-            with_surfaces_surface_tree(surface, &mut release);
-        }
+            pending |= release_due(surface, states, next, &mut waiting);
+        });
         self.clear_blockers(waiting);
         // A commit that waits for its time makes no damage, so nothing would ask again.
         if pending {
@@ -152,6 +150,24 @@ impl State {
         let mut waiting: HashMap<ClientId, Client> = HashMap::new();
         window.with_surfaces(|surface, states| release_barrier(surface, states, &mut waiting));
         self.clear_blockers(waiting);
+    }
+
+    /// The surfaces of the windows on `output` (and of those seen on no screen), of its layers
+    /// and of its lock.
+    fn each_surface_on(&self, output: &Output, mut each: impl FnMut(&WlSurface, &SurfaceData)) {
+        for (id, window) in &self.windows {
+            let seen_on = self.desktop.output_of(*id);
+            if seen_on.is_none() || seen_on == id_of(output) {
+                window.with_surfaces(&mut each);
+            }
+        }
+        // The map is let go before the commits are taken, which look at it again.
+        for layer in layer_map_for_output(output).layers() {
+            layer.with_surfaces(&mut each);
+        }
+        if let Some(surface) = id_of(output).and_then(|id| self.lock.surface_on(id)) {
+            with_surfaces_surface_tree(surface, &mut each);
+        }
     }
 
     fn clear_blockers(&mut self, waiting: HashMap<ClientId, Client>) {
@@ -173,6 +189,13 @@ impl State {
 /// A frame that is asked for for a held commit shows nothing new, and lets it go.
 pub fn ask_for_a_frame(state: &mut State, _: &DisplayHandle, _: &WlSurface) {
     state.needs_redraw = true;
+}
+
+/// Which barriers a screen lets go: all, or only behind pictures it was drawn with.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Turn {
+    Any,
+    Drawn,
 }
 
 /// Lets the next commit of a surface through, and notes whose it is.
