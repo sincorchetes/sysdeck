@@ -86,7 +86,7 @@ impl Nested {
             return;
         }
         state.locked_frame_shown(&self.output);
-        state.screen_drawn();
+        state.screen_drawn(&self.output);
         ask_for_frames(state, &self.output, None);
     }
 

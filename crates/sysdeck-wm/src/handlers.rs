@@ -33,7 +33,7 @@ use crate::client::ClientState;
 use crate::scaled::Scaled;
 use crate::state::State;
 use crate::sync::wait_for_picture;
-use crate::timing::ask_for_a_frame;
+use crate::timing::{ask_for_a_frame, drawn};
 
 mod selection;
 
@@ -64,6 +64,7 @@ impl CompositorHandler for State {
     fn commit(&mut self, surface: &WlSurface) {
         on_commit_buffer_handler::<Self>(surface);
         self.buffers.count(surface);
+        drawn::committed(surface);
         if !is_sync_subsurface(surface) {
             let mut root = surface.clone();
             while let Some(parent) = get_parent(&root) {
