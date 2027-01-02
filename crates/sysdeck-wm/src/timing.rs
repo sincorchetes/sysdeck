@@ -98,6 +98,12 @@ impl State {
         self.release_fifo(output);
     }
 
+    /// A screen was drawn with something new on it and handed to be shown.
+    pub fn screen_drawn(&mut self) {
+        self.capture.screen_drawn();
+        self.pace.drawn();
+    }
+
     /// A frame went on a screen: its refresh came, so a picture held behind it by `fifo` goes on,
     /// as the protocol means. A draw is not enough: drawn late, a screen is drawn once a refresh,
     /// and a program that commits twice for each picture (Mesa's Vulkan) got one in two.
