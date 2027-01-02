@@ -25,6 +25,7 @@ pub struct Pace {
     new_buffers: u64,
     feedback_changes: u64,
     unchanged_draws: u64,
+    swaps: Swaps<ObjectId>,
 }
 
 impl Pace {
@@ -38,9 +39,16 @@ impl Pace {
         if let Some(asked) = self.asked_at.take() {
             self.answers.add(now.saturating_duration_since(asked));
         }
-        if buffer.is_some_and(|buffer| self.buffers.is_new(buffer)) {
+        if buffer.as_ref().is_some_and(|buffer| self.buffers.is_new(buffer.clone())) {
             self.new_buffers = self.new_buffers.saturating_add(1);
         }
+        self.swaps.committed(buffer);
+    }
+
+    /// A screen was drawn with something new on it. It need not be the screen of the window (with
+    /// more than one monitor the count is loose), but a window is drawn on each of its screens.
+    pub fn drawn(&mut self) {
+        self.swaps.last_drawn = true;
     }
 
     /// The window was told other formats than the last ones, `changes` times in this frame.
@@ -55,12 +63,51 @@ impl Pace {
 
     pub fn summary(&self) -> String {
         format!(
-            "pace: asked_to_commit {} | new_buffers {} feedback_changes {} unchanged_draws {}",
+            "pace: asked_to_commit {} | new_buffers {} feedback_changes {} unchanged_draws {} \
+             attached {} replaced_before_drawn {}",
             self.answers.spread().told(),
             self.new_buffers,
             self.feedback_changes,
-            self.unchanged_draws
+            self.unchanged_draws,
+            self.swaps.attached,
+            self.swaps.replaced_before_drawn
         )
+    }
+}
+
+/// How a window's buffers take each other's place: whether each was drawn before the next came.
+struct Swaps<T> {
+    /// The buffer of the last commit, and whether a screen was drawn since it came.
+    last: Option<T>,
+    last_drawn: bool,
+    /// Commits that brought another buffer than the one before (a commit can also bring none).
+    attached: u64,
+    /// Buffers that another took the place of before any screen was drawn with them.
+    replaced_before_drawn: u64,
+}
+
+impl<T> Default for Swaps<T> {
+    fn default() -> Self {
+        Self {
+            last: None,
+            last_drawn: false,
+            attached: 0,
+            replaced_before_drawn: 0,
+        }
+    }
+}
+
+impl<T: PartialEq> Swaps<T> {
+    fn committed(&mut self, buffer: Option<T>) {
+        if buffer.is_none() || buffer == self.last {
+            return;
+        }
+        self.attached = self.attached.saturating_add(1);
+        if self.last.is_some() && !self.last_drawn {
+            self.replaced_before_drawn = self.replaced_before_drawn.saturating_add(1);
+        }
+        self.last = buffer;
+        self.last_drawn = false;
     }
 }
 
@@ -162,7 +209,23 @@ mod tests {
         assert_eq!(
             pace.summary(),
             "pace: asked_to_commit n 1 median_us 2000 p99_us 2000 max_us 2000 \
-             | new_buffers 0 feedback_changes 2 unchanged_draws 1"
+             | new_buffers 0 feedback_changes 2 unchanged_draws 1 attached 0 replaced_before_drawn 0"
         );
+    }
+
+    #[test]
+    fn a_buffer_another_takes_the_place_of_before_a_draw_is_counted() {
+        let mut swaps = Swaps::default();
+        swaps.committed(Some(1));
+        swaps.last_drawn = true;
+        // A commit with the same buffer, or none, brings nothing.
+        swaps.committed(Some(1));
+        swaps.committed(None);
+        swaps.committed(Some(2));
+        // 2 is never drawn: 3 takes its place.
+        swaps.committed(Some(3));
+        swaps.last_drawn = true;
+        swaps.committed(Some(1));
+        assert_eq!((swaps.attached, swaps.replaced_before_drawn), (4, 1));
     }
 }
